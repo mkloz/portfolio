@@ -35,7 +35,7 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-icons": "^5.5.0",
-    "react-router-dom": "7.18.2",
+    "react-router-dom": "7.18.7",
     "react-router-hash-link": "^2.4.3",
     "tailwind-merge": "^3.0.2",
     "tailwindcss": "^4.0.10",
@@ -67,6 +67,6 @@
     "typescript": "5.2.2",
     "vite": "^6.4.5",
     "vitest": "^4.1.10",
-    "wrangler": "4.160.0"
+    "wrangler": "4.173.1"
   }
 }
