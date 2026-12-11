@@ -1,0 +1,10 @@
+Cinematic uses the Google Fonts families Anton, Archivo Black, DM Sans,
+JetBrains Mono, and Newsreader. Each family is distributed under the SIL Open
+Font License 1.1. This directory contains their license texts and copyright
+notices.
+
+The repository stores the original WOFF2 responses captured on 2026-12-10
+under src/assets/cinematic/fonts/. The prototype.css file in that directory
+preserves the Google stylesheet’s family names, descriptors, Unicode ranges,
+and font URLs. The parity-fonts.json file maps the original font URLs to the
+local files. The runtime.css file uses namespaced family aliases and local URLs.
