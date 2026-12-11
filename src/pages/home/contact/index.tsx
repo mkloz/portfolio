@@ -4,6 +4,7 @@ import { FaGithub, FaLinkedin } from 'react-icons/fa6';
 
 import { Link } from '@/components/common/link';
 import { projectSummaries } from '@/data/project-summaries';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 import { PersonalService } from '@/services/personal.service';
 
 const CLOSING_WORDS = ['Have', 'something', 'to', 'build?'];
@@ -162,8 +163,9 @@ export const Contact = () => {
             </a>
           </div>
 
-          <div className="hidden flex-col gap-2 py-5 font-mono text-xs uppercase tracking-[0.08em] text-background/65 sm:flex sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative hidden flex-col gap-2 py-5 font-mono text-xs uppercase tracking-[0.08em] text-background/65 sm:flex sm:flex-row sm:items-center sm:justify-between">
             <p>© {currentYear}</p>
+            <ExperienceSwitch className="absolute left-1/2 top-1/2 inline-flex min-h-11 -translate-1/2 items-center whitespace-nowrap text-background underline-offset-4 hover:underline" />
             <p>Made with care. Tested in code.</p>
           </div>
         </div>

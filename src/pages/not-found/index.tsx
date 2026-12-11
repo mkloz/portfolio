@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { Link } from '@/components/common/link';
 import { projectSummaries } from '@/data/project-summaries';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 
 export const NotFound = () => {
   const navigate = useNavigate();
@@ -62,6 +63,7 @@ export const NotFound = () => {
           <button onClick={goBack} className="inline-flex min-h-12 items-center gap-2 text-white/65 hover:text-white">
             <ArrowLeft aria-hidden="true" /> Go back
           </button>
+          <ExperienceSwitch className="inline-flex min-h-12 items-center text-white/65 underline-offset-4 hover:text-white hover:underline aria-pressed:underline" />
         </div>
       </div>
     </main>

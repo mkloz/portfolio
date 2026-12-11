@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check } from 'lucide-react';
 
 import { Link } from '@/components/common/link';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 
 const Success = () => {
   return (
@@ -54,8 +55,9 @@ const Success = () => {
           </div>
         </section>
 
-        <footer className="flex items-center justify-between gap-5 border-t border-white/25 pt-5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white/45">
+        <footer className="relative flex items-center justify-between gap-5 border-t border-white/25 pt-5 font-mono text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-white/45">
           <span>Message sent</span>
+          <ExperienceSwitch className="absolute -bottom-3.5 left-1/2 inline-flex min-h-11 -translate-x-1/2 items-center whitespace-nowrap text-white underline-offset-4 hover:underline aria-pressed:underline" />
           <span>Manchester / UK</span>
         </footer>
       </div>
