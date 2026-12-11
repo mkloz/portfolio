@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+
+import { cinematicImages } from '@/assets/cinematic/images';
+import { createViewport, fitStage } from '@/lib/cinematic/stage';
+
+import { focusedLoaderReelTarget, resolveLoaderDestination } from './destination';
+
+const geometry = fitStage(createViewport(1920, 1080));
+const elementRect = { x: 710, y: 790, width: 113, height: 139, radius: 2.4 };
+
+describe('loader destinations', () => {
+  it('uses the measured tilted hero portrait and MK at the opening threshold', () => {
+    const mark = { ...elementRect, y: 729, height: 50, radius: 0 };
+    expect(resolveLoaderDestination({ scene: 0.299, geometry, hero: { rect: elementRect, mark } })).toEqual({
+      kind: 'hero',
+      rect: elementRect,
+      mark,
+      image: cinematicImages.heroPortrait
+    });
+    const build = resolveLoaderDestination({ scene: 0.3, geometry });
+    expect(build.kind).toBe('process');
+    expect(build.rect).toEqual({ x: 960, y: 540, width: 1248, height: 720, radius: 16.8 });
+  });
+
+  it('flies to the nearest measurable reel row using the row color choice', () => {
+    const hidden = { rect: { ...elementRect, width: 3, y: 540 }, image: cinematicImages.reel[0], color: false };
+    const far = { rect: elementRect, image: cinematicImages.reel[2], color: false };
+    const near = { rect: { ...elementRect, y: 535 }, image: cinematicImages.reel[1], color: true };
+    const reel = focusedLoaderReelTarget([hidden, far, near], geometry.viewport.height);
+    expect(resolveLoaderDestination({ scene: 9, geometry, reel })).toEqual({ kind: 'reel', ...near });
+    expect(resolveLoaderDestination({ scene: 9, geometry })).toMatchObject({
+      kind: 'reel',
+      rect: { x: 960, y: 540 },
+      soft: true
+    });
+  });
+
+  it('uses the centered skills window until the warped gather deadline', () => {
+    const skills = resolveLoaderDestination({ scene: 11.6, geometry });
+    expect(skills).toMatchObject({
+      kind: 'skills',
+      rect: { x: 960, y: 540, width: 180, radius: 4.8 }
+    });
+    expect(skills.rect.height).toBeCloseTo(220.8);
+    expect(resolveLoaderDestination({ scene: 15.299, geometry }).kind).toBe('skills');
+    expect(resolveLoaderDestination({ scene: 15.3, geometry }).kind).toBe('footer');
+  });
+
+  it('uses the footer cutout dimensions and center at the bottom of the stage', () => {
+    expect(resolveLoaderDestination({ scene: 15.95, geometry, footerPortrait: { width: 550, height: 590 } })).toEqual({
+      kind: 'footer',
+      rect: { x: 960, y: 726, width: 660, height: 708, radius: 0 },
+      image: cinematicImages.footerPortrait
+    });
+  });
+
+  it('lets a direct project mark take precedence over every restored home scene', () => {
+    expect(resolveLoaderDestination({ scene: 15.95, geometry, projectMark: elementRect })).toEqual({
+      kind: 'findafew',
+      rect: { ...elementRect, radius: 8 },
+      image: cinematicImages.findafewLoader
+    });
+  });
+});
