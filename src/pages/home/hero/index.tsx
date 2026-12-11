@@ -1,5 +1,6 @@
 import { ArrowDownRight } from 'lucide-react';
 
+import { ExperienceSwitch } from '@/experience/experience-switch';
 import { useScrollIntoView } from '@/hooks/use-scroll-into-view';
 
 import { PortraitSignal } from './portrait-signal';
@@ -14,6 +15,7 @@ export const Hero = () => {
           <span>
             Mykhailo Kloz <span className="hidden sm:inline">/ Portfolio</span>
           </span>
+          <ExperienceSwitch className="mr-14 inline-flex min-h-11 items-center whitespace-nowrap underline-offset-4 hover:underline" />
         </div>
 
         <div className="grid lg:min-h-[calc(clamp(44rem,100svh,58rem)-7.5rem)] lg:grid-cols-12">

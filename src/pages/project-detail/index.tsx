@@ -47,6 +47,7 @@ import {
 import type { GalleryItem, Project } from '@/data/projects';
 import { SYSTEM_EFFECT_META } from '@/data/system-effects';
 import { getTechnologyByName } from '@/data/technologies';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 import { useTheme } from '@/hooks/theme.store';
 import { useIsMobile } from '@/hooks/use-breakpoint';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
@@ -1002,6 +1003,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                   Case study {String(currentProjectRank ?? 1).padStart(2, '0')} /{' '}
                   {String(projectCount).padStart(2, '0')}
                 </span>
+                <ExperienceSwitch className="inline-flex min-h-11 items-center whitespace-nowrap text-foreground underline-offset-4 hover:underline aria-pressed:underline" />
                 {/* On phones the progress bar below carries this count. */}
                 <span className="hidden whitespace-nowrap pr-14 text-right sm:inline">
                   Viewed {String(visitedProjectCount).padStart(2, '0')} / {String(projectCount).padStart(2, '0')}
@@ -1778,6 +1780,9 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                 <ArrowUpRight className="transition-transform duration-200 group-hover:rotate-45" aria-hidden="true" />
               </span>
             </Link>
+            <div className="content-shell pointer-events-none absolute inset-x-0 bottom-14 flex justify-end px-5 md:bottom-20 md:px-8 lg:px-12">
+              <ExperienceSwitch className="pointer-events-auto inline-flex min-h-12 items-center whitespace-nowrap font-mono text-xs font-semibold tracking-[0.1em] underline-offset-4 hover:underline aria-pressed:underline" />
+            </div>
           </section>
         )}
       </main>
