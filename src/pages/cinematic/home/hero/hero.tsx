@@ -1,0 +1,262 @@
+import './hero.css';
+
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+
+import { cinematicImages } from '@/assets/cinematic/images';
+import { hero } from '@/data/cinematic/home-copy';
+import { ExperienceSwitch } from '@/experience/experience-switch';
+import { clamp, easeInOutCubic, easeOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
+import type { HomeFrame } from '@/lib/cinematic/types';
+
+export interface HeroIntro {
+  /** null holds the intro, while a negative time shows it settled. */
+  readonly startedAt: number | null;
+  /** The loader hands off the real mark and portrait together, ahead of the lettering. */
+  readonly handedAt?: number;
+}
+
+export interface HeroHandle {
+  paint(frame: HomeFrame<unknown>, intro: HeroIntro): void;
+  /** Read only after the scene commits, including after the display font loads. */
+  measure(): { portrait: DOMRect; mark: DOMRect } | null;
+  /** Unprojected stage coordinates of the portrait window for adjacent scene rendering. */
+  cardSnapshot(): { x: number; y: number; width: number; height: number; opacity: number };
+}
+
+interface HeroElements {
+  readonly name: HTMLElement;
+  readonly letters: readonly HTMLElement[];
+  readonly bits: readonly HTMLElement[];
+  readonly photo: HTMLImageElement;
+  readonly photoClip: HTMLElement;
+  readonly grid: HTMLElement;
+  readonly glare: HTMLElement;
+  readonly edges: readonly HTMLElement[];
+}
+
+const CARD_START = { x: 672, y: 758, width: 96, height: 118 };
+const CARD_END = { x: 200, y: 150, width: 1040, height: 600 };
+const CARD_CENTER = { x: 720, y: 817 };
+const LETTER_LEFT = 24;
+const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
+
+// Match the browser's layout precision before snapping the untransformed image paint box.
+const layoutCoordinate = (value: number) => Math.floor(value * 64) / 64;
+
+function letterPositions(letters: readonly HTMLElement[]) {
+  return letters.map((letter) => LETTER_LEFT + letter.offsetLeft + letter.offsetWidth / 2);
+}
+
+export const Hero = forwardRef<HeroHandle, { onProjects: () => void }>(function Hero({ onProjects }, ref) {
+  const root = useRef<HTMLElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const mark = useRef<HTMLSpanElement>(null);
+  const elements = useRef<HeroElements | null>(null);
+  const letterCenters = useRef<number[]>([]);
+  const snapshot = useRef({ ...CARD_START, opacity: 1 });
+
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const name = el.querySelector<HTMLElement>('.cin-hero-name');
+    const photo = el.querySelector<HTMLImageElement>('.cin-hero-photo');
+    const photoClip = el.querySelector<HTMLElement>('.cin-hero-photo-clip');
+    const grid = el.querySelector<HTMLElement>('.cin-hero-grid');
+    const glare = el.querySelector<HTMLElement>('.cin-hero-glare');
+    if (!name || !photo || !photoClip || !grid || !glare) return;
+    const letters = Array.from(name.querySelectorAll<HTMLElement>('span'));
+    const bits = Array.from(el.querySelectorAll<HTMLElement>('[data-hero-bit]'));
+    const edges = Array.from(el.querySelectorAll<HTMLElement>('.cin-hero-edge'));
+    elements.current = { name, letters, bits, photo, photoClip, grid, glare, edges };
+    letterCenters.current = letterPositions(letters);
+    return () => {
+      elements.current = null;
+    };
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      measure() {
+        if (!elements.current || !card.current || !mark.current) return null;
+        letterCenters.current = letterPositions(elements.current.letters);
+        return { portrait: card.current.getBoundingClientRect(), mark: mark.current.getBoundingClientRect() };
+      },
+      cardSnapshot() {
+        return snapshot.current;
+      },
+      paint(frame, intro) {
+        const nodes = elements.current;
+        const portrait = card.current;
+        if (!nodes || !portrait) return;
+        const { t, now, pointer, reducedMotion } = frame;
+        const enter = (delay: number, duration: number) => {
+          if (reducedMotion || (intro.startedAt !== null && intro.startedAt < 0)) return 1;
+          if (intro.startedAt === null) return 0;
+          return easeOutCubic(clamp((now - intro.startedAt - delay) / duration));
+        };
+        const up = segmentProgress(t, ...HOME_TIMELINE.nameUp);
+        const hover = !reducedMotion && pointer.on ? 1 - segmentProgress(t, 0, 0.12) : 0;
+        nodes.letters.forEach((letter, i) => {
+          const dx = (pointer.stage.x - (letterCenters.current[i] ?? 720)) / 150;
+          const lift = hover * -8 * Math.exp(-(dx ** 2)) * (pointer.stage.y < 360 ? 1 : 0.45);
+          letter.style.transform = `translateY(${(-112 * easeInOutCubic(clamp(up * 2.2 - i * 0.07)) + lift + (1 - enter(i * 42, 820)) * 112).toFixed(2)}%)`;
+        });
+        nodes.name.style.opacity = up < 1 ? '1' : '0';
+
+        const bio = 1 - easeSegment(t, HOME_TIMELINE.bioOut);
+        const handed = intro.handedAt === undefined || now >= intro.handedAt || reducedMotion ? 1 : 0;
+        nodes.bits.forEach((bit, index) => {
+          const isMark = index === 1;
+          const own = isMark && intro.handedAt !== undefined;
+          const progress = own ? handed : enter(420 + index * 110, 760);
+          const px = isMark ? -pointer.smoothed.x * 9 * hover : 0;
+          const py = -16 * (1 - bio) + (isMark ? -pointer.smoothed.y * 5 * hover : 0) + (own ? 0 : (1 - progress) * 22);
+          const opacity = Math.round(bio * progress * 1000) / 1000;
+          bit.style.opacity = String(opacity);
+          bit.style.transform = `translate(${px.toFixed(2)}px,${py.toFixed(2)}px)`;
+          if (index === 0) {
+            const inert = opacity <= 0.002;
+            if (bit.inert !== inert) bit.inert = inert;
+          }
+        });
+
+        const morph = easeSegment(t, HOME_TIMELINE.morph);
+        // Match the source layout's tenth-pixel card rounding before applying tilt and intro.
+        const width = Number(lerp(CARD_START.width, CARD_END.width, morph).toFixed(1));
+        const height = Number(lerp(CARD_START.height, CARD_END.height, morph).toFixed(1));
+        const x = Number(lerp(CARD_START.x, CARD_END.x, morph).toFixed(1));
+        const y = Number(lerp(CARD_START.y, CARD_END.y, morph).toFixed(1));
+        const tilt = reducedMotion ? 0 : 1 - segmentProgress(t, 0.04, 0.26);
+        const dx = clamp((pointer.stage.x - CARD_CENTER.x) / 420, -1, 1);
+        const dy = clamp((pointer.stage.y - CARD_CENTER.y) / 320, -1, 1);
+        const entry = intro.handedAt === undefined ? enter(560, 900) : 1;
+        const opacity = (1 - segmentProgress(t, 1, 1.08)) * (intro.handedAt === undefined ? entry : handed);
+        snapshot.current = { x, y, width, height, opacity };
+        const tiltTransform =
+          tilt > 0
+            ? ` perspective(700px) rotateX(${(-dy * 11 * tilt).toFixed(2)}deg) rotateY(${(dx * 13 * tilt).toFixed(2)}deg)`
+            : '';
+        portrait.style.transform = `translate(${x + width / 2}px,${y + height / 2 + Number(((1 - entry) * 34).toFixed(1))}px) scale(${(0.9 + 0.1 * entry).toFixed(3)})${tiltTransform} translate(${-width / 2}px,${-height / 2}px) scale(${width / CARD_START.width},${height / CARD_START.height})`;
+        portrait.style.opacity = String(Math.round(opacity * 1000) / 1000);
+
+        // Fit the intrinsic photo inside the border, then snap its painted box the
+        // way the prototype's object-fit image does before the stage is scaled.
+        const snap = morph > 0;
+        const clipX = (snap ? layoutCoordinate(x) : x) + 1;
+        const clipY = (snap ? layoutCoordinate(y) : y) + 1;
+        const iw = (snap ? layoutCoordinate(width) : width) - 2;
+        const ih = (snap ? layoutCoordinate(height) : height) - 2;
+        const asset = cinematicImages.heroPortrait;
+        const cover = Math.max(iw / asset.width, ih / asset.height);
+        const paintedX = clipX + (iw - asset.width * cover) / 2;
+        const paintedY = clipY + (ih - asset.height * cover) * 0.22;
+        const left = snap ? Math.round(paintedX) : paintedX;
+        const top = snap ? Math.round(paintedY) : paintedY;
+        const right = snap ? Math.round(paintedX + asset.width * cover) : paintedX + asset.width * cover;
+        const bottom = snap ? Math.round(paintedY + asset.height * cover) : paintedY + asset.height * cover;
+        nodes.photoClip.style.transform = `translate(${((clipX - x) * CARD_START.width) / width}px,${((clipY - y) * CARD_START.height) / height}px) scale(${iw / width},${ih / height})`;
+        const px = ((left - clipX) * CARD_START.width) / iw;
+        const py = ((top - clipY) * CARD_START.height) / ih;
+        const sx = ((right - left) * CARD_START.width) / (asset.width * iw);
+        const sy = ((bottom - top) * CARD_START.height) / (asset.height * ih);
+        nodes.photo.style.transform = `translate(${px}px,${py}px) scale(${sx},${sy})`;
+        nodes.photo.style.opacity = String(Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000);
+        const edgeOpacity = (0.11 * segmentProgress(t, 0.5, 0.9)).toFixed(3);
+        nodes.edges.forEach((edge, i) => {
+          edge.style.opacity = edgeOpacity;
+          if (edgeOpacity !== '0.000') {
+            edge.style.transform =
+              i < 2 ? `scaleY(${CARD_START.height / height})` : `scaleX(${CARD_START.width / width})`;
+          }
+        });
+        // Counter-scale the grid so its 24px pitch remains steady while the window grows.
+        nodes.grid.style.transform = `scale(${CARD_START.width / width},${CARD_START.height / height})`;
+
+        const near = pointer.on && Math.hypot(pointer.stage.x - CARD_CENTER.x, pointer.stage.y - CARD_CENTER.y) < 300;
+        if (near && tilt > 0.5) {
+          // A shifted CSS radial gradient also expands to reach the farthest corner.
+          const gx = (CARD_START.width * dx * 45) / 100;
+          const gy = (CARD_START.height * dy * 45) / 100;
+          const halfWidth = CARD_START.width / 2;
+          const halfHeight = CARD_START.height / 2;
+          const radius = Math.hypot(halfWidth + Math.abs(gx), halfHeight + Math.abs(gy));
+          nodes.glare.style.transform = `translate(${gx}px,${gy}px) scale(${radius / Math.hypot(halfWidth, halfHeight)})`;
+        }
+        nodes.glare.style.opacity = near && tilt > 0.5 ? '1' : '0';
+      }
+    }),
+    []
+  );
+
+  return (
+    <section className="cin-hero" ref={root} aria-label="Introduction">
+      <h1 className="cin-hero-name" aria-label={hero.name}>
+        {hero.name
+          .toUpperCase()
+          .split('')
+          .map((letter, i) => (
+            <span aria-hidden="true" key={i}>
+              {letter}
+            </span>
+          ))}
+      </h1>
+      <div className="cin-hero-meta" data-hero-bit>
+        <div className="cin-hero-role">{hero.role}</div>
+        <nav className="cin-hero-nav" aria-label="Primary navigation">
+          <ExperienceSwitch />
+          {hero.navigation.map(([label, href, scene]) => {
+            const opensNewTab = label === 'GitHub';
+            return (
+              // eslint-disable-next-line react/jsx-no-target-blank -- Preserve the approved GitHub link referrer behavior.
+              <a
+                key={label}
+                href={scene ? '#projects' : href}
+                target={opensNewTab ? '_blank' : undefined}
+                rel={opensNewTab ? 'noopener' : undefined}
+                onClick={
+                  scene
+                    ? (event) => {
+                        if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                        event.preventDefault();
+                        onProjects();
+                      }
+                    : undefined
+                }>
+                <span>{label} ↗</span>
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+      <div className="cin-hero-mark" data-hero-bit aria-hidden="true">
+        <span ref={mark}>MK</span>
+      </div>
+      <div className="cin-hero-side cin-hero-left" data-hero-bit>
+        <span>{hero.introduction[0]}</span>
+        <b>{hero.introduction[1]}</b>
+      </div>
+      <div className="cin-hero-side cin-hero-right" data-hero-bit>
+        <span>{hero.introduction[2]}</span>
+        <b>{hero.introduction[3]}</b>
+      </div>
+      <div className="cin-hero-card" ref={card} aria-hidden="true">
+        <div className="cin-hero-grid" />
+        <div className="cin-hero-photo-clip">
+          <img
+            className="cin-hero-photo"
+            src={cinematicImages.heroPortrait.src}
+            width={cinematicImages.heroPortrait.width}
+            height={cinematicImages.heroPortrait.height}
+            alt=""
+          />
+        </div>
+        {WINDOW_EDGES.map((edge) => (
+          <div key={edge} className="cin-hero-edge" data-edge={edge} />
+        ))}
+        <div className="cin-hero-glare" />
+      </div>
+    </section>
+  );
+});

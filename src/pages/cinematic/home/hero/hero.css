@@ -1,0 +1,190 @@
+[data-experience='cinematic'] .cin-hero {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-hero > * {
+  position: absolute;
+}
+[data-experience='cinematic'] .cin-hero-name {
+  left: 24px;
+  top: 14px;
+  width: 1392px;
+  height: 238px;
+  overflow: hidden;
+  margin: 0;
+  font: 400 241px/1 'Cinematic Anton';
+  white-space: nowrap;
+}
+[data-experience='cinematic'] .cin-hero-name span {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+[data-experience='cinematic'] .cin-hero-meta {
+  left: 24px;
+  top: 276px;
+  width: 1392px;
+  height: 44px;
+}
+[data-experience='cinematic'] .cin-hero-role {
+  position: absolute;
+  left: 0;
+  top: 15px;
+  font: 500 14.5px/1 'Cinematic JetBrains Mono';
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: pre;
+}
+[data-experience='cinematic'] .cin-hero-nav {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  gap: 40px;
+}
+[data-experience='cinematic'] .cin-hero-nav a,
+[data-experience='cinematic'] .cin-hero-nav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 400 20px/1 'Cinematic DM Sans';
+  color: #fff;
+  text-decoration: none;
+  white-space: pre;
+}
+[data-experience='cinematic'] .cin-hero-nav a span {
+  background: linear-gradient(#fff, #fff) 0 100%/0 1px no-repeat;
+  padding-bottom: 2px;
+  transition: background-size 0.4s cubic-bezier(0.65, 0, 0.35, 1);
+}
+[data-experience='cinematic'] .cin-hero-nav a:hover span,
+[data-experience='cinematic'] .cin-hero-nav a:focus-visible span {
+  background-size: 100% 1px;
+}
+[data-experience='cinematic'] .cin-hero-mark {
+  left: 640px;
+  top: 708px;
+  width: 160px;
+  height: 42px;
+  font: 400 42px/42px 'Cinematic Archivo Black';
+  text-align: center;
+}
+[data-experience='cinematic'] .cin-hero-mark span {
+  display: inline-block;
+  transform: scaleX(1.32);
+}
+[data-experience='cinematic'] .cin-hero-side {
+  top: 809px;
+  width: 430px;
+  font: 400 24px/1.3 'Cinematic DM Sans';
+}
+[data-experience='cinematic'] .cin-hero-side span,
+[data-experience='cinematic'] .cin-hero-side b {
+  display: block;
+}
+[data-experience='cinematic'] .cin-hero-side b {
+  font-weight: 500;
+}
+[data-experience='cinematic'] .cin-hero-left {
+  right: 778px;
+  text-align: right;
+}
+[data-experience='cinematic'] .cin-hero-right {
+  left: 778px;
+}
+[data-experience='cinematic'] .cin-hero-card {
+  left: 0;
+  top: 0;
+  width: 96px;
+  height: 118px;
+  overflow: hidden;
+  transform-origin: 0 0;
+  border-radius: 2px;
+  transform: translate(672px, 758px);
+  background: #070707;
+}
+[data-experience='cinematic'] .cin-hero-grid {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1040px;
+  height: 600px;
+  transform-origin: 0 0;
+  background: radial-gradient(circle, #1d1d1d 1px, transparent 1.3px) 12px 12px/24px 24px;
+}
+[data-experience='cinematic'] .cin-hero-photo-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+[data-experience='cinematic'] .cin-hero-photo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 678px;
+  max-width: none;
+  transform-origin: 0 0;
+}
+[data-experience='cinematic'] .cin-hero-edge {
+  position: absolute;
+  background: #fff;
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-hero-edge[data-edge='top'] {
+  inset: 0 0 auto;
+  height: 1px;
+  transform-origin: top;
+}
+[data-experience='cinematic'] .cin-hero-edge[data-edge='bottom'] {
+  inset: auto 0 0;
+  height: 1px;
+  transform-origin: bottom;
+}
+[data-experience='cinematic'] .cin-hero-edge[data-edge='left'] {
+  inset: 0 auto 0 0;
+  width: 1px;
+  transform-origin: left;
+}
+[data-experience='cinematic'] .cin-hero-edge[data-edge='right'] {
+  inset: 0 0 0 auto;
+  width: 1px;
+  transform-origin: right;
+}
+[data-experience='cinematic'] .cin-hero-glare {
+  position: absolute;
+  inset: -59px auto auto -48px;
+  width: 192px;
+  height: 236px;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.35), transparent 31%);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+[data-experience='cinematic'] .cin-hero-nav button::after {
+  position: absolute;
+  right: 0;
+  bottom: 11px;
+  left: 0;
+  height: 1px;
+  background: #fff;
+  content: '';
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1);
+}
+[data-experience='cinematic'] .cin-hero-nav button:is(:hover, :focus-visible)::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-experience='cinematic'] .cin-hero-nav a span,
+  [data-experience='cinematic'] .cin-hero-nav button::after,
+  [data-experience='cinematic'] .cin-hero-glare {
+    transition: none;
+  }
+}
