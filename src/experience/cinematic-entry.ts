@@ -1,7 +1,7 @@
 import type { CinematicEntry } from './experience-gate';
 
 export const cinematicEntry: CinematicEntry = {
-  // Findafew's cinematic page is not built yet; until it is, every project opens its classic page.
-  supportsProject: () => false,
+  // Only Findafew has a cinematic page so far; the other projects open their classic pages.
+  supportsProject: (slug) => slug === 'findafew',
   load: () => import('@/pages/cinematic')
 };

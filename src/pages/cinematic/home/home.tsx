@@ -2,11 +2,12 @@ import '@/assets/cinematic/fonts/runtime.css';
 import './home.css';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { accessibleProcess, accessibleSkills } from '@/data/cinematic/home-copy';
 import { normalizeHomePointer } from '@/lib/cinematic/cursor-spring';
+import { clamp } from '@/lib/cinematic/easing';
 import { dampingFactor, easeSegment } from '@/lib/cinematic/easing';
 import { createAnimationScheduler, type FrameDemand } from '@/lib/cinematic/scheduler';
 import { clientToStage, createViewport, fitStage } from '@/lib/cinematic/stage';
@@ -23,6 +24,8 @@ import {
 } from '@/lib/cinematic/timeline';
 import type { FrameTiming, HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 
+import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
+import { flyTitle, textBox } from '../project/title-flight';
 import { Footer, type FooterHandle } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
 import { settleLoaderAssets } from './loader/assets';
@@ -42,6 +45,33 @@ const SPOT_OUT = [8.16, 8.66] as const;
 const HERO_INTRO_MS = 1600;
 const HERO_INTRO_DELAY_MS = 40;
 const POINTER_FOLLOW = 5;
+// Closing a project puts the reel on its row first (Findafew is the first row), in outer scene time.
+const FINDAFEW_ROW_T = 9.2;
+const OPEN_FLIGHT_MS = 1050;
+const CLOSE_FLIGHT_MS = 900;
+const OPEN_FADE_MS = 600;
+const CLOSE_FADE_MS = 450;
+
+type OverlayMode = 'opening' | 'open' | 'closing';
+interface Overlay {
+  readonly mode: OverlayMode;
+  /** Opened from the reel: the row's title flies into the page's name. */
+  readonly flight: boolean;
+}
+
+/** Fade an element's opacity over `duration`; returns a cancel function. */
+function fade(element: HTMLElement, from: number, to: number, duration: number, done: () => void) {
+  const start = performance.now();
+  let frame = 0;
+  const step = (now: number) => {
+    const progress = clamp((now - start) / duration);
+    element.style.opacity = String(from + (to - from) * progress);
+    if (progress < 1) frame = requestAnimationFrame(step);
+    else done();
+  };
+  frame = requestAnimationFrame(step);
+  return () => cancelAnimationFrame(frame);
+}
 // The ring trails the pointer; it grows over anything that answers to it.
 const RING_FOLLOW = 16;
 const HOVER_TARGETS = 'a,button,[data-hover],.tb,.mod,.wimg,.wt,.wt b,.sc,.proc-match,.lay,.proc-rhit';
@@ -79,8 +109,23 @@ const loaderRect = (box: DOMRect, radius: number): LoaderRect => ({
   radius
 });
 
-export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boolean }) {
+export function CinematicHome({
+  reducedMotion,
+  project
+}: {
+  readonly reducedMotion: boolean;
+  /** The open project page's slug, if any. */
+  readonly project: string | null;
+}) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [overlay, setOverlay] = useState<Overlay | null>(() => (project ? { mode: 'opening', flight: false } : null));
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  const page = useRef<FindafewPageHandle>(null);
+  const lastClient = useRef<Point | null>(null);
+  const keyboardInput = useRef(false);
+  const drawNow = useRef<() => void>(() => undefined);
   const [initialGeometry] = useState(viewportGeometry);
   const [showLoader, setShowLoader] = useState(() => !reducedMotion);
   const pin = useRef<HTMLDivElement>(null);
@@ -108,6 +153,18 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
   const progress = useRef({ loaded: 0, total: 1 });
   const wake = useRef<(() => void) | undefined>();
   const scheduler = useRef<ReturnType<typeof createAnimationScheduler> | null>(null);
+  // One shared loop. Created on first use, because a project page's effects run before the home's own.
+  const getScheduler = () =>
+    (scheduler.current ??= createAnimationScheduler(
+      {
+        now: () => performance.now(),
+        requestFrame: (callback) => window.requestAnimationFrame(callback),
+        cancelFrame: (handle) => window.cancelAnimationFrame(handle),
+        setTimer: (callback, delay) => window.setTimeout(callback, delay),
+        clearTimer: (handle) => window.clearTimeout(handle)
+      },
+      { reducedMotion: reduced.current, visible: !document.hidden }
+    ));
   const reduced = useRef(reducedMotion);
   reduced.current = reducedMotion;
   // Stable for children whose effects depend on it.
@@ -133,6 +190,11 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
     invalidate();
   };
 
+  const projectMarkRect = () => {
+    const box = overlayRef.current ? page.current?.markRect() : null;
+    return box ? loaderRect(box, 0) : undefined;
+  };
+
   const resolveDestination = () => {
     const units = homeScrollUnits(window.scrollY, 0);
     const frame = frameAt({ now: performance.now(), dt: 0, reducedMotion: reduced.current }, units, units);
@@ -142,7 +204,8 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
     destination.current = resolveLoaderDestination({
       scene: frame.T,
       geometry: geometry.current,
-      hero: boxes ? { rect: loaderRect(boxes.portrait, 2 * scale), mark: loaderRect(boxes.mark, 0) } : undefined
+      hero: boxes ? { rect: loaderRect(boxes.portrait, 2 * scale), mark: loaderRect(boxes.mark, 0) } : undefined,
+      projectMark: projectMarkRect()
     });
     return destination.current;
   };
@@ -169,18 +232,19 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
         })
       : undefined;
 
-    const loop = createAnimationScheduler(
-      {
-        now: () => performance.now(),
-        requestFrame: (callback) => window.requestAnimationFrame(callback),
-        cancelFrame: (handle) => window.cancelAnimationFrame(handle),
-        setTimer: (callback, delay) => window.setTimeout(callback, delay),
-        clearTimer: (handle) => window.clearTimeout(handle)
-      },
-      { reducedMotion: reduced.current, visible: !document.hidden }
-    );
+    const loop = getScheduler();
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
+      const loading =
+        loader.current?.paint({
+          now,
+          width: innerWidth,
+          height: innerHeight,
+          ...progress.current,
+          reducedMotion: rm
+        }) ?? false;
+      // The home film sits still under an open project page.
+      if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
       const targetUnits = homeScrollUnits(window.scrollY, 0);
       scroll.current = advanceHomeScroll(scroll.current, targetUnits, dt, rm);
       const frame = frameAt(timing, targetUnits, scroll.current.units);
@@ -191,14 +255,6 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
       if (spot.current) {
         spot.current.style.opacity = (easeSegment(frame.t, SPOT_IN) * (1 - easeSegment(frame.t, SPOT_OUT))).toFixed(3);
       }
-      const loading =
-        loader.current?.paint({
-          now,
-          width: innerWidth,
-          height: innerHeight,
-          ...progress.current,
-          reducedMotion: rm
-        }) ?? false;
       hero.current?.paint(frame, intro.current);
       const reelPaint = reel.current?.paint(frame);
       const processDemand = process.current?.paint(frame, reelPaint?.process);
@@ -219,11 +275,14 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
       const busy = loading || introPlaying || reelPaint?.active || scrolling || pointerMoving || ringMoving;
       return earliest(busy ? 'active' : undefined, processDemand, skillsDemand);
     };
-    scheduler.current = loop;
+    drawNow.current = () => {
+      draw({ now: performance.now(), dt: 0, reducedMotion: reduced.current });
+    };
     const registration = loop.register(draw, null);
     wake.current = registration.invalidate;
 
     const onPointerMove = (event: PointerEvent) => {
+      lastClient.current = { x: event.clientX, y: event.clientY };
       const point = pointer.current;
       point.stage = clientToStage(geometry.current, { x: event.clientX, y: event.clientY });
       point.normalized = normalizeHomePointer(point.stage);
@@ -281,8 +340,135 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
   }, []);
 
   useLayoutEffect(() => {
-    if (pin.current) pin.current.inert = showLoader;
-  }, [showLoader]);
+    if (pin.current) pin.current.inert = showLoader || !!overlay;
+  }, [showLoader, overlay]);
+
+  // The route decides whether a project page is open; opening and closing animate between them.
+  // Adjusted during render, so the page mounts in the same commit as the route change.
+  const [routedProject, setRoutedProject] = useState(project);
+  if (project !== routedProject) {
+    setRoutedProject(project);
+    if (project && (!overlay || overlay.mode === 'closing')) {
+      const state = location.state as { flight?: boolean } | null;
+      setOverlay({ mode: 'opening', flight: !!state?.flight });
+    } else if (!project && overlay && overlay.mode !== 'closing') setOverlay({ ...overlay, mode: 'closing' });
+  }
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if (overlay && overlay.mode !== 'closing') root.dataset.projectOpen = '';
+    else delete root.dataset.projectOpen;
+  }, [overlay]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      keyboardInput.current = true;
+      if (event.key === 'Escape' && overlayRef.current?.mode === 'open' && !showLoader) navigate('/');
+    };
+    const onPointer = () => {
+      keyboardInput.current = false;
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+  }, [navigate, showLoader]);
+
+  useLayoutEffect(() => {
+    if (!overlay || overlay.mode === 'open') return;
+    const pageRoot = page.current?.root();
+    const title = page.current?.title();
+    const reelTitle = reel.current?.title(0) ?? null;
+    if (!pageRoot) return;
+    const keyboard = keyboardInput.current;
+    let cancel = () => {};
+
+    if (overlay.mode === 'opening') {
+      const opened = () => {
+        setOverlay({ mode: 'open', flight: false });
+        requestAnimationFrame(() => page.current?.focusBack(keyboard));
+      };
+      for (const node of [dot.current, ring.current]) if (node) node.style.opacity = '0';
+      const source = reelTitle ? textBox(reelTitle) : null;
+      const onScreen = !!source && source.width > 4 && source.top + source.height > 0 && source.top < innerHeight;
+      if (reduced.current || !overlay.flight) {
+        pageRoot.style.opacity = '1';
+        opened();
+      } else if (!onScreen || !source || !title || !reelTitle) {
+        page.current?.startIntro(performance.now());
+        pageRoot.style.opacity = '0';
+        cancel = fade(pageRoot, 0, 1, OPEN_FADE_MS, opened);
+      } else {
+        const fromColor = getComputedStyle(reelTitle).color;
+        pageRoot.style.opacity = '0';
+        title.name.style.visibility = 'hidden';
+        reelTitle.style.visibility = 'hidden';
+        page.current?.startIntro(performance.now() + OPEN_FLIGHT_MS * 0.42);
+        cancel = flyTitle(
+          title.name,
+          title.glyphs,
+          source,
+          textBox(title.glyphs),
+          OPEN_FLIGHT_MS,
+          ({ progress, clone, square }) => {
+            pageRoot.style.opacity = String(clamp((progress - 0.12) / 0.5));
+            clone.style.color = progress < 0.5 ? fromColor : '#fff';
+            if (square) square.style.opacity = String(clamp((progress - 0.6) / 0.4));
+          },
+          (clone) => {
+            title.name.style.visibility = '';
+            reelTitle.style.visibility = '';
+            clone.remove();
+            opened();
+          }
+        );
+      }
+      return () => cancel();
+    }
+
+    // Closing: put the reel on Findafew's row at once, so the title knows where to go back to.
+    const nameShown = !!title && (page.current?.screens() ?? 1) < 0.32 && !reduced.current;
+    const from = nameShown && title ? textBox(title.glyphs) : null;
+    delete document.documentElement.dataset.projectOpen;
+    window.scrollTo({ top: homeSceneToScroll(FINDAFEW_ROW_T) * HOME_SCROLL_UNIT, behavior: 'instant' });
+    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
+    drawNow.current();
+    const finished = () => {
+      if (reelTitle) reelTitle.style.visibility = '';
+      setOverlay(null);
+      requestAnimationFrame(() => reel.current?.link(0)?.focus({ preventScroll: true }));
+      invalidate();
+    };
+    const target = reelTitle ? textBox(reelTitle) : null;
+    if (reduced.current) finished();
+    else if (!from || !title || !reelTitle || !target || target.width < 4) {
+      cancel = fade(pageRoot, 1, 0, CLOSE_FADE_MS, finished);
+    } else {
+      const toColor = getComputedStyle(reelTitle).color;
+      reelTitle.style.visibility = 'hidden';
+      title.name.style.visibility = 'hidden';
+      cancel = flyTitle(
+        title.name,
+        title.glyphs,
+        from,
+        target,
+        CLOSE_FLIGHT_MS,
+        ({ progress, clone, square }) => {
+          pageRoot.style.opacity = String(1 - clamp(progress / 0.5));
+          clone.style.color = progress < 0.55 ? '#fff' : toColor;
+          if (square) square.style.opacity = String(1 - clamp(progress / 0.35));
+        },
+        (clone) => {
+          clone.remove();
+          finished();
+        }
+      );
+    }
+    return () => cancel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overlay?.mode]);
 
   useEffect(() => {
     scheduler.current?.setReducedMotion(reducedMotion);
@@ -298,12 +484,12 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
             ref={process}
             onSeek={(T, { behavior }) => seek(T, behavior)}
             invalidate={invalidate}
-            onSelectFindafew={() => navigate('/projects/findafew')}
+            onSelectFindafew={() => navigate('/projects/findafew', { state: { flight: true } })}
           />
           <Reel
             ref={reel}
             onSeek={(T) => seek(T, reducedMotion ? 'auto' : 'smooth')}
-            onOpenFindafew={() => navigate('/projects/findafew')}
+            onOpenFindafew={() => navigate('/projects/findafew', { state: { flight: true } })}
             invalidate={invalidate}
           />
           <Hero ref={hero} onProjects={() => seek(PROJECTS_T, reducedMotion ? 'auto' : 'smooth')} />
@@ -335,6 +521,9 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
           </div>
         ))}
       </section>
+      {overlay && (
+        <FindafewPage ref={page} scheduler={getScheduler} pointer={lastClient.current} onClose={() => navigate('/')} />
+      )}
       {showLoader && (
         <Loader
           ref={loader}
@@ -347,15 +536,16 @@ export function CinematicHome({ reducedMotion }: { readonly reducedMotion: boole
             if (landed.kind === 'footer') skills.current?.holdPortrait(now);
           }}
           onOpening={(landed, scale) => {
-            const node = pin.current;
+            const node = overlayRef.current ? page.current?.root() : pin.current;
             if (!node) return;
             node.style.transformOrigin = `${landed.rect.x.toFixed(1)}px ${landed.rect.y.toFixed(1)}px`;
             node.style.transform = scale === 1 ? '' : `scale(${scale})`;
           }}
           onSettle={() => {
-            if (pin.current) {
-              pin.current.style.transform = '';
-              pin.current.style.transformOrigin = '';
+            for (const node of [pin.current, page.current?.root()]) {
+              if (!node) continue;
+              node.style.transform = '';
+              node.style.transformOrigin = '';
             }
             if (intro.current.startedAt === null) intro.current = { startedAt: -1 };
             setShowLoader(false);
