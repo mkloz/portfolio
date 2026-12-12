@@ -1,0 +1,357 @@
+[data-experience='cinematic'] .cin-reel {
+  --reel-disp: 'Cinematic Anton', Impact, sans-serif;
+  --reel-text: 'Cinematic DM Sans', sans-serif;
+  position: absolute;
+  color: #f2f2f2;
+  pointer-events: none;
+}
+:where([data-experience='cinematic'] .cin-reel *) {
+  position: absolute;
+  box-sizing: border-box;
+}
+:where([data-experience='cinematic'] .cin-reel svg *) {
+  position: static;
+}
+[data-experience='cinematic'] .cin-reel :is(.wt, .wimg) {
+  pointer-events: auto;
+}
+[data-experience='cinematic'] .cin-reel :focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+[data-experience='cinematic'] .cin-reel {
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  perspective: 1000px;
+  perspective-origin: 720px 450px;
+}
+[data-experience='cinematic'] .cin-reel .reel-band {
+  left: 40px;
+  top: 332px;
+  width: 1360px;
+  height: 236px;
+  border-top: 1px solid rgba(255, 255, 255, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-reel .reel-label {
+  left: 40px;
+  top: 262px;
+  width: 300px;
+}
+[data-experience='cinematic'] .cin-reel .reel-label b {
+  position: relative;
+  display: block;
+  font: 400 17px/1.1 var(--reel-disp);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-reel .reel-label span {
+  position: relative;
+  display: block;
+  font: 400 12px/1.5 var(--reel-text);
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-reel .reel-index {
+  left: 40px;
+  top: 414px;
+  width: 90px;
+  height: 72px;
+  overflow: hidden;
+  display: flex;
+}
+[data-experience='cinematic'] .cin-reel .reel-index b {
+  position: relative;
+  display: block;
+  height: 72px;
+  font: 400 72px/72px var(--reel-disp);
+}
+[data-experience='cinematic'] .cin-reel .reel-index div {
+  position: relative;
+}
+[data-experience='cinematic'] .cin-reel .reel-index div span {
+  position: relative;
+  display: block;
+  height: 72px;
+  font: 400 72px/72px var(--reel-disp);
+  text-align: center;
+}
+[data-experience='cinematic'] .cin-reel .reel-index-of {
+  left: 120px;
+  top: 466px;
+  font: 500 12px/1 var(--reel-text);
+  color: #5a5a5a;
+}
+[data-experience='cinematic'] .cin-reel .wimg {
+  width: 340px;
+  height: 236px;
+  overflow: hidden;
+  background: #111;
+}
+[data-experience='cinematic'] .cin-reel .wimg img {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+[data-experience='cinematic'] .cin-reel .wimg img.c,
+[data-experience='cinematic'] .cin-reel .card img.c {
+  filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
+}
+[data-experience='cinematic'] .cin-reel .vig {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(ellipse 75% 80% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42));
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-reel .wt {
+  left: 1062px;
+  width: 300px;
+}
+[data-experience='cinematic'] .cin-reel .wt .hd {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+[data-experience='cinematic'] .cin-reel .wt b {
+  position: relative;
+  display: block;
+  font: 400 22px/1.05 var(--reel-disp);
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-reel .wt em {
+  position: relative;
+  display: block;
+  font: 500 12px/1 var(--reel-text);
+  font-style: normal;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-experience='cinematic'] .cin-reel .wt p {
+  position: relative;
+  margin: 16px 0 0;
+  width: 300px;
+  font: 400 13px/1.6 var(--reel-text);
+  color: #cfcfcf;
+}
+[data-experience='cinematic'] .cin-reel .wt p span {
+  position: relative;
+}
+[data-experience='cinematic'] .cin-reel .wact {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+  height: 34px;
+}
+[data-experience='cinematic'] .cin-reel .wview {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font: 500 13px/1 var(--reel-text);
+  color: #fff;
+  text-decoration: none;
+}
+[data-experience='cinematic'] .cin-reel .wview svg {
+  position: relative;
+  transition: transform 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+}
+[data-experience='cinematic'] .cin-reel .wview:hover svg,
+[data-experience='cinematic'] .cin-reel .wview:focus-visible svg {
+  transform: translateX(4px);
+}
+[data-experience='cinematic'] .cin-reel .wview span {
+  position: relative;
+  background: linear-gradient(#fff, #fff) 0 100%/0 1px no-repeat;
+  padding-bottom: 3px;
+  transition: background-size 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+}
+[data-experience='cinematic'] .cin-reel .wview:hover span,
+[data-experience='cinematic'] .cin-reel .wview:focus-visible span {
+  background-size: 100% 1px;
+}
+[data-experience='cinematic'] .cin-reel .wicons {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+[data-experience='cinematic'] .cin-reel .wib {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+[data-experience='cinematic'] .cin-reel .wib::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+}
+[data-experience='cinematic'] .cin-reel .wib svg {
+  position: relative;
+}
+[data-experience='cinematic'] .cin-reel .wib:hover,
+[data-experience='cinematic'] .cin-reel .wib:focus-visible,
+[data-experience='cinematic'] .cin-reel .wib[aria-expanded='true'] {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+[data-experience='cinematic'] .cin-reel .wib[aria-disabled='true'] {
+  cursor: default;
+  border-color: rgba(255, 255, 255, 0.1);
+}
+[data-experience='cinematic'] .cin-reel .wib[aria-disabled='true'] svg {
+  opacity: 0.35;
+}
+[data-experience='cinematic'] .cin-reel .wib[aria-disabled='true']:hover {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-reel .wtip {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #fff;
+  color: #000;
+  font: 500 11px/1 var(--reel-text);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+[data-experience='cinematic'] .cin-reel .wib:hover .wtip,
+[data-experience='cinematic'] .cin-reel .wib:focus-visible .wtip {
+  opacity: 1;
+}
+[data-experience='cinematic'] .cin-reel .wib[aria-expanded='true'] .wtip {
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-reel .wmenu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 196px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #101010;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.7);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s,
+    visibility 0s 0.2s;
+}
+[data-experience='cinematic'] .cin-reel .wmenu.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+[data-experience='cinematic'] .cin-reel .wmenu a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px;
+  min-height: 38px;
+  white-space: nowrap;
+  border-radius: 6px;
+  font: 500 12.5px/1 var(--reel-text);
+  color: #fff;
+  text-decoration: none;
+}
+[data-experience='cinematic'] .cin-reel .wmenu a svg {
+  position: relative;
+}
+[data-experience='cinematic'] .cin-reel .wmenu a:hover,
+[data-experience='cinematic'] .cin-reel .wmenu a:focus-visible {
+  background: #222;
+}
+[data-experience='cinematic'] .cin-reel .wimg img {
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-experience='cinematic'] .cin-reel .wimg:hover img {
+  transform: scale(1.045);
+}
+[data-experience='cinematic'] .cin-reel .wt b {
+  cursor: pointer;
+}
+[data-experience='cinematic'] .cin-reel .wt,
+[data-experience='cinematic'] .cin-reel .wimg {
+  cursor: pointer;
+}
+[data-experience='cinematic'] .cin-reel .wt.chov .wview span {
+  background-size: 100% 1px;
+}
+[data-experience='cinematic'] .cin-reel .wt.chov .wview svg {
+  transform: translateX(4px);
+}
+
+[data-experience='cinematic'] .cin-reel [data-row] {
+  display: contents;
+}
+
+[data-experience='cinematic'] .cin-reel .wimg {
+  top: 332px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-experience='cinematic'] .cin-reel :where(*, *::before, *::after) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+[data-experience='cinematic'] .cin-reel .reel-dim {
+  inset: 0;
+  background: #000;
+  pointer-events: none;
+}
+
+[data-experience='cinematic'] .cin-reel .reel-layer {
+  inset: 0;
+}
+[data-experience='cinematic'] .cin-reel .reel-layer-1 {
+  filter: blur(4.5px);
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-reel .reel-layer-2 {
+  filter: blur(9px);
+  opacity: 0;
+}

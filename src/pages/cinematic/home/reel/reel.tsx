@@ -1,0 +1,490 @@
+import './reel.css';
+
+import type { MouseEvent } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+
+import { cinematicImages } from '@/assets/cinematic/images';
+import { githubBase, projectRows, projectSlugs } from '@/data/cinematic/home-reel';
+import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
+import type { HomeFrame } from '@/lib/cinematic/types';
+
+import type { ProcessReelFrame } from '../process/process';
+
+const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
+function reelDrum(distance: number) {
+  const absolute = Math.abs(distance),
+    sign = distance < 0 ? -1 : 1;
+  if (absolute < 1e-4) return { y: 450, z: 0, angle: 0 };
+  const x = Math.min(absolute, 3.2),
+    count = Math.max(2, Math.ceil(x / 0.04)),
+    step = x / count;
+  let y = 0,
+    z = 0;
+  for (let i = 0; i < count; i++) {
+    const angle = bend((i + 0.5) * step);
+    y += Math.cos(angle) * step;
+    z += Math.sin(angle) * step;
+  }
+  return { y: 450 + sign * 236 * y, z: -236 * z, angle: (-sign * bend(x) * 180) / Math.PI };
+}
+export interface ReelPaint {
+  readonly process: ProcessReelFrame;
+  readonly active: boolean;
+  readonly row: number;
+}
+export interface ReelHandle {
+  paint(frame: HomeFrame<unknown>): ReelPaint;
+  seek(index: number): void;
+  title(index: number): HTMLElement | null;
+  link(index: number): HTMLAnchorElement | null;
+  current(): number;
+  bandAt(x: number, y: number, target: EventTarget | null): boolean;
+}
+interface ReelProps {
+  readonly onSeek: (outerTime: number) => void;
+  readonly onOpenFindafew: () => void;
+  readonly invalidate: () => void;
+}
+const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+function Github() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+      />
+    </svg>
+  );
+}
+function Live() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3" />
+    </svg>
+  );
+}
+function Arrow() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, onOpenFindafew, invalidate }, ref) {
+  const root = useRef<HTMLElement>(null),
+    band = useRef<HTMLDivElement>(null);
+  const titles = useRef<(HTMLElement | null)[]>([]),
+    links = useRef<(HTMLAnchorElement | null)[]>([]);
+  const state = useRef({ current: -1, previous: -1, since: 0, previousSince: 0, until: 0 });
+  const [menu, setMenu] = useState(-1);
+  const nodes = useRef<{
+    column: HTMLElement | null;
+    chrome: HTMLElement[];
+    rows: {
+      image: HTMLElement | null;
+      text: HTMLElement;
+      title: HTMLElement | null;
+      year: HTMLElement | null;
+      words: HTMLElement[];
+      actions: HTMLElement[];
+      act: HTMLElement | null;
+      colors: HTMLElement[];
+      dim: HTMLElement | null;
+      layers: HTMLElement[];
+    }[];
+  } | null>(null);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    nodes.current = {
+      column: el.querySelector('.reel-index-column'),
+      chrome: Array.from(el.querySelectorAll('[data-chrome]')),
+      rows: Array.from(el.querySelectorAll<HTMLElement>('[data-row]')).flatMap((row) => {
+        const text = row.querySelector<HTMLElement>('.wt');
+        if (!text) return [];
+        const image = row.querySelector<HTMLElement>('.wimg');
+        return [
+          {
+            image,
+            text,
+            title: text.querySelector('b'),
+            year: text.querySelector('em'),
+            words: Array.from(text.querySelectorAll('p span')),
+            actions: Array.from(text.querySelectorAll('.wact > a, .wact .wib')),
+            act: text.querySelector('.wact'),
+            colors: image ? Array.from(image.querySelectorAll('.c,.vig')) : [],
+            dim: image?.querySelector('.reel-dim') ?? null,
+            layers: image ? Array.from(image.querySelectorAll('.reel-layer')) : []
+          }
+        ];
+      })
+    };
+    return () => {
+      nodes.current = null;
+    };
+  }, []);
+
+  const setMenuState = (next: number) => {
+    root.current?.querySelectorAll<HTMLElement>('.wmenu').forEach((node, index) => {
+      node.inert = index + 1 !== next;
+    });
+    setMenu(next);
+  };
+  const interactive = (target: EventTarget | null) => {
+    const el = root.current;
+    return !!el && !el.closest('[inert]') && !(target instanceof Element && target.closest('dialog,[role="dialog"]'));
+  };
+  const seek = (i: number) => {
+    if (i < 0 || i >= projectRows.length) return;
+    onSeek(homeExternalTime(i === 0 ? 8.9 : K.list[i - 1][1] + 0.04));
+  };
+  useEffect(() => {
+    const click = (e: globalThis.MouseEvent) => {
+      if (e.target instanceof Element && !e.target.closest('.wicons')) setMenuState(-1);
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (menu >= 0)
+          root.current
+            ?.querySelectorAll<HTMLButtonElement>('.wib[aria-controls]')
+            [menu - 1]?.focus({ preventScroll: true });
+        setMenuState(-1);
+      }
+    };
+    document.addEventListener('click', click);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('click', click);
+      document.removeEventListener('keydown', key);
+    };
+  }, [menu]);
+  useEffect(() => {
+    if (menu >= 0)
+      root.current
+        ?.querySelectorAll<HTMLElement>('.wmenu')
+        [menu - 1]?.querySelector('a')
+        ?.focus({ preventScroll: true });
+  }, [menu]);
+  useEffect(() => {
+    const inBand = (event: PointerEvent | globalThis.MouseEvent) => {
+      const rect = band.current?.getBoundingClientRect();
+      const target = event.target;
+      return (
+        interactive(target) &&
+        state.current.current === 0 &&
+        !!rect &&
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom &&
+        !(target instanceof Element && target.closest('a,button,.wmenu,nav'))
+      );
+    };
+    const move = (event: PointerEvent) => {
+      root.current?.querySelector<HTMLElement>('[data-row] .wt')?.classList.toggle('chov', inBand(event));
+    };
+    const click = (event: globalThis.MouseEvent) => {
+      if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || !inBand(event)) return;
+      if (event.target instanceof Element && event.target.closest('.wt,[data-testid="cinematic-reel-image-0"]')) return;
+      onOpenFindafew();
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('click', click);
+    return () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('click', click);
+    };
+  }, [onOpenFindafew]);
+  useImperativeHandle(ref, () => ({
+    seek,
+    title: (i) => titles.current[i] ?? null,
+    link: (i) => links.current[i] ?? null,
+    current: () => state.current.current,
+    bandAt(x, y, target) {
+      const rect = band.current?.getBoundingClientRect();
+      return (
+        interactive(target) &&
+        state.current.current === 0 &&
+        !!rect &&
+        x >= rect.left &&
+        x <= rect.right &&
+        y >= rect.top &&
+        y <= rect.bottom &&
+        !(target instanceof Element && target.closest('a,button,.wmenu,nav'))
+      );
+    },
+    paint(frame) {
+      const el = root.current,
+        { t, now, reducedMotion } = frame,
+        s = state.current;
+      let f = 1;
+      K.list.forEach((range) => {
+        f += easeSegment(t, range);
+      });
+      const cursor = f - 1 + 3.4 * easeInOutCubic(segmentProgress(t, ...K.reelExit));
+      const near = Math.round(cursor),
+        wIn = easeSegment(t, K.workIn),
+        wOut = segmentProgress(t, ...K.reelOut);
+      const next = wIn > 0.6 && near >= 0 && near < projectRows.length && Math.abs(cursor - near) < 0.2 ? near : -1;
+      if (next !== s.current) {
+        if (s.current >= 0) {
+          s.previous = s.current;
+          s.previousSince = now;
+        }
+        s.current = next;
+        s.since = now;
+        s.until = now + 1600;
+        setMenuState(-1);
+      }
+      const colorFor = (i: number) =>
+        i === s.current
+          ? reducedMotion
+            ? 1
+            : easeInOutCubic(clamp((now - s.since - 100) / 900))
+          : i === s.previous
+            ? reducedMotion
+              ? 0
+              : 1 - easeInOutCubic(clamp((now - s.previousSince) / 500))
+            : 0;
+      if (el) {
+        el.style.opacity = String(wIn * (1 - wOut));
+        el.inert = wIn <= 0.6 || wOut > 0.5;
+        const cached = nodes.current;
+        if (!cached)
+          return {
+            process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
+            active: false,
+            row: s.current
+          };
+        const { column } = cached;
+        if (column) column.style.transform = `translateY(${(-72 * (f - 1)).toFixed(2)}px)`;
+        cached.chrome.forEach((node) => {
+          node.style.opacity = String(1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3));
+        });
+        cached.rows.forEach((row, i) => {
+          const d = i - cursor,
+            ad = Math.abs(d),
+            focus = clamp(1 - ad),
+            data = projectRows[i];
+          const { image, text, title, year, words, actions, act, colors, dim, layers } = row;
+          if (image) {
+            const dr = reelDrum(d);
+            const y = Math.floor(Number((dr.y - 118).toFixed(1)) * 64) / 64;
+            image.style.transform = dr.angle
+              ? `translateY(${y - 332}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg)`
+              : 'none';
+            image.style.zIndex = String(20 - Math.round(ad * 4));
+            image.style.opacity = String(
+              (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) * (1 - segmentProgress(ad, 2.15, 2.9))
+            );
+            const blur = Math.max(0, (ad - 1.1) * 5);
+            if (layers[1]) layers[1].style.opacity = String(clamp(blur / 4.5));
+            if (layers[2]) layers[2].style.opacity = String(clamp((blur - 4.5) / 4.5));
+            if (dim) dim.style.opacity = String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3)));
+            image.style.pointerEvents = wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none';
+            colors.forEach((n) => {
+              n.style.opacity = String(colorFor(i));
+            });
+          }
+          const textY = Number(
+            (450 + d * 236 - (23 + focus * (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)
+          );
+          const baseY =
+            Math.floor(Number((450 - (23 + (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) * 64) / 64;
+          const deltaY = Math.floor(textY * 64) / 64 - baseY;
+          text.style.transform = deltaY ? `translateY(${deltaY}px)` : 'none';
+          text.style.opacity = String(1 - segmentProgress(ad, 1.4, 2));
+          text.style.pointerEvents = wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none';
+          const lit =
+            i === s.current
+              ? reducedMotion
+                ? 1
+                : easeInOutCubic(clamp((now - s.since) / 420))
+              : i === s.previous
+                ? reducedMotion
+                  ? 0
+                  : 1 - easeInOutCubic(clamp((now - s.previousSince) / 420))
+                : 0;
+          const tc = Math.round(lerp(78, 255, lit)),
+            yc = Math.round(lerp(58, 140, lit));
+          if (title) title.style.opacity = String(tc / 255);
+          if (year) year.style.opacity = String(yc / 255);
+          const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
+          words.forEach((word, j) => {
+            word.style.opacity = String(
+              i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q
+            );
+          });
+          actions.forEach((action, j) => {
+            const shown =
+              i === s.current
+                ? reducedMotion
+                  ? 1
+                  : clamp((now - s.since - words.length * 32 - 140 - j * 80) / 420)
+                : q;
+            action.style.opacity = String(shown);
+            action.style.visibility = shown > 0.002 ? 'visible' : 'hidden';
+            action.inert = shown <= 0.002;
+          });
+          if (act) act.inert = i !== s.current || wIn <= 0.6 || wOut > 0.5;
+        });
+      }
+      return {
+        process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
+        active: now < s.until && !reducedMotion,
+        row: s.current
+      };
+    }
+  }));
+  const openOrSeek = (i: number) => {
+    if (i === 0 && state.current.current === 0) onOpenFindafew();
+    else seek(i);
+  };
+  return (
+    <section className="cin-reel" ref={root} aria-label="Selected work">
+      <div className="reel-band" ref={band} data-chrome aria-hidden="true" />
+      <div className="reel-label" data-chrome>
+        <b>Selected work</b>
+        <span>Six projects, 2023 to now</span>
+      </div>
+      <div className="reel-index" data-chrome aria-hidden="true">
+        <b>0</b>
+        <div className="reel-index-column">
+          {projectRows.map((r, i) => (
+            <span key={r[0]}>{i + 1}</span>
+          ))}
+        </div>
+      </div>
+      <div className="reel-index-of" data-chrome aria-hidden="true">
+        /06
+      </div>
+      {projectRows.map((row, i) => (
+        <div data-row key={row[0]}>
+          {i > 0 && (
+            <div
+              className="wimg"
+              style={{ left: 550 + row[4] }}
+              onClick={(event) => {
+                if (plain(event)) seek(i);
+              }}
+              data-testid={`cinematic-reel-image-${i}`}>
+              {[0, 1, 2].map((level) => (
+                <div className={`reel-layer reel-layer-${level}`} key={level}>
+                  <img src={cinematicImages.reel[(i - 1) * 2].src} alt={level === 0 ? `${row[0]} screen` : ''} />
+                  <img className="c" src={cinematicImages.reel[(i - 1) * 2 + 1].src} alt="" />
+                  <div className="vig" />
+                </div>
+              ))}
+              <div className="reel-dim" />
+            </div>
+          )}
+          <div
+            className="wt"
+            style={{ top: Number((450 - (23 + (Math.ceil(row[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) }}
+            onClick={(e) => {
+              if (!plain(e) || !(e.target instanceof Element) || e.target.closest('a,button,.wmenu')) return;
+              openOrSeek(i);
+            }}
+            onPointerEnter={(e) => {
+              if (i === 0) e.currentTarget.classList.add('chov');
+            }}
+            onPointerLeave={(e) => e.currentTarget.classList.remove('chov')}>
+            <div className="hd">
+              <b
+                ref={(node) => {
+                  titles.current[i] = node;
+                }}>
+                {row[0]}
+              </b>
+              <em>{row[1]}</em>
+            </div>
+            <p>
+              {row[2].split(' ').map((word, j) => (
+                <span key={j}>{word} </span>
+              ))}
+            </p>
+            <div className="wact">
+              <a
+                className="wview"
+                ref={(node) => {
+                  links.current[i] = node;
+                }}
+                href={`/projects/${projectSlugs[i]}`}
+                onClick={(e) => {
+                  if (i === 0 && plain(e)) {
+                    e.preventDefault();
+                    onOpenFindafew();
+                  }
+                }}>
+                <span>View project</span>
+                <Arrow />
+              </a>
+              <div className="wicons">
+                <a
+                  className="wib"
+                  href={row[6]}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${row[0]} live site`}>
+                  <Live />
+                  <span className="wtip">Live site</span>
+                </a>
+                <button
+                  className="wib"
+                  type="button"
+                  aria-label={row[5].length ? `${row[0]} source code` : `${row[0]} source code is private`}
+                  aria-disabled={!row[5].length || undefined}
+                  aria-controls={row[5].length ? `reel-source-${i}` : undefined}
+                  aria-expanded={row[5].length ? menu === i : undefined}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (row[5].length) {
+                      setMenuState(menu === i ? -1 : i);
+                      invalidate();
+                    }
+                  }}>
+                  <Github />
+                  <span className="wtip">{row[5].length ? 'Source code' : 'Private repository'}</span>
+                </button>
+                {row[5].length > 0 && (
+                  <div
+                    id={`reel-source-${i}`}
+                    className={`wmenu${menu === i ? ' open' : ''}`}
+                    ref={(node) => {
+                      if (node) node.inert = menu !== i;
+                    }}>
+                    {row[5].map((repo) => (
+                      <a href={githubBase + repo} target="_blank" rel="noopener noreferrer" key={repo}>
+                        <Github />
+                        <span>{repo.endsWith('frontend') ? 'Frontend repository' : 'Backend repository'}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+});
