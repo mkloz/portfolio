@@ -1,0 +1,126 @@
+import { schema } from '@/data/cinematic/home-schema';
+import type { Point } from '@/lib/cinematic/types';
+
+import { WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH, zoomedNodeCenter, zoomedNodeRect } from './geometry';
+
+// CSS perspective and perspective-origin for the backend's 3D sheets.
+const PERSPECTIVE_DISTANCE = 2600;
+const PERSPECTIVE_STAGE_Y = 390;
+const STAGE_CENTER_X = 720;
+const PERSPECTIVE_WINDOW_Y = 240;
+export const SLAB_DEPTH = 14;
+
+const [COLUMNS, , TILE_WIDTH, TILE_HEIGHT, GRID_X, GRID_Y, GAP_X, GAP_Y] = schema.grid;
+export { TILE_HEIGHT, TILE_WIDTH };
+export const modules = schema.use.map(([name, routes, tables, slot]) => ({
+  name,
+  routes,
+  centerX: GRID_X + (slot % COLUMNS) * (TILE_WIDTH + GAP_X) + TILE_WIDTH / 2,
+  centerY: GRID_Y + Math.floor(slot / COLUMNS) * (TILE_HEIGHT + GAP_Y) + TILE_HEIGHT / 2,
+  tableCenters: tables.map(zoomedNodeCenter),
+  tableRects: tables.map(zoomedNodeRect)
+}));
+export type StackModule = (typeof modules)[number];
+export const moduleByName = Object.fromEntries(modules.map((module) => [module.name, module]));
+export const tableUsers = schema.nodes.map((_, i) =>
+  schema.use.filter(([, , tables]) => (tables as readonly number[]).includes(i)).map(([name]) => name)
+);
+export const tableRects = schema.nodes.map((_, i) => zoomedNodeRect(i));
+
+export interface StackCamera {
+  readonly y: number;
+  readonly scale: number;
+  readonly pitch: number;
+  readonly yaw: number;
+  readonly roll: number;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetZ: number;
+}
+export type ProjectStack = (x: number, y: number, z: number) => [number, number];
+export type StackHit =
+  | { readonly kind: 'api' | 'module'; readonly module: StackModule }
+  | { readonly kind: 'table'; readonly index: number };
+export interface ModuleFocus {
+  readonly module: StackModule;
+  readonly progress: number;
+  readonly hover?: boolean;
+  readonly api?: boolean;
+}
+
+export function makeStackProjection(camera: StackCamera): ProjectStack {
+  const matrix = new DOMMatrix()
+    .translate(WINDOW_CX, WINDOW_CY)
+    .translate(0, camera.y)
+    .scale(camera.scale, camera.scale, 1)
+    .rotateAxisAngle(1, 0, 0, camera.pitch)
+    .rotateAxisAngle(0, 1, 0, camera.yaw)
+    .rotateAxisAngle(0, 0, 1, camera.roll)
+    .translate(-camera.targetX, -camera.targetY, -camera.targetZ);
+  const { m11, m12, m13, m21, m22, m23, m31, m32, m33, m41, m42, m43 } = matrix;
+  return (x, y, z) => {
+    const px = m11 * x + m21 * y + m31 * z + m41;
+    const py = m12 * x + m22 * y + m32 * z + m42;
+    const pz = m13 * x + m23 * y + m33 * z + m43;
+    const perspective = PERSPECTIVE_DISTANCE / (PERSPECTIVE_DISTANCE - pz);
+    return [
+      STAGE_CENTER_X + (px - WINDOW_CX) * perspective,
+      PERSPECTIVE_STAGE_Y + (py - PERSPECTIVE_WINDOW_Y) * perspective
+    ];
+  };
+}
+
+export function moduleHasApi(module: StackModule) {
+  return module.routes > 0 || module.name === 'realtime';
+}
+
+function containsQuad(corners: ReadonlyArray<readonly [number, number]>, point: Point) {
+  let side = 0;
+  for (let i = 0; i < corners.length; i++) {
+    const [ax, ay] = corners[i];
+    const [bx, by] = corners[(i + 1) % corners.length];
+    const direction = Math.sign((bx - ax) * (point.y - ay) - (by - ay) * (point.x - ax));
+    if (direction === 0) continue;
+    if (side !== 0 && side !== direction) return false;
+    side = direction;
+  }
+  return true;
+}
+
+export function quadCorners(project: ProjectStack, x: number, y: number, width: number, height: number, depth: number) {
+  return [
+    project(x, y, depth),
+    project(x + width, y, depth),
+    project(x + width, y + height, depth),
+    project(x, y + height, depth)
+  ];
+}
+
+export function findStackHit(
+  project: ProjectStack,
+  point: Point,
+  moduleDepth: number,
+  apiDepth: number
+): StackHit | null {
+  const hitsModule = (module: StackModule, depth: number) =>
+    containsQuad(
+      quadCorners(
+        project,
+        module.centerX - TILE_WIDTH / 2,
+        module.centerY - TILE_HEIGHT / 2,
+        TILE_WIDTH,
+        TILE_HEIGHT,
+        depth
+      ),
+      point
+    );
+  const api = modules.find((module) => moduleHasApi(module) && hitsModule(module, apiDepth));
+  if (api) return { kind: 'api', module: api };
+  // Empty parts of a nearer sheet occlude hits on the sheet below.
+  if (containsQuad(quadCorners(project, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, apiDepth), point)) return null;
+  const module = modules.find((module) => hitsModule(module, moduleDepth));
+  if (module) return { kind: 'module', module };
+  if (containsQuad(quadCorners(project, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, moduleDepth), point)) return null;
+  const index = tableRects.findIndex((rect) => containsQuad(quadCorners(project, ...rect, 0), point));
+  return index === -1 ? null : { kind: 'table', index };
+}

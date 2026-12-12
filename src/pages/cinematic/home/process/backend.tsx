@@ -1,0 +1,487 @@
+import './backend.css';
+
+import type { ReactNode, RefObject } from 'react';
+import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+
+import { dampingFactor, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '@/lib/cinematic/stage';
+import { HOME_OUTER_FOCUS, HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
+import type { HomeFrame } from '@/lib/cinematic/types';
+
+import { drawConnections, measureBackendFonts } from './backend-connections';
+import {
+  findStackHit,
+  makeStackProjection,
+  moduleByName,
+  type ModuleFocus,
+  moduleHasApi,
+  modules,
+  type StackCamera,
+  TILE_HEIGHT,
+  TILE_WIDTH
+} from './backend-geometry';
+import { all, attribute, opacity, required, resizeCanvas, style } from './frame-dom';
+import { WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
+import { Schema, type SchemaHandle } from './schema';
+
+const MODULE_DEPTH = 300;
+const API_DEPTH = 600;
+const INTERFACE_DEPTH = 900;
+const INTERFACE_ENTRY_DEPTH = 520;
+const LAYER_LABEL_X = 318;
+const FOCUS_MODULES = ['chat', 'plans', 'group-proposals'] as const;
+const layers = [
+  ['Data', '127 tables'],
+  ['Modules', '28 + core'],
+  ['API', '287 routes'],
+  ['Interface', '']
+] as const;
+
+function ApiBlocks({ clipId }: { readonly clipId: string }) {
+  return (
+    <svg className="proc-api-blocks" width={WINDOW_WIDTH} height={WINDOW_HEIGHT}>
+      <defs>
+        <clipPath id={clipId}>
+          <rect className="proc-api-clip" width={0} height={WINDOW_HEIGHT} />
+        </clipPath>
+      </defs>
+      <g clipPath={'url(#' + clipId + ')'}>
+        {modules.filter(moduleHasApi).map(({ name, routes, centerX, centerY }) => {
+          const x = centerX - TILE_WIDTH / 2;
+          const y = centerY - TILE_HEIGHT / 2;
+          const gateway = name === 'realtime';
+          const width = TILE_WIDTH - 28;
+          const spacing = routes > 1 ? Math.min(6, width / (routes - 1)) : 0;
+          const first = x + 14 + (width - spacing * (routes - 1)) / 2;
+          return (
+            <g key={name}>
+              <rect
+                x={x}
+                y={y}
+                width={TILE_WIDTH}
+                height={TILE_HEIGHT}
+                rx={8}
+                fill={gateway ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.035)'}
+                stroke={gateway ? '#cfcfcf' : '#444'}
+              />
+              {gateway ? (
+                <>
+                  <circle cx={x + 26} cy={centerY} r={8} fill="none" stroke="#fff" strokeWidth={1.4} />
+                  <circle cx={x + 26} cy={centerY} r={2.6} fill="#fff" />
+                  <text x={x + 44} y={centerY + 5} fill="#fff" fontSize={13}>
+                    Socket.IO
+                  </text>
+                </>
+              ) : (
+                <>
+                  {Array.from({ length: routes }, (_, i) => {
+                    const x = (first + i * spacing).toFixed(1);
+                    const tall = i % 5 === 0;
+                    const height = tall ? 17 : 11;
+                    return (
+                      <line
+                        key={i}
+                        x1={x}
+                        x2={x}
+                        y1={centerY + 8 - height}
+                        y2={centerY + 8 + height}
+                        stroke={tall ? '#f2f2f2' : '#8a8a8a'}
+                      />
+                    );
+                  })}
+                  <text x={x + 12} y={y + 19} fill="#a0a0a0" fontSize={11.5}>
+                    {routes}
+                  </text>
+                </>
+              )}
+            </g>
+          );
+        })}
+      </g>
+    </svg>
+  );
+}
+
+function getDom(stack: HTMLDivElement, labels: HTMLDivElement, canvas: HTMLCanvasElement, data: HTMLDivElement) {
+  return {
+    stack,
+    data,
+    labels,
+    canvas,
+    context: canvas.getContext('2d'),
+    sheen: required<HTMLDivElement>(data, '.sheen'),
+    mods: required<HTMLDivElement>(stack, '.proc-pMods'),
+    api: required<HTMLDivElement>(stack, '.proc-pApi'),
+    moduleTiles: all<HTMLDivElement>(stack, '.mod'),
+    matchTile: required<HTMLDivElement>(stack, '.mod.hl'),
+    clip: required<SVGRectElement>(stack, '.proc-api-clip'),
+    fronts: all<HTMLDivElement>(stack, '.slab.sf'),
+    sides: all<HTMLDivElement>(stack, '.slab.ss'),
+    labelsText: all<HTMLDivElement>(labels, '.lay'),
+    names: all<HTMLElement>(labels, '.lay b'),
+    leaders: all<SVGLineElement>(labels, 'line'),
+    dots: all<SVGCircleElement>(labels, 'circle')
+  };
+}
+
+export interface StackPaint {
+  readonly tilted: number;
+  readonly flattened: number;
+  readonly matching: number;
+  readonly interfaceDepth: number;
+  readonly interfaceOpacity: number;
+  readonly active: boolean;
+}
+
+export interface BackendHandle {
+  measure(density: number): void;
+  paint(frame: HomeFrame<unknown>): StackPaint | undefined;
+}
+
+export const Backend = forwardRef<
+  BackendHandle,
+  { children: ReactNode; matching: ReactNode; sceneRef: RefObject<HTMLDivElement>; invalidate: () => void }
+>(function Backend({ children, matching, sceneRef, invalidate }, ref) {
+  const schemaPlane = useRef<SchemaHandle>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const labelsRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dom = useRef<ReturnType<typeof getDom> | null>(null);
+  const clipId = useId();
+  const state = useRef({ density: 1, canvasOn: false, labelHover: -1, weights: layers.map(() => 1) });
+
+  useLayoutEffect(() => {
+    const data = schemaPlane.current?.element();
+    const canvas = canvasRef.current;
+    const stack = stackRef.current;
+    const labels = labelsRef.current;
+    if (data && canvas && stack && labels) dom.current = getDom(stack, labels, canvas, data);
+    return () => {
+      dom.current = null;
+    };
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      measure(density) {
+        const view = dom.current;
+        if (!view) return;
+        state.current.density = density;
+        resizeCanvas(view.canvas, STAGE_WIDTH, STAGE_HEIGHT, density);
+        if (view.context) measureBackendFonts(view.context);
+      },
+      paint(frame) {
+        const view = dom.current;
+        if (!view) return;
+        const { t, T, now, dt, pointer, reducedMotion } = frame;
+        const current = state.current;
+        const flattened = easeSegment(t, K.flat);
+        const tilted = easeSegment(t, K.tilt) * (1 - flattened);
+        const uiDrop = easeSegment(t, K.uiDrop);
+        const moduleProgress = easeSegment(t, K.mods);
+        const apiProgress = easeSegment(t, K.api);
+        const matching = Math.min(easeSegment(t, K.matchIn), 1 - easeSegment(t, K.matchOut));
+        const matchingModule = moduleByName.matching;
+        const moduleDepth = lerp(0, MODULE_DEPTH, moduleProgress) * (1 - flattened);
+        const apiDepth = lerp(moduleDepth, API_DEPTH * (1 - flattened), apiProgress);
+        const interfaceDepth =
+          lerp(INTERFACE_DEPTH + INTERFACE_ENTRY_DEPTH, INTERFACE_DEPTH, uiDrop) * (1 - flattened) + 0.5;
+        const scale = lerp(1, lerp(0.48, 0.44, uiDrop), tilted);
+        const parallax = reducedMotion
+          ? 0
+          : segmentProgress(t, 0.95, 1.1) * (1 - segmentProgress(t, 8, 8.12)) * (1 - matching);
+        const camera: StackCamera = {
+          y: lerp(0, lerp(50, 110, uiDrop), tilted) * (1 - matching),
+          scale: Math.exp(lerp(Math.log(scale), Math.log(WINDOW_WIDTH / TILE_WIDTH), matching)),
+          pitch: 60 * tilted * (1 - matching) - pointer.smoothed.y * 2.4 * parallax,
+          yaw: pointer.smoothed.x * 3.4 * parallax,
+          roll: -34 * tilted * (1 - matching),
+          targetX: lerp(WINDOW_CX, matchingModule.centerX, matching),
+          targetY: lerp(WINDOW_CY, matchingModule.centerY, matching),
+          targetZ: moduleDepth * matching
+        };
+        const project = makeStackProjection(camera);
+        style(
+          view.stack,
+          'transform',
+          [
+            'translateY(' + camera.y.toFixed(2) + 'px)',
+            'scale(' + camera.scale.toFixed(4) + ')',
+            'rotateX(' + camera.pitch.toFixed(2) + 'deg)',
+            'rotateY(' + camera.yaw.toFixed(2) + 'deg)',
+            'rotateZ(' + camera.roll.toFixed(2) + 'deg)',
+            'translate3d(' +
+              (WINDOW_CX - camera.targetX).toFixed(2) +
+              'px,' +
+              (WINDOW_CY - camera.targetY).toFixed(2) +
+              'px,' +
+              (-camera.targetZ).toFixed(2) +
+              'px)'
+          ].join(' ')
+        );
+
+        const remain = 1 - segmentProgress(t, 4.98, 5.1);
+        const aroundMatching = 1 - segmentProgress(matching, 0.08, 0.5);
+        const weights = current.weights;
+        let damping = false;
+        weights.forEach((weight, i) => {
+          const target = current.labelHover < 0 || current.labelHover === i ? 1 : 0.14;
+          const next = lerp(weight, target, reducedMotion ? 1 : dampingFactor(dt, 14));
+          if (Math.abs(target - next) > 0.004) damping = true;
+          weights[i] = Math.abs(target - next) > 0.004 ? next : target;
+        });
+        const dataProgress = segmentProgress(t, 0.96, 1.04);
+        const sheen = segmentProgress(t, K.zoom[0] + 0.06, K.zoom[1] + 0.08);
+        opacity(view.data, dataProgress * remain * aroundMatching * weights[0]);
+        opacity(view.mods, moduleProgress * remain * weights[1]);
+        opacity(view.api, apiProgress * remain * aroundMatching * weights[2]);
+        opacity(view.sheen, sheen);
+        style(view.data, 'transform', 'translateZ(0px)');
+        style(view.mods, 'transform', 'translateZ(' + moduleDepth.toFixed(1) + 'px)');
+        style(view.api, 'transform', 'translateZ(' + apiDepth.toFixed(1) + 'px)');
+        style(view.data, 'backgroundColor', 'rgba(7,7,7,' + lerp(1, 0.95, tilted).toFixed(3) + ')');
+        style(view.mods, 'backgroundColor', 'rgba(8,8,8,' + (lerp(1, 0.95, tilted) * aroundMatching).toFixed(3) + ')');
+        style(view.api, 'backgroundColor', 'rgba(9,9,9,' + lerp(1, 0.95, tilted).toFixed(3) + ')');
+        style(
+          view.data,
+          'boxShadow',
+          'inset 0 1px 0 rgba(255,255,255,' + (0.07 * sheen).toFixed(3) + '),0 40px 120px -30px rgba(0,0,0,.95)'
+        );
+        style(view.mods, 'boxShadow', matching > 0 ? 'none' : '');
+        [view.data, view.mods, view.api].forEach((plane, i) => {
+          style(
+            plane,
+            'borderColor',
+            'rgba(255,255,255,' +
+              (
+                lerp(0.11, 0.42, tilted) *
+                (i === 1 ? aroundMatching : 1) *
+                (current.labelHover === i ? 1.6 : 1)
+              ).toFixed(3) +
+              ')'
+          );
+          style(plane, 'borderRadius', lerp(14, 2, tilted).toFixed(1) + 'px');
+        });
+        style(
+          view.data,
+          'pointerEvents',
+          tilted <= 0.05 && dataProgress * remain * aroundMatching > 0.01 ? 'auto' : 'none'
+        );
+        style(
+          view.mods,
+          'pointerEvents',
+          tilted > 0.9 && matching < 0.05 && moduleProgress * remain > 0.01 ? 'auto' : 'none'
+        );
+        schemaPlane.current?.paint(frame, tilted > 0.05);
+
+        const depths = [0, moduleDepth, apiDepth, interfaceDepth];
+        const visibility = [
+          dataProgress * remain * aroundMatching,
+          moduleProgress * remain * aroundMatching,
+          apiProgress * remain * aroundMatching,
+          uiDrop
+        ];
+        const thickness = segmentProgress(tilted, 0.15, 0.8);
+        layers.forEach((_, i) => {
+          const visible = visibility[i] * thickness * weights[i];
+          opacity(view.fronts[i], visible);
+          opacity(view.sides[i], visible);
+          if (visible > 0) {
+            const depth = depths[i].toFixed(1);
+            style(view.fronts[i], 'transform', 'translateZ(' + depth + 'px) rotateX(-90deg)');
+            style(view.sides[i], 'transform', 'translateZ(' + depth + 'px) rotateY(-90deg)');
+          }
+        });
+        view.moduleTiles.forEach((element, i) =>
+          opacity(
+            element,
+            segmentProgress(t, K.mods[0] + 0.04 + i * 0.006, K.mods[0] + 0.1 + i * 0.006) *
+              (modules[i] === matchingModule ? 1 : aroundMatching)
+          )
+        );
+        const matchingHighlight = segmentProgress(t, ...K.hlMatch) * (1 - matching);
+        const upper = Math.round(lerp(38, 6, matching));
+        const lower = Math.round(lerp(15, 6, matching));
+        style(
+          view.matchTile,
+          'background',
+          'linear-gradient(160deg,rgb(' +
+            upper +
+            ',' +
+            upper +
+            ',' +
+            upper +
+            '),rgb(' +
+            lower +
+            ',' +
+            lower +
+            ',' +
+            lower +
+            '))'
+        );
+        style(
+          view.matchTile,
+          'borderColor',
+          'rgba(255,255,255,' + (1 - segmentProgress(matching, 0.25, 0.75)).toFixed(3) + ')'
+        );
+        style(
+          view.matchTile,
+          'color',
+          'rgba(255,255,255,' + (1 - segmentProgress(matching, 0.04, 0.3)).toFixed(3) + ')'
+        );
+        style(view.matchTile, 'borderRadius', lerp(8, 2, matching).toFixed(2) + 'px');
+        style(
+          view.matchTile,
+          'boxShadow',
+          '0 0 ' +
+            (34 * matchingHighlight).toFixed(1) +
+            'px rgba(255,255,255,' +
+            (0.55 * matchingHighlight).toFixed(2) +
+            ')'
+        );
+        attribute(view.clip, 'width', (WINDOW_WIDTH * easeSegment(t, [K.api[0] + 0.05, K.api[1]])).toFixed(1));
+
+        let focus: ModuleFocus | null = null;
+        if (T >= HOME_OUTER_FOCUS[0] && T < HOME_OUTER_FOCUS[1]) {
+          const progress = segmentProgress(T, ...HOME_OUTER_FOCUS) * FOCUS_MODULES.length;
+          const index = Math.min(FOCUS_MODULES.length - 1, Math.floor(progress));
+          focus = { module: moduleByName[FOCUS_MODULES[index]], progress: progress - index };
+        }
+        const hit =
+          tilted > 0.9 && matching < 0.05 && pointer.on && !focus && current.labelHover < 0
+            ? findStackHit(project, pointer.stage, moduleDepth, apiDepth)
+            : null;
+        if (hit?.kind === 'api' || hit?.kind === 'module') {
+          focus = { module: hit.module, progress: 0.8, hover: true, api: hit.kind === 'api' };
+        }
+        const depthVisibility = tilted * (1 - matching);
+        const hasConnections = depthVisibility > 0.01;
+        if (view.context && (hasConnections || current.canvasOn)) {
+          current.canvasOn = hasConnections;
+          drawConnections(view.context, {
+            now,
+            visible: depthVisibility,
+            moduleDepth,
+            apiDepth,
+            interfaceDepth,
+            apiProgress,
+            interfaceProgress: easeSegment(t, [K.uiDrop[0] + 0.08, K.uiDrop[1]]),
+            matchingProgress: focus?.hover && focus.module === matchingModule ? 1 : matchingHighlight,
+            focus,
+            reducedMotion,
+            density: current.density,
+            railVisibility: visibility,
+            railDepths: depths,
+            weights,
+            hit,
+            project
+          });
+        }
+        const labelVisibility = (1 - segmentProgress(t, 4.86, 4.98)) * (1 - segmentProgress(matching, 0, 0.16));
+        const labelStrengths = [
+          segmentProgress(tilted, 0.4, 1) * visibility[0],
+          visibility[1],
+          visibility[2],
+          segmentProgress(uiDrop, 0.45, 1)
+        ];
+        const newest = uiDrop > 0.5 ? 3 : apiProgress > 0.5 ? 2 : moduleProgress > 0.5 ? 1 : 0;
+        layers.forEach((_, i) => {
+          const visible = labelStrengths[i] * labelVisibility;
+          const [x, y] = project(0, 0, depths[i]);
+          const label = view.labelsText[i];
+          opacity(label, visible);
+          style(label, 'pointerEvents', visible > 0.6 ? 'auto' : 'none');
+          if (visible < 0.05 && current.labelHover === i) current.labelHover = -1;
+          if (visible > 0) {
+            style(label, 'transform', 'translateY(' + (y - 18).toFixed(1) + 'px)');
+            const emphasis =
+              current.labelHover >= 0 ? (current.labelHover === i ? 1 : 0.3) : i === newest || focus ? 1 : 0.5;
+            style(view.names[i], 'opacity', emphasis.toFixed(2));
+            attribute(view.leaders[i], 'x1', LAYER_LABEL_X + 12);
+            attribute(view.leaders[i], 'x2', (x - 8).toFixed(1));
+            attribute(view.leaders[i], 'y1', y.toFixed(1));
+            attribute(view.leaders[i], 'y2', y.toFixed(1));
+            attribute(view.dots[i], 'cx', x.toFixed(1));
+            attribute(view.dots[i], 'cy', y.toFixed(1));
+          }
+          const emphasis = current.labelHover < 0 || current.labelHover === i ? 1 : 0.4;
+          attribute(view.leaders[i], 'opacity', (x - LAYER_LABEL_X > 48 ? visible * 0.42 * emphasis : 0).toFixed(3));
+          attribute(view.dots[i], 'opacity', (visible * emphasis).toFixed(3));
+        });
+        style(view.labels, 'visibility', labelVisibility > 0 ? 'visible' : 'hidden');
+        return {
+          tilted,
+          flattened,
+          matching,
+          interfaceDepth,
+          interfaceOpacity: uiDrop * weights[3],
+          active: damping || (!reducedMotion && !!focus)
+        };
+      }
+    }),
+    []
+  );
+
+  return (
+    <>
+      <div className="proc-scene" ref={sceneRef}>
+        <div className="proc-stack" ref={stackRef}>
+          <Schema ref={schemaPlane} />
+          <div className="plane proc-pMods" aria-hidden="true">
+            <div className="sheen" />
+            {modules.map(({ name, centerX, centerY }) => (
+              <div
+                key={name}
+                className={'mod' + (name === 'matching' ? ' hl' : name === 'core' ? ' core' : '')}
+                style={{ left: centerX - TILE_WIDTH / 2, top: centerY - TILE_HEIGHT / 2 }}>
+                {name.replace(/-/g, ' ')}
+              </div>
+            ))}
+          </div>
+          <div className="plane proc-pApi" aria-hidden="true">
+            <div className="sheen" />
+            <ApiBlocks clipId={clipId} />
+          </div>
+          {children}
+          {layers.map(([name]) => (
+            <div className="slab sf" key={'front-' + name} aria-hidden="true" />
+          ))}
+          {layers.map(([name]) => (
+            <div className="slab ss" key={'side-' + name} aria-hidden="true" />
+          ))}
+        </div>
+        <canvas className="proc-conn" ref={canvasRef} aria-hidden="true" />
+        {matching}
+      </div>
+      <div className="proc-layers" ref={labelsRef} aria-hidden="true">
+        <svg width={STAGE_WIDTH} height={STAGE_HEIGHT}>
+          {layers.map(([name]) => (
+            <line key={name} stroke="#fff" strokeWidth={1} opacity={0} />
+          ))}
+          {layers.map(([name]) => (
+            <circle key={name} r={2.6} fill="#fff" opacity={0} />
+          ))}
+        </svg>
+        {layers.map(([name, count], index) => (
+          <div
+            className="lay"
+            key={name}
+            onPointerEnter={() => {
+              state.current.labelHover = index;
+              invalidate();
+            }}
+            onPointerLeave={() => {
+              if (state.current.labelHover === index) {
+                state.current.labelHover = -1;
+                invalidate();
+              }
+            }}>
+            <b>{name}</b>
+            {count && <span>{count}</span>}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+});
