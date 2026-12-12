@@ -1,0 +1,3 @@
+# Third-party agent skills pinned by skills-lock.json: collapsed in pull-request diffs and left out of
+# language stats, but still tracked so every worktree and cloud agent gets them.
+.agents/skills/** linguist-generated=true linguist-vendored=true

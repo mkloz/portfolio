@@ -1,0 +1,463 @@
+# Decision log
+
+Newest first. Each entry records what was decided, why, and what it replaces. Every session and subagent reads this before proposing changes. It lived in the untracked `redesign/` folder until 12 Dec 2026.
+
+---
+
+## 12 Dec 2026: Phase 1 of the polish plan
+
+| Decision | Reason | Source |
+|---|---|---|
+| The switch reads "Simple version" on the animated site and "Animated version" on the simple one. It sits last and at 60% white in the hero menu and the Findafew header, stays in the footer's small print, and appears on the loading screen until the window starts to fly. | Name it by what the visitor gets; make it an option rather than a destination; give a way out at the moment people decide. | Polish plan recommendations, "Follow recommendations" |
+| The "Backend Developer, August 2023" timeline entry is removed from `src/data/me.ts`. | It never happened, and the entry script shipped it to every visitor. | "I have never been employed" |
+| `rebuild-2026/` moved to the ignored `temp/archive/`; its preview page and Career project doc deleted (the doc's text kept beside the folder). Merged branches deleted; ten unmerged `work/*` branches kept for a decision. Agent skills stay tracked but are marked vendored. | Clean-up from the polish plan. Untracking the skills would have kept them out of new agent worktrees. | Polish plan recommendations |
+| "3,116 tests" stays. | It is the sum of the counts already in `src/data/projects/findafew.ts`: 1,758 unit, 1,166 backend and 192 Playwright. | Project data |
+
+## 12 Dec 2026: App port, Findafew page
+
+| Decision | Reason | Source |
+|---|---|---|
+| The cinematic Findafew page runs on `/projects/findafew` in the app (commit `ccdac11` on `redesign/cinematic`). It opens from the reel with the title flight and closes by All projects, Escape or Back, returning focus to the row's link. | Port of prototype v54; matches it at 0.8–4.5 screens, with pointer, and in its open and close flights. | "Go on" |
+| Under reduced motion, where the prototype is wrong, the app differs: the Tests figure appears only when its fact hides, and the features grow one whole cell at a time with the scroll. | The prototype draws the figure over its fact at 0.66–0.8 screens and shows "1 feature" until 3.25 screens, then all 16 at once. | Found in verification |
+
+## 12 Dec 2026: Prototype cleanup, v54
+
+| Decision | Reason | Source |
+|---|---|---|
+| v54: dead code removed (the tests grid's 186 KB of test names, cells, blocks, tooltip and styles; 14 unused functions and values; 3 unused CSS classes). The source is split into `src/` (18 script files, 4 stylesheets, 2 data files), formatted, with a header per file; `build.mjs` builds `index.html`. The page is unchanged: the 87 checkpoints compare pixel-identical. | "cleanup the demo and work on its readability". The handoff's coverage check would not have caught data that is built but never read. | User |
+
+---
+
+## 10 Dec 2026: Handoff to GPT, v53
+
+| Decision | Reason | Source |
+|---|---|---|
+| v53: "Built solo." removed from the Findafew line in the home reel. Nothing else changed. | The user said on 9 Dec not to mention working solo; the reel line was missed then. Found while reviewing the handoff prompt. | User instruction |
+| The port to the React app is handed to GPT with `redesign/HANDOFF-PROMPT.md`. Phones and tablets keep the current site; capable desktops get the cinematic version, with a switch back to the current site. | Running low on Claude usage; the scroll-based version would look poor on phones. | User |
+
+---
+
+## 9 Dec 2026 (evening): Project pages, v43 (polish; title transition; whole cards)
+
+| Decision | Reason | Source |
+|---|---|---|
+| v44: the amber dot rides in front of the logo, so it moves with the tilt; the logo is smaller (466 px); the name sits lower, its baseline shared with the live link; at the end of the hand-off the tests figure sits high, level with the top of the grid. The logo's rows tighten automatically so there is always a character for every test. | "Yellow dot is not moving"; "title lower, logo smaller, test count higher". | User |
+| v45: the amber dot is now the word "you", set in amber on a plane in front of the cells. It hides whatever passes behind it, comes forward and opens up as the pointer nears, and in the hand-off its three letters gather into the first square. The tests figure is back at the bottom of the right column, growing in place from the Tests row. On the home page, the focused row is one link from rule to rule and edge to edge; the links and buttons inside keep their own job. | "Bring test count to where it was"; "yellow logo center still stays on the same place … turn it into text as well"; "this whole area should be a link". | User |
+| v46: section 2, "Counted, not claimed", built into the live page from the round-2 stills: tests to routes (a shell), routes to tables (arcs), tables to modules (a floor plan), each change in two beats (the needed squares light up and the rest fall away, then they travel on bent paths), the figure counting what lands, one feature line per shape, hover cards, drag to push squares aside. It shares the opening's pinned stage, so the hand-off from the grid is seamless; the page is now 7.5 screens long. The one-tap trace (stills 2e, 2f) is not built. | "implement", "but dont implement the last one". | User |
+| v47: section 2 replaced. The numbers as on the old page (3,116 tests, 28 backend modules, 287 HTTP routes, 127 database tables; digits roll; the tests figure is carried up from section 1), then the 42 features as the brand's cells, splitting from one cell that holds the count; the pointer is a cell called "you" and its neighbours light up. The page is 7.4 screens. The "how it's built" beats and the hand-over to section 3 are on hold. | "I want to keep those numbers, which should be followed by the features styled very creative and award winning"; "implement it". | User |
+| v48: the tests grid (3,116 squares and the big figure beside it) is removed. The opening hands over in one screen: the logo's words fall away row by row, the name sinks, the facts slide out, and the tests figure grows from its row straight into "By the numbers". The block labels and the hover on test squares went with the grid. | "remove this one" (screenshot of the grid). | User |
+| v49: numbers centred on their own screen; the features on the next screen, filling the whole window; 16 features (the strongest of the 42), light DM Sans in sentence case, thinner walls and smaller nodes; names written in letter by letter as each cell is born; cells drift slowly; "you" and its neighbours as before. Page 4.9 screens. | "center the numbers at screen and the features should go as next screen. also polish the features - they are not animated, there are too many of them, too bold". | User |
+| v50: the four numbers justified: each column as wide as its figure or caption, the same space between them across the full width; "By the numbers" removed; the row centred vertically. | "justify evenly, remove \"by the numbers\"". | User |
+| v51: new feature cells grow from nothing instead of splitting their neighbour in half (a weighted Voronoi: the newcomer starts with a weight that leaves it no room and grows to full size, every wall moving smoothly); features placed by theme round the middle so neighbours belong together; one size for all names with the fewest lines that fit; the count's figure smaller and its word larger. Project header rebuilt in the home page's language: "Mykhailo Kloz" on the left, "All projects", "Live product" and "Get in touch" on the right, underline on hover; the 01 / 06 counter and the seats progress are gone. | "new cells appear too sudden. add smooth animation also which other issues can you see?"; "i dont like the header". | User |
+| v52: the logo's centre at the logo's own scale: the words now keep clear of a circle as large as the brand mark's amber dot (radius 10 in its 120 box), and "you" fills it in large amber type. The four cells sit nearly in one plane (depths 1.2, -0.8, 0.4, -1.4 instead of 3 to -4), so their gutters stay open when the mark tilts; the tilt itself is about a third gentler; no dark clearing is punched into the words around "you" any more; rows are no longer squeezed to fit a character per test. | "logo seems to have too small center and when deformed looks weird". | User |
+| Plan: no "hard part" section (the departures board) on the Findafew page. Five sections remain: opening, numbers and features, built with, gallery, next project. | "regarding the plan on the page - lets not add the \"hard part\" section". | User |
+| Opening a project flies the row's title into the page's giant name (and back on close), instead of flying the image. If the title isn't on screen, the page fades. | "Transition the text instead of image." | User |
+| The whole project card in the reel (image or text) opens the project; links and buttons inside keep their own job; hovering the card underlines "View project". | "Make whole project card clickable link to project." | User |
+| Polish: letters no longer drop out of the mark on Windows (plates are drawn at real pixel size, not tiny text scaled up); no cut-off words or overlaps, rows filled with words that fit, a clearing round the amber dot; the home ring cursor hides on open and the few dots take over; the layer's own scrollbar is counted when sizing; the street network fills the whole window; the name sinks fully out of view; letters of the name lift under the pointer; tooltip labels in plain words; the progress icon is a table top with seats; no keyboard focus ring after a mouse open. | Audit of every state; user screenshot. | Claude, user |
+
+## 9 Dec 2026 (late afternoon): Project pages, v41 (Findafew opening, live)
+
+| Decision | Reason | Source |
+|---|---|---|
+| v42: the tagline under the name is removed and the name drops to anchor the bottom (baseline 800 on the stage). Facts are calmer: labels 15 px, values 22 px (were 14 and 32). | "Text difference is too big"; "remove the second line under the project name". | User |
+| The v40 project film is gone. The Findafew page now opens with section 1 of the agreed plan, built live: the old hero in this style, with the logo set in the 303 real interests as a 3D mark that tilts with the pointer, a Voronoi street network (the logo's own construction) that bends towards the pointer, a few-dots cursor, and a header that hides on scroll down and returns on scroll up. | "Proceed with implementation." | User |
+| Copy written fresh for the page; no mention of working solo. Description: "Say what you'd like to do. Findafew finds the few people nearby who'd enjoy it too, and gives the group what it needs to actually meet." Facts: runs on phone and desktop, since Sep 2025, 565k lines, 3,116 tests. The app's own slogan stays as the tagline. | "Don't mention solo and create the descriptions yourself." | User |
+| Scrolling sets the mark, row by row in reading order, into 3,116 squares (backend banded by kind of test, frontend by feature area, journeys as longer bars); the amber dot becomes the first square; the tests figure grows in its own row. Hover a square for a real test name. The page ends there until section 2 is built. | Agreed stills, round 2. | User |
+| Opening from the reel flies the card into the mark, which then sets itself in from the top; closing flies back from the mark. The loader lands on the mark. The home page is inert while a project is open, so Tab stays on the project. | Continuity and keyboard. | Claude |
+| Test totals are still the portfolio data's (3,116); a static count suggests more. Bands are scaled from the static count until a real test run. | Honesty gate. | Pending user |
+
+## 9 Dec 2026 (afternoon): Project pages, direction A
+
+| Decision | Reason | Source |
+|---|---|---|
+| v40 (the Findafew scroll film) and the first plan (`PROJECT-PAGE.md`, labelled sections) are rejected: "compared to the main page it sucks"; the plan "doesn't look like what I'd expect" and reads as AI-made. Start again slowly, section by section, agreeing layout and concept first. | User review. | User |
+| References gathered from project pages: Victor Silva, Surya Aditya, Aron Vale, Tuccio, Aristide Benoist, Lusion, metic (`references/project-page-references-2026-12-09.jpg`). | "Maybe I will need to look for inspiration online." | Claude |
+| Direction A chosen: the project as one canvas. For Findafew, the canvas is a dark city map pinned with everything the product is made of; a camera follows a route of stops (opening, four features, under the hood, the hard part, built with, pull back to a free-to-explore gallery, next project). | "Let's go with A"; he had meant to propose it himself. | User |
+| Text not always on screen; header buttons hide on scroll down and return on scroll up. | User rules. | User |
+| Refined the same afternoon: no camera path; sections with transitions like the home page. Proposed sections: opening (old hero), "counted, not claimed" (numbers drawn as that many real things), the hard part as a split-flap departures board, the stack as a playable keyboard, a Vorden and Aron Vale gallery, next project. Awaiting agreement. | User direction; concepts by Claude. | User, Claude |
+
+## 9 Dec 2026 (afternoon): Project pages, v40
+
+| Decision | Reason | Source |
+|---|---|---|
+| After its opening (kept as it was), the Findafew page is one pinned film driven by the scroll, like the home page, in four chapters, with the same readouts as the home page (percentage and ruler on the right) and the chapter name at bottom left. Replaces the v39 strip, decisions list and next card. | "It should also be scroll based", "it should follow the main page idea". | User request |
+| 1) The product: the opening image fills the screen in colour, pulls back into a gallery of the six screens (the others ink in from their centres), then the camera visits each screen in turn: it comes into colour with its title rising and its line under it, and a lens magnifies it under the pointer. After Aron Vale (zoom out), Vorden (grid), metic (lens) and Heron (ink). | Shows the real product, from the user's references. | Claude |
+| 2) How a group forms, the hard part: the gallery breaks into 50 people around you; every pair is scored once (1,275 lines, weights 54 / 40 / 6 shown as bars); everyone settles by their fit with you; the beam search grows the group step by step (the best candidate groups faint, the leader bright); one group of six remains, each person labelled with what they share and their fit. Hover anyone for their fit, shared interests and closest trait. The people are simulated (said on screen); the scoring and the search are the ones on the home page. | "We can actually add the hard part visualisation." | User request |
+| 3) Decisions: the three decisions one at a time, the headline resolving letter by letter from scrambled characters (Alkor), then the four numbers rolling up like odometers (Vorden). The scramble runs in time once a headline arrives, so it never freezes half-resolved. | References the user liked. | Claude |
+| 4) Next: UEvent's image grows from a card to the whole screen, with "Next project" and its name rising; contact at the bottom. Click goes back to the reel on UEvent. | Ends on the next thing to see. | Claude |
+| Closing the page deep in the film lifts it away from a card in the middle, since the opening image is no longer on screen. | Keeps the close smooth from anywhere. | Claude |
+
+## 9 Dec 2026 (morning): Project pages, v39
+
+| Decision | Reason | Source |
+|---|---|---|
+| Deep pages for Findafew, UEvent and Webster; lighter pages for Chronos, Usof and Citywheels. | Confirmed. | User answer |
+| Keep pages short: about four screens for a deep project. 1) Opening: the name huge, one line, a short description, facts (when, what, built with, live) and the cinematic image, black and white turning to colour as you scroll. 2) The product: a pinned strip of real screens moving sideways, the one in focus in colour, each with a title and one line (the "three beats" live here instead of separate chapters). 3) Three decisions beside the real numbers. 4) Next project: its name and image; choosing it flies the image back into its row in the reel. No separate interactive "hard part" for Findafew, since the home page's build already shows its matching. | "I don't want to make each project too long." | User answer |
+| The page is a layer over the film with its own scroll and address (`#/work/findafew`), so opening and closing it never loses the place in the reel. Opening grows the project's reel image (for Findafew, the built app panel) into the page's opening image while the title rises; "All projects" and Escape shrink it back; the browser's back button works. Loading a project's address directly makes the loader land on the opening image. | Keeps the project page a scene of the same film. | Claude |
+| Media: Findafew uses its 12 existing showcase screens (1440 × 810); demo videos live on S3 and can't load in the prototype. New high-resolution captures for UEvent and Webster come with their pages. | "Up to you." | User answer |
+| Findafew page copy comes from `src/data/projects/findafew.ts` only (decisions: validated science, AI drafts and people decide, Scenario Mode; numbers: 3,116 tests, 28 modules, 287 routes, 127 tables). | Real content only. | Claude |
+
+## 9 Dec 2026 (morning): Prototype 1, v38
+
+| Decision | Reason | Source |
+|---|---|---|
+| Table relation lines attach to each card as drawn. The cards are drawn 20 px shorter than their data height, but lines were anchored to the full height, so every line ending at a table's bottom stopped short of it (present since the table cards were reshaped, not from today's changes). | "Connections broken." | User feedback |
+| Over a stretch of the scroll (once the ribbons are in, until just before they fall) the Core list opens by itself, unless another list is open; hovering another ribbon takes over; leaving that stretch closes it. Replaces the one-time Server and data demo. | "On scroll at some point the core stack should be expanded without hovering (unless another is already expanded)." | User request |
+| Keyboard: skip links for the projects, the skills and contact, each landing focus inside its section; a button per skills group (focusing it opens that list, Enter or Down goes into it, Escape comes back, the open list is outlined); a focusable portrait toggle that shows the photo behind the letters; list items and the build's Run again button are unreachable while hidden. All focus states visible. Tested with a scripted Tab walk. | Keyboard and touch pass. | User request |
+| Touch: a tap counts as pointing, so ribbons, stack items and the portrait answer to touch; tapping the portrait toggles the photo. | Keyboard and touch pass. | User request |
+| Interface: the next row of plans shows the tops of their photos, slightly blurred and in black and white (colour at the colour moment). | The real app shows photos there. | User request |
+| Title "Mykhailo Kloz, software engineer" (the artifact is renamed to match, which is what its tab shows), an MK favicon drawn as shapes (`img/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png`) and a black theme colour. In claude.ai the tab icon is Claude's own; the favicon is for the real site. | "Page title and favicon." | User request |
+
+## 9 Dec 2026 (morning): Prototype 1, v37
+
+| Decision | Reason | Source |
+|---|---|---|
+| During the portrait reveal (hover and the loader hand-off), a solid black silhouette sits under both the letters and the photo for the whole dissolve. Before, the soft edge made both layers half see-through at once, so the big white MK behind showed through the face. | "During the reveal I can see the text behind it" (the big MK letters). | User feedback |
+
+## 9 Dec 2026 (morning): Prototype 1, v36
+
+| Decision | Reason | Source |
+|---|---|---|
+| The stage, the canvases and the loader now all measure the visible area without the scrollbar (`clientWidth`). Before, the page placed its DOM by the window width including the scrollbar while the canvas filled the visible area, so on a desktop with a classic scrollbar (17 px on Windows) the canvas drew everything about 8 px left of the DOM: the loader's photo landed right of the letter portrait. Tested with a forced 17 px scrollbar. | "Position mismatch is still there on load; the loading image is a bit on the right of the original." | User feedback; found the cause |
+| Only one copy is ever visible. The loader card lands on the element at the size the page will have when it opens (6% larger), the page appears under it at that same size, the card goes at once (in the build and the skills it fades into what's there), and only then does the page open and settle to 100%. Before, the page started opening while the card was still flying, so both showed. | "Why do we have 2 of them in the first place." | User feedback |
+| The centre card sets off as soon as the row is complete; the other cards chase it, grow with it and slip in behind before it lands (behind the footer's cut-out photo they fade early so they never show through it). | "The central image should start moving without waiting for the others; they catch up and go behind it." | User request |
+
+## 9 Dec 2026 (morning): Prototype 1, v35
+
+| Decision | Reason | Source |
+|---|---|---|
+| Loader cards no longer drift or travel on a curve: the row holds still, then the cards slide straight in along the row into the middle card, nearest first. The flight to the landing is straight too. | "Loading images still move counterclockwise." | User feedback |
+| Footer landing: the cut-out photo lands exactly on the letter portrait, and the hand-off goes through the portrait's own reveal: the photo shows in full, then draws back slowly into the letters from the edges in (the same effect as hover, slower). | "The loading portrait goes into the wrong position and there's no smooth animation into the digital version." | User feedback |
+| The page now remembers where it was in this tab (sessionStorage) and puts the scroll back itself before the loader starts, so the loader knows the right landing from its first frame instead of waiting for the browser's own restore. Falls back to the browser when storage is blocked. | The landing could go to the hero card when the browser restored the scroll late. | Claude |
+| Revealed portrait: the letters are cut away under the photo with the same soft edge, so none show around its outline. | "Letters are visible from behind." | User feedback |
+| Interface: the filter-chip outlines are placeholders and each one fades as its own text arrives, so no outline crosses an icon (the real app has no outlines there). | Screenshot of the chips with outlines over the icons. | User feedback |
+| The app logo now follows the real one: a map tile with four roads meeting at a dot, grey and white here, turning teal with an orange dot at the colour moment. | "The app logo doesn't match either." | User feedback |
+
+## 9 Dec 2026 (morning): Prototype 1, v34
+
+| Decision | Reason | Source |
+|---|---|---|
+| Loader: nothing rotates any more (no cylinder bend, no tilt while gathering). The row drifts a little, then the cards glide along a sagging curve into the middle card, which sinks slightly as it takes them in. | "Don't spin images." | User feedback |
+| Loader ending reworked so the page opens out of the card: the stacked card flies to the element's exact place and size (easing in and out, with a slight arc), and while it finishes, a window the size of that element opens to the whole screen with a rounded edge, the page settles from a 6% zoom centred on the element, and the card hands over to the real element underneath. Stages overlap so there is no pause between them. On the hero the name rises as the window opens; in the build the card turns into the empty build window on its way; in the reel the card is already in colour, like the focused project. | "It should smoothly transition into the page's selected section." | User feedback |
+| Interface matched to the real Findafew screen (`public/project-media/findafew/findafew-dark.webp`, the same 960 × 511 layout): the photo fills only the top of each card and the lower half is the same photo blurred and darkened behind the text, as in the app; no pills behind the category or the fit, and no chip fills (the app has none), with a soft shadow and a top shade for legibility instead; the app's hairlines stay (sidebar edge, under the logo, under the top bar and the filters, inside each card); the active sidebar item is a rounded square with a bar at its edge; "2" badges on home and the bell; the app's map mark replaces the sparkline logo; avatars shaded; heavier titles and slightly larger, brighter description and detail text. Black and white is kept until the colour moment. | "Polish the interface page and compare it to the original app screenshot." | User request |
+
+## 9 Dec 2026 (morning): Prototype 1, v33
+
+| Decision | Reason | Source |
+|---|---|---|
+| The tile loader is replaced by one modelled on surya-aditya.com (recorded frame by frame from its WebGL canvas): a thin line fills with real loading and turns into the MK mark; a card opens under it from a line, and a row of project cards opens out to both sides from slits, bent slightly as if on a cylinder, drifting slowly behind the middle card. Then the row sags, every card slides along the curve and stacks into the middle one, and that card flies to the element where the page is. It plays on every load. | "The loading should be very similar to how it is on surya-aditya.com." | User request |
+| Where the page is decides the top card and the landing: on the hero it's the portrait card and the stack lands on the real card while MK lands on the real mark, and the name rises behind it; in the build it's a Findafew photo landing on the build window; in the reel it's the focused project's image landing on it; in the skills it shrinks into the middle; in the footer the photo cut-out lands on the letter portrait and dissolves into it. The position is read after the browser restores the scroll, before the middle card opens. | "Depending on which place it is located the top card changes as well as the transition." | User request |
+| Interface build: texts wipe in left to right in reading order, each placeholder bar gives way to the text that replaces it, and every icon pops in with the text beside it (sidebar icons with their row). The photo cards get blurred dark pills behind the category and the fit score, and the filter chips get a fill, so no text floats on a bright photo or bare background. | "Polish the interface card, and text appear (icons should appear alongside text)." | User request |
+| Skills hover is quicker: 70 ms before a ribbon opens (was 160), a quicker close and untwist, and a new ribbon can open while the last one is still letting go. | "Delay between the skills thread hover is counter-intuitive." | User feedback |
+| Once per visit, when the ribbons have settled and the page has stopped, the Server and data ribbon opens by itself for about 2.4 s, then closes unless the pointer is on it. | "Trigger once the hover on the server and data line on scroll so the user can see it can be expanded." | User request |
+
+## 9 Dec 2026 (morning): Prototype 1, v32
+
+| Decision | Reason | Source |
+|---|---|---|
+| The loader comes from `Portfolio Directions/08-selected-alternate` (the only real loader among the nine versions; the others use a small spinner): a 12 × 8 grid of tiles gathers from the edges, a counter runs 000 to 100 with a segmented track and three steps, then the tiles fly apart from the centre while the text splits away. Ported to plain HTML and CSS in black and white (no orange dot, no coloured track). The count follows real loading (fonts and images), takes at least 1.6 s and at most 3.4 s, and the page can't scroll until it's done. It plays once per tab; reduced motion skips it. | User asked for the loader and hero intro from the other version. The giant-name hero from `references/hero-keep-2026-12-08.png` isn't in any of the nine versions or their branches, so the hero stays as built here. | User request; checked |
+| A hero intro follows the loader: the name rises letter by letter from below its baseline, then the line under it, the MK mark, the card (rising and growing slightly) and the two lines beside it. | The other version had no hero intro to port; this one follows the brief ("Loading → hero"). | Claude |
+| The empty panel after the hero is gone: the photo now fades while the first tables arrive (photo fade 0.66–1.06, tables from 0.9). The interface chapter starts drawing its wireframe while the stack is still flattening (wires 5.0–5.4, top bar 4.98–5.08). | Two dead moments found in a full pass. | Claude review, user approved |
+| Under "Selected work": "Six projects, 2023 to now" instead of "Go scroll". | Said nothing useful. | Claude review, user approved |
+| Footer: "Let's talk" is itself the email link (an arrow that moves on hover, a thick underline that wipes in); "Start a conversation" is gone. The section links are a quiet column like the contacts: "On this page", The build, Projects, Skills, Back to the top. | The small link was dwarfed by the headline, and the tall nav competed with the MK portrait. | Claude review, user approved |
+| Backend stack hover labels drop the white pill: a short leader, the name in white and a quieter detail line under it, with a black halo for legibility. | Matches the rejected-tooltip decision for skills. | Claude review, user approved |
+| The skills text for screen readers and search (already on the page) is now a list per group, with the projects that use each skill. Share tags added: description, Open Graph and Twitter card, and a 1200 × 630 share image (`img/og.jpg`: the name, the line under it, the card and the hero lines). The tags point at `https://portfolio.mkloz.com/og.jpg`, so the image must sit at the site root when this ships. | Links pasted into LinkedIn or Slack showed nothing. Correction: the text skills list already existed; the earlier review said it didn't. | Claude review, user approved |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v31
+
+| Decision | Reason | Source |
+|---|---|---|
+| Ribbons are now pulled towards the pointer instead of pushed away. Each ribbon bends in a soft, round bump centred on its point nearest the pointer, so letters never bunch at a sharp corner. The bump is strongest at middle distance and fades to nothing when the pointer is on the ribbon, and it lets go as a list opens. The hover reach grew a little to match where a pulled ribbon visibly touches the pointer. | "Make it pull instead of the push." A first try that pulled each point straight at the pointer made a sharp V where letters overlapped. | User feedback |
+| Scrolling closes an open skills list, and it only opens again once the pointer moves. A list also can't open while the page is still moving, and leaving the section upwards clears it at once. | The open list stayed on screen after scrolling, even over the hero. | User feedback |
+| The line under the name grows about 25%: role and city 11.5 to 14.5px, links 16 to 20px. | "Make second line text bigger as well." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v30
+
+| Decision | Reason | Source |
+|---|---|---|
+| Hero lines either side of the portrait card go from 19px to 24px (about 25% bigger), still bottom-aligned with the card. | "Make text bigger by around 25%." | User feedback |
+| Skills ribbons slimmed by about 30%: band 66 to 46px, letters 34 to 24px, so the ribbon type sits at roughly the same size as the hero lines. The pointer hit area keeps a 10px margin so thinner ribbons stay easy to hover. The open band's type follows (30 to 24px). | Threads looked "unproportionally big in height compared to other text on the page." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v29
+
+| Decision | Reason | Source |
+|---|---|---|
+| Ribbons stay hoverable while they start to fall, until the moment they break into letters (about four more wheel notches than before). | "Make sure hover works for some time even after the breaking-down animation has begun." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v28
+
+| Decision | Reason | Source |
+|---|---|---|
+| Table cards: the drawn outline now sits above the header, so the top edge and corners are whole; a quieter grey outline; a header with a soft gradient and a hairline divider; the table's field count on the right ("36 fields", or just "24" when the name is long). | "Polish the table cards (especially tops)." | User feedback |
+| The data panel (fill, edge, dot grid) is back from the first frame; only the shine and the top highlight wait for the pull-back. | "Bring back the bg for the initial table but don't add shine glow at the beginning." | User feedback |
+| The scale moved in from the edge (x 1352) and its readout now sits to the right of the ticks; the HUD sits above the animation and can't be selected by accident. | "The percentage is sometimes covered by animation; move it to the right of the timeline." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v27
+
+| Decision | Reason | Source |
+|---|---|---|
+| Hover works from the moment a ribbon appears, on the part of it that has been drawn; opening one that hasn't finished coming in draws it in full. | "Hover effect doesn't work on unfinished lines." | User feedback |
+| Lane changes are almost twice as long (620 px instead of 320), so the S-bends flow into each other instead of reading as breaks; crossings stay full, at about 45°. | "Lines' path breaking points are too visible." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v26: data layer, usable scale, a stack that answers
+
+| Decision | Reason | Source |
+|---|---|---|
+| The first tables draw on the bare page. The panel (fill, edge, top highlight, dot grid) only arrives as the camera pulls back to all 127 tables, so that's the moment the tables become a layer, the one that then tilts into the stack. | "Not sure how I feel about this background of the layer … make it initially not in the layer but once it is zoomed out it becomes a layer." | User feedback |
+| The progress scale is a control. Hovering it shows the chapters (Data, Backend, Interface, Ship, Live) beside their marks, makes the ticks near the pointer swell and brighten, enlarges the position dot, and reads out the percentage at the pointer. Click jumps there (smooth scroll), drag scrubs, and as a slider it takes arrow keys, Home and End. | "The progress indicator should be interactive and animated so I could choose the point to jump to." | User feedback |
+| In the finished stack, API blocks and tables respond to hover as well as modules. An API block lights its path to its module and the module's tables ("core API: 43 routes"). A table lights up and draws a line to every module that uses it ("OperatorRoleGrant: used by admin"). The nearer layer hides what's under it, so only visible things respond. | "Make not just modules interactive." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v25: lanes that swap
+
+| Decision | Reason | Source |
+|---|---|---|
+| Every ribbon only needs to cross at least one other. The ribbons now run mostly flat, each in its own lane (five lanes, 170 px apart), and change lanes in short S-bends where two ribbons swap places: one full crossing at a wide angle per swap. Four crossings in all (Interface and Core, Core and Server and data, Server and data and Delivery, Delivery and Testing), alternating over and under. Flatter text reads more easily than the 25° lattice. | "Not all of them should cross each other … as long as they cross any one it is fine." | User feedback |
+
+## 9 Dec 2026 (just after midnight): Prototype 1, v24: a woven lattice
+
+| Decision | Reason | Source |
+|---|---|---|
+| The threads form a lattice: three rise to the right (Interface, Server and data, Testing) and two fall (Core, Delivery and tooling), about 25° each way with a gentle wave. Ribbons of one family run parallel and never touch; every crossing between the families is a full crossing at roughly 50°, so nothing half-hides another along its length. Crossings alternate over and under along each ribbon like woven straps (each ribbon is drawn whole, then each crossing where the other ribbon should be on top is redrawn over it, from word gap to word gap). All text stays upright. | "Paths should overlap completely, not partially … make all of them overlap but still be readable." | User feedback |
+| The ribbon under the pointer, or open as a band, is drawn above every crossing. | A crossing was drawn over the open band. | QA |
+| The "used in" strip is quieter: DM Sans 14 px links and a 13 px label instead of 24 px display caps. | "Make the 'used in' project list text smaller; it overwhelms." | User feedback |
+
+## 8 Dec 2026 (late evening): Prototype 1, v23
+
+| Decision | Reason | Source |
+|---|---|---|
+| Twists removed; the threads keep the weave (over and under) and their soft waves. | "I don't like the twists." | User feedback |
+| The photo reveal is centred on the pointer: it starts exactly where the pointer is, follows it while spreading, and grows slowly at first (about 2 s to the whole photo) with a wider soft edge. | "Gradual reveal should start from the mouse position." | User feedback |
+
+## 8 Dec 2026 (late evening): Prototype 1, v22: woven threads; footer reveal; MK
+
+| Decision | Reason | Source |
+|---|---|---|
+| No thread is ever upside down: every path is a soft wave running left to right (no loops). The twisted look now comes from **weaving** (each ribbon passes over and under the others along its length, with each crossing drawn in one consistent order) and a **twist** per ribbon, where the band turns edge-on and back: it narrows, darkens, and its letters squeeze and fade. | "Make sure none of the threads are upside down"; "think if there is a better way of positioning those threads and their paths". Threads weaving is closer to the idea of threads than loops are. | User feedback; Claude |
+| Hovering the footer portrait gradually reveals the whole photo, spreading from the pointer with a soft edge until the full photo shows; it draws back into letters when the pointer leaves. Replaces the small lens. | "On hover it should gradually reveal the whole photo." | User feedback |
+| The name behind the portrait is MK, in the hero's monogram face (Archivo Black, stretched 1.32×), instead of KLOZ. | "Use MK instead of KLOZ." | User feedback |
+| The hero line beside the portrait is bigger: 19 px instead of 13.5 px. | "Make text bigger." | User feedback |
+
+## 8 Dec 2026 (late evening): Prototype 1, v21: solid loops
+
+| Decision | Reason | Source |
+|---|---|---|
+| Each ribbon is drawn in short pieces along its length, each piece's text after the next piece's band, so where a loop crosses itself the later part covers the earlier part, its text included. | Text from the lower part of a loop showed through the upper part ("doesn't seem to be solid"). | User screenshot |
+
+## 8 Dec 2026 (late evening): Prototype 1, v20: the open band, refined
+
+| Decision | Reason | Source |
+|---|---|---|
+| No floating tooltip. Hovering a skill opens a strip at the bottom of the band, in the band's own type: "Playwright is used in", then the projects as links (Anton caps with ↗). | "I don't like the tooltips." | User feedback |
+| The group's name moves out of the black pill into a heading column at the band's left (name, then "8 skills"), separated from the list by a hairline. | "Category title seems out of place." | User feedback |
+| Ribbons are solid: a lighter grey fill with white text, and the other ribbons no longer fade while one is open. | "Make the threads untransparent." | User feedback |
+| The band is placed so the pointer is always inside it (clamped by its measured height) and grows away from the nearer screen edge; it can't close in its first 0.45 s. This fixes the Testing ribbon, whose band used to open above the pointer and close at once. | "Fix the testing line (on hover it immediately unhovers)." | User feedback |
+
+## 8 Dec 2026 (late evening): Prototype 1, v19: twisted at rest, readable on hover
+
+| Decision | Reason | Source |
+|---|---|---|
+| The ribbons are twisted again at rest (loops, mixed directions; some text upside down, as in the reference). | "It doesn't look twisted enough due to readability." | User feedback |
+| Hovering a ribbon for a moment untwists it into a straight band at the pointer's height that lists the whole group once, upright, in rows, with the group's name on a tag. Moving off the band lets it twist back. | "Make an on-hover effect which will make a specific line readable and full"; someone should be able to see a whole category's list easily. | User feedback |
+| Hovering a skill in that band shows which projects use it ("Used in 5 projects") with links to each live project. | "On hover on a specific tech it shows the relevant projects' links." | User feedback |
+| The groups now hold every technology the six projects use, taken from each project's technology list in the current site (e.g. Express from Usof, GSAP and Framer Motion from Findafew, jsPDF from Webster). JavaScript is dropped: no project lists it. Node.js counts for every project, since each backend runs on it (NestJS or Express). | Real data behind every claim and link. | Site data (`src/data/projects`) |
+
+## 8 Dec 2026 (late evening): Prototype 1, v18: readable threads
+
+| Decision | Reason | Source |
+|---|---|---|
+| Every ribbon now runs left to right with no loops, so all its text is upright. Ribbons still enter from either side: the ones from the right are drawn from their right end. | "How are people supposed to read the ones which are upside down?" | User feedback |
+| Each ribbon starts its run with its group's name on an inverted tag (a light pill on dark ribbons, a dark pill on the white Core ribbon), then lists its skills. The "Skills" caption at the bottom left is gone: the tags name the groups. | Readability; the caption clashed with the full-window ribbons. | User feedback |
+| Cleaner ribbons: solid fill with no edge line, a wider black gap where ribbons cross. The text moves at about half its former speed with scroll and stops drifting on the ribbon under the pointer, so it can be read. | "Make it readable and improve the design." | User feedback |
+
+## 8 Dec 2026 (late evening): Prototype 1, v17: calmer threads
+
+| Decision | Reason | Source |
+|---|---|---|
+| Five ribbons instead of seven: Core, Interface, Server and data, Testing, Delivery and tooling. Wider ribbons (66 px) with bigger type (34 px), long smooth curves mostly running across the screen, and only two loops, both opened up. A slower, smaller undulation. | "Overly dense and messy." | User feedback |
+| The threads canvas now covers the whole window instead of the 1440 × 900 stage, so ribbons run off the real screen edges on wide windows instead of stopping at the stage's edge. | The user's screenshot showed ribbons cut off short of the window's sides. | User screenshot |
+
+## 8 Dec 2026 (late evening): Prototype 1, v16: projects → threads → footer
+
+| Decision | Reason | Source |
+|---|---|---|
+| The threads no longer appear over the projects. The reel first rolls away on its drum (about three more rows) while its band, index and labels fade; the ribbons come in from the sides only after it has gone. | "It should not appear on top of the projects, but rather smoothly transitioned from them." | User feedback |
+| The ribbons' entrance is long (about 2.9 scroll units) and the time they spend flowing on screen is short (about 1.2). | "Have more time transitioned than the time it is in rotation." | User feedback |
+| The ribbons then fall into the last section, the footer: the letters break off as they drop, and the portrait forms there. | "After that it should go down into the last section where it breaks apart into letters and forms a photo." | User feedback |
+| The portrait now comes from the user's new illustrated photo (`references/portrait-2026-12-08.png`), silhouette only: cut out with GrabCut, the blue and orange halo removed, greyscale. | "Use this one (silhouette only)." | User |
+| Footer built after Aron Vale: LET'S TALK; "Start a conversation"; Reach me (email that copies on click with feedback, phone, Manchester) and Elsewhere (GitHub, LinkedIn, Telegram, WhatsApp); KLOZ rising behind the portrait; a tall nav (Process, Projects, Skills, Top); © and a live Manchester clock. The letters gather into the portrait first; the name comes up behind it afterwards. | The planned footer; contact "all you can". No CV link: none exists in the current site. | JOURNEY; user |
+| Hovering the finished portrait opens a lens that shows the real photo under the letters. | Ties the letter portrait to the photo it was made from; keeps the footer interactive. | Claude |
+| The prototype's end note is removed: the footer is now the end of the page. | — | Claude |
+
+## 8 Dec 2026 (late evening): Prototype 1, v15: the skills scene
+
+| Decision | Reason | Source |
+|---|---|---|
+| The skills scene is added to the same scroll film instead of a separate prototype, so the projects → threads → portrait hand-offs can be judged in one take. | Principle 1 of the journey ("one take"). | Claude |
+| Seven ribbons, one per group: Core, Interface, Server, Data, Testing, Delivery, Tooling. Only skills that a project in `src/data/projects` actually uses (e.g. no Express, gRPC, Terraform, MongoDB). | Real content; each ribbon is "a related group of skills". | User plan; site data |
+| Threads look inverted for the black page: dark ribbons with light Anton text and a thin edge; Core is the white ribbon (the reference's brand ribbon). Text flows along the ribbons with scroll. | Keeps the reference's graphic, in the site's black and white. | Claude |
+| Interactions: the ribbons part around the pointer; hovering one turns it white, dims the rest and swaps the caption to its group's name. | "Superinteractive"; JOURNEY: hover lifts a ribbon and turns it white. | User; JOURNEY |
+| Ribbons enter from the sides over the fading reel, then fall, break into about 3,100 letters and gather into a portrait cut out of the hero photo; row by row the letters spell the skills. The finished portrait leans away from the pointer and lights up around it. | User direction: threads come from the sides, fall, break into letters and become a letter portrait in the centre. | User plan |
+| The portrait cut-out (texture-based mask of the hero photo) is reusable for the Aron-style footer. | The footer needs a cut-out portrait. | Claude |
+
+## 8 Dec 2026 (late evening): Prototype 1, v14
+
+| Decision | Reason | Source |
+|---|---|---|
+| The reel's curve now starts at the band: every row tilts on X with its distance from the centre (about 18° one row out, 44° two rows out), so the neighbours tilt at rest and the focused row tilts while it moves. Only the row exactly in the band faces the viewer. | The user wanted the band row and its neighbours to tilt too, not only the edge rows. | User feedback |
+| Hero line beside the portrait, all white: "Instead of a list / of what I can do," and "here's one product, / built in front of you." It reads as one sentence across the portrait. | The user asked for no grey text and for wording that doesn't quote them. | User feedback |
+
+## 8 Dec 2026 (evening): Prototype 1, v13
+
+| Decision | Reason | Source |
+|---|---|---|
+| The reel now rolls over a drum, measured from the reference (victorsilva.work): rows next to the band stay flat; rows further out tilt back on X (about 30° one row out, about 63° two rows out) and sink in depth, rows above tipping their top edge away and rows below their bottom edge. The Findafew window follows the same curve. | The reference's edge projects have an X angle; ours were flat. | User feedback, measured on the reference |
+| The project counter keeps the leading 0 still and rolls only the digit that changes. | Matches the reference. | User feedback |
+
+## 8 Dec 2026 (evening): Prototype 1, v12
+
+| Decision | Reason | Source |
+|---|---|---|
+| The backend stack becomes four clearly separate sheets: wider gaps, a steeper camera, near-opaque sheets, a slab edge under each, and dashed rails between their corners. The API sheet lifts off the modules sheet; the frame widens when the interface lands. | "layers are not that obvious": the sheets were see-through and overlapped, so their contents mixed. | User feedback |
+| Layer names leave the sheets and sit in a column on the left (Data, Modules, API, Interface, each with its count), joined to each sheet's corner by a leader line. The newest layer is brightest. Hovering a name isolates that sheet. | Names inside a tilted sheet were tiny and skewed; a label column reads at a glance and adds interaction. | Claude |
+| Citywheels added as the sixth project in the reel (2023; graded from the site's own hero image). | It had been left out because no image was at hand, without telling the user. | User question |
+
+## 8 Dec 2026 (evening): Prototype 1, v11
+
+| Decision | Reason | Source |
+|---|---|---|
+| Text beside the hero portrait: "One proven example / beats a thousand words." and "So here's one. / Scroll to see it built." | User: "make it something about one good proven example is better than thousands words". | User message |
+| No instant switches: the portrait card crossfades into the build window, and the Live badge, Run again and the pipeline status icons fade. | User: "effect appear instantly, make sure that it has transition". | User message |
+| Every scene responds to the pointer: a custom cursor that grows over anything interactive; the name's letters lift near the pointer and the portrait card tilts with a glare; the build window tilts slightly with the pointer; hover a table to see its relations; hover any backend module to see its routes and the tables it uses; hover any cell of the matching matrix to read that pair's score; the app's cards lift and a light follows the pointer; hover a pipeline step to see the real command it runs; click a project in the reel to go to it. Reduced motion turns the movement off. | User: "ensure that everything we have built so far is superinteractive". | User message |
+| "Portfolio - Copy" is an older copy of the site (its only loader is a three-dot spinner). The hero from the user's screenshot is probably in "Portfolio Directions", which is not connected yet. | Checked. | Claude |
+
+## 8 Dec 2026 (evening): Prototype 1, v9
+
+| Decision | Reason | Source |
+|---|---|---|
+| The film is re-paced: the backend walkthrough gives each module about 7 wheel notches, the dive into matching about 10, and the matching scene about 24. The whole film is about 195 notches. | User: some transitions were too quick (the module walkthrough, matching). | User message |
+| Scroll length is measured in page pixels (1,000 px per unit), not window heights, and a mouse-wheel notch always moves the film 100 px, whatever the screen size, scaling or DPI. Trackpads and touch scroll natively. Canvases render at the screen's real pixel density. Tested at 1440 × 900 (1×), 1280 × 720 (1.5×) and 1920 × 1080 (2×): 47 notches land on the same frame. | User: the animation must be easy to view and not depend on DPI. | User message; tested |
+| Matching is now a score matrix: the 51 people form a 51 × 51 grid that fills as every pair is scored once; the beam search then slides each chosen person's row and column into the corner, one step at a time; the group's block finally opens up to show all their pair scores. | User: did not like the radar version. | User message |
+| Text beside the hero portrait: "Now / Open to full-time roles" and "Building / Findafew, since 2025". | User still disliked "I'd rather show you / than tell you" there; this says something useful to a recruiter without repeating the role line. | User message |
+
+## 8 Dec 2026 (evening): Prototype 1, v5
+
+| Decision | Reason | Source |
+|---|---|---|
+| The backend shows one module at a time (chat, then plans, then group proposals): its request goes down from its API block to the module, drops to the data layer and fans out to the real tables it uses, which light up. Everything else stays as faint pillars. | User: the connections were "messy and unreadable". | User message |
+| Group proposals hands over to matching (dashed links to the four modules that use it), and the camera dives into the matching tile, which becomes the scene. | User: the matching step was "pretty boring"; wants smoother transitions. | User message |
+| Matching plays as: people burst out of the tile around "You", a radar sweep scores every pair (with a score arc on each person), the best partial groups grow by one person per step while weaker ones fade, and the final few glide in around "You" with their scores. | Same. | User message |
+| Reel text: the year sits on the title line, on the right. Links are one quiet row: "View project" on the left, and two round icon buttons on the right, Live site and Source code. Source code opens a small menu with the frontend and backend repositories. Findafew's code button is dimmed and labelled "Private repository". The focus band keeps only its top and bottom lines. | User: "move year to the right, redesign links from scratch to make intuitive compact, in balance and not too overwhelming. also remove vertical borders from the scope box." | User message |
+| **Colour exception (approved):** the project in focus in the reel shows its real colours, graded to stay cinematic (lower saturation, a little contrast and warmth, a vignette, the film grain). Colour blooms in when the project settles and fades as it leaves; everything else stays black and white. Findafew's buttons and logo take its real teal. | User asked "should we make current project not gray scale (but still apply filter to make it cinematic)"; this is the one colour exception the brief allowed. | User message |
+| Scrolling: the film follows the scroll position with a critically damped spring and a speed limit, so a wheel notch or a jump plays out smoothly instead of skipping. The project reel no longer pulls to the nearest project, and each project takes about half the scroll it did (0.38 screens to move, a short rest). Usof is reachable as 05. | User: the reel stuck to each project for too long; people scroll in jumps, which made the animation skip. | User message |
+
+## 8 Dec 2026 (evening): Prototype 1, v4
+
+| Decision | Reason | Source |
+|---|---|---|
+| **Keep the hero** from the version in `Portfolio - Copy` (`references/hero-keep-2026-12-08.png`): giant name, "Software engineer / Manchester, UK", Projects / GitHub / Get in touch, the MK mark over the portrait card. Under the card, text instead of the stack: "I'd rather show you / than tell you." and "So scroll and watch / one app get built." | User: keep the hero, but the bottom should be meaningful text, not the stack, without repeating. | User message |
+| The backend is drawn as one connected system from the code: every module tile sits above the tables it reads and writes (248 links found in `src/modules`), every API block sits above its module and holds one tick per route (244 in modules + 43 in core = 287), matching links to the four modules that use it (explore, friendships, group proposals, groups), and requests travel down the layers. The matching scene opens out of its own tile. | User: "backend seems to be disconnected from other layers". | User message; counts verified |
+| Ship is the real pipeline as a graph: both repos, the seven parallel gates, the six-step production deploy (Oracle Cloud ARM behind Nginx), the frontend's unit and Playwright runs into Cloudflare Pages, all flowing into the app window, which lights up when it lands. | User: the ship diagram was "overly simplified". | User message |
+| Reel polish: more room in the text block, plain word-by-word fade like Victor (no blur or slide), names brighten when settled, images keep clear of the text column. | User: "too tight", "text transition is not the same as on reference", "layout and positioning seems off". | User message |
+
+## 8 Dec 2026 (evening): Prototype 1, v2 after review
+
+| Decision | Reason | Source |
+|---|---|---|
+| Far less text on screen during the film: act titles and numbers only, no captions or helper labels. | User: "I dont like amount of text on the screen". | User message |
+| No top header. A skip link appears only on keyboard focus. | User: "remove top header". | User message |
+| The project section follows Victor Silva almost exactly: staggered 340 × 236 images edge to edge, full-width focus band, rolling thin index with "/06", serif title, years and a word-by-word description on the right, snap to the nearest project. | User: "projects section should almost identical to provided referance". | User message |
+| More polish: film grain, soft spotlight, glassier planes, light beams between the layers, a canvas matching scene, a graphic pipeline, a cursor click, a light sweep at Live. | User: "visuals can be better and more polished". | User message |
+| Reel text uses the site's own type (Anton titles and index, DM Sans text), not Victor's serif. Each project gets icon links: GitHub (frontend and backend, where public), Live, View (its future page). The description and links animate in when a project settles in the band. | User: "text on the projects section should match our app typography", "iconed links to github/live/view", "should apear with transition". Findafew's repos are private, so it shows Live and View only. | User message |
+
+## 8 Dec 2026 (evening): Prototype 1, the process
+
+| Item | Detail | Status |
+|---|---|---|
+| Built | Scroll-scrubbed prototype: hero stand-in → portrait card becomes the build window → Data (12 core tables, then all 127) → Backend (planes stack in 3D; matching with a real beam search on simulated candidates) → Interface (from a line to a button) → Ship (real pipeline) → Live → Findafew lands as project 01 of a Victor-style list. `prototypes/01-process/`, published at https://claude.ai/artifact/HS6VswL2NgQnXbwP361b2X | Waiting for the user's reaction |
+| Counts corrected from the repo | 295 foreign-key relations (not 270), 42 controllers, 1 Socket.IO gateway (not 2) | Verified |
+| Not done yet | Phone cut; the real hero from `Portfolio - Copy`; sound; real high-resolution captures | Later |
+
+## 8 Dec 2026 (evening): The user's plan replaces the six concepts
+
+| Decision | Reason | Source |
+|---|---|---|
+| The home page follows the user's plan: loading → hero (Surya Aditya) → process (metic) → projects (Victor Silva) → skills threads (Threads ribbons) → footer (Aron Vale). | The user's own picks; it keeps the journey's order and makes it concrete. Saved as `references/plan-2026-12-08.png`. | User message |
+| All backgrounds black. | User direction. | User message |
+| **No About section.** | User: "dont add about section". The portrait moments carry the person. | User message |
+| The process shows Findafew in this order: data (tables) → backend → frontend/design → cloud, and keeps its final screen, which becomes project 01. | User direction; the order stresses range beyond frontend. | User message |
+| Projects → skills: threads come in from the sides, then fall and break into letters that form a letter portrait in the centre. | User direction. | User message |
+| Hero → process: the portrait card is the hinge and grows into the build window. The letter portrait resolves into the footer photo. | The user left the hero → process move to Claude; one rule for all transitions ("each scene grows out of an object in the one before"). | Proposed, prototype |
+| The process uses only real material: real table names and relations (127 tables in `schema.prisma`), the real pipeline (GitHub Actions: check, contract tests, secret scan, unit, integration, e2e, build, deploy over SSH to the ARM production server), real matching numbers. | Honesty gate; verified in `findafew-backend`. | Verified |
+| Stage 4 prototypes: (1) process + hand-off into projects, (2) threads → letter portrait. The hero starts from the version in `Portfolio - Copy`. | The two riskiest pieces. | Proposed; user said "proceed" |
+| The six concepts and the style canvas are parked (kept for reference). | Superseded by the plan. | Claude |
+
+## 8 Dec 2026 (afternoon): Stage 3 concepts written and reviewed
+
+| Item | Detail | Status |
+|---|---|---|
+| Six directions written independently | Darkroom, As Built, Picture Lock, Exploded view, Low Key, Literal (`concepts/`) | Done |
+| Independent review | Low Key 38, As Built 37, Darkroom 35, Literal 34, Picture Lock 33, Exploded view 32 (`concepts/REVIEW.md`) | Done |
+| Recommendation | Merge A "Low Key, as built" (base 05 + 02's system drawings in Work + 01's stack density and contact-sheet portrait), or Merge B "As Built, at night"; prototype the two riskiest pieces first (`concepts/OVERVIEW.md`) | **Awaiting user** |
+| Matching facts corrected | Pair score 54% traits / 40% interests / 6% type; up to 1,275 pairs; the old 0.34… constant is not the matching weights | Done (`CONTENT.md`) |
+| Colour | Reviewer and Claude recommend greyscale by default, with at most one colour moment at "Live"; show both in stage 4 | **Awaiting user** |
+
+## 8 Dec 2026 (midday): Style, footer, project pages
+
+| Decision | Reason | Source |
+|---|---|---|
+| **Black and white, with cinematic images, sometimes greyscale.** | User direction; replaces the "one accent colour" pattern. | User |
+| **Footer** in the spirit of Aron Vale's footer and Surya Aditya's hero (`references/`): giant name, B&W portrait, contact on the sides, condensed nav. | User references. | User |
+| **Each project gets its own page**, designed **after** the home page is finished. | User decision. | User |
+| The user makes portrait and other images himself (ChatGPT image generation, internet). | User capability. | User |
+| Stage 3 started: 6 visual directions for the same storyboard, written independently, then scored by an independent reviewer. | The process agreed on 7 Dec. | Process |
+
+## 8 Dec 2026: Journey and content answers
+
+| Decision | Reason | Source |
+|---|---|---|
+| The home page is **one immersive, scroll-driven film with many interactions** ("like a motion video put into a page"). | User direction. | User |
+| Signature sequence: **the build**. A product is built layer by layer until it becomes the real, live result. | User direction; also covers "how I work" and "beyond frontend". | User |
+| **No case-study breakdowns on the home page.** Projects are a creative, scroll-driven list. | User direction. | User |
+| A **very creative tech-stack animation** is its own scene. | User direction. | User |
+| Storyboard v0: Opening → Build → Work → Stack → About → Contact, as one take (each scene turns into the next). | Gives the film a throughline; see `JOURNEY.md`. | Proposed |
+| Scroll stays native (no scroll-jacking); every scene has a still frame; phone is its own cut; direct jumps to Work and Contact at all times. | Keeps the film inside the gates (accessible, real content, phone). | Proposed |
+| Hero line direction **B**: "I'd rather show you than tell you. Full-stack developer, Manchester." Personality, catchy, concise, professional, welcoming. | User choice. | User |
+| UEvent and Webster were team projects: **mention neither team nor solo**. | User instruction. | User |
+| **No past employment.** Remove "Backend Developer, Aug 2023" from the new site (and the current site and CV). | User fact. | User |
+| KhPI is finished. Contact shows every channel. | User facts. | User |
+| UEvent hardening: **not done**. No idempotency or test claims for UEvent. | User decision. | User |
+| Code is shown only inside animations. | User preference. | User |
+| Assets are made from scratch; AI-generated portraits from real photos are fine. | User direction. | User |
+| **Still open:** does each project get its own page? | Asked 8 Dec. | Pending |
+
+## 7 Dec 2026: Content draft (stage 2)
+
+| Decision or finding | Reason | Status |
+|---|---|---|
+| Brief approved ("proceed"). | — | User |
+| Proposed theme: **actions over words** (the site shows instead of claiming). | Taken from the user's own intro text. | Proposed |
+| Each case study has one interactive "hard part": Findafew = the matching algorithm visualised; UEvent = "follow the money" through the signed webhook and transaction; Webster = a live mini-canvas with a visible history. | Proves "beyond frontend" with real logic, and gives each project its own wow. | Proposed |
+| UEvent webhook: no idempotency for retries, and a missing `break`; no tests. Recommend fixing before launch. | Found in `uevent-backend`; turns a risk into the strongest interview story. | Awaiting user |
+| Webster README claims real-time collaboration, which wasn't built. | Honesty gate. | Fix needed |
+| Several numbers disagree (years, lines of code, modules, commits). | Consistency across site, CV and LinkedIn. | Fix needed (CONTENT.md §8) |
+| New portrait photos are needed (only a 480 px screen-print exists). | Every stylised-portrait concept depends on them. | Awaiting user |
+
+## 7 Dec 2026: Brief, round 1
+
+| Decision | Reason | Source |
+|---|---|---|
+| The site design shows the creative and motion side; the content shows end-to-end ownership; the projects show range beyond frontend. | The user's own framing; it becomes the "three layers of proof" rule. | User answer |
+| Feel: **cinematic and bold** + **precise and clever**. | User choice; it matches the strongest picks (Vorden, Palmer, Aron + metic, Tuccio, Heron). | User answer |
+| Deep case studies: **Findafew, UEvent, Webster**. Lighter list: Chronos, Usof, Citywheels. | User choice; it also matches the job-search plan (UEvent and Findafew lead). | User answer |
+| Name: **Findafew** (not TeamForge). | User confirmed. The CV source needs updating outside this repo. | User answer |
+| Stack: keep React + TypeScript and add motion libraries as needed; Vite or Next.js decided in concepts. | Keeps evidence of the user's main stack and allows any motion technique. | User answer |
+| Personality: work first, a touch of personality. | User choice. | User answer |
+| Portrait: the face appears, stylised with a strong effect; both "made of" portraits and real photos with an effect are open. | User choice. | User answer |
+| Timeline: no deadline, quality first. | User choice. The full 7-stage process applies. | User answer |
+| People stay longer if it's genuinely entertaining, so optimise for **earned attention**: a hook that carries information, a guided story, details as evidence, and a wow. | User direction, replacing the earlier "60-second" framing. | User message |
+| Scoring list: 7 criteria, "Sells you" and "Craft" count double, plus 4 gates (honest, accessible, phone, real content). | Gives every later choice an explicit test. | Proposed; awaiting review |
+| The redesign lives in `redesign/`. Root `PRODUCT.md` and `DESIGN.md` are replaced only at stage 5. | Avoids breaking the current site and its tooling before the new system exists. | Proposed |
+
+## Pending
+
+- The folder `rebuild-2026/`, its published preview page and the Career project doc `claude/portfolio-rebuild-2026.md` come from an earlier misunderstanding (a rebuild that wasn't requested). Keep or delete: **user to decide**.
