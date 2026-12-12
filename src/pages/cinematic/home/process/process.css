@@ -1,0 +1,91 @@
+[data-experience='cinematic'] .cin-process {
+  --process-disp: 'Cinematic Anton', Impact, 'Arial Narrow', sans-serif;
+  --process-text: 'Cinematic DM Sans', system-ui, sans-serif;
+  --process-mono: 'Cinematic JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+  --process-mute: #8c8c8c;
+  display: contents;
+  color: #f2f2f2;
+  font: 16px/1.5 var(--process-text);
+}
+:where([data-experience='cinematic'] .cin-process *) {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 0;
+}
+:where([data-experience='cinematic'] .cin-process svg *) {
+  position: static;
+}
+[data-experience='cinematic'] .cin-process .proc-summary {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-experience='cinematic'] .cin-process .proc-summary :where(*) {
+  position: static;
+}
+[data-experience='cinematic'] .cin-process .proc-scene,
+[data-experience='cinematic'] .cin-process .proc-stack,
+[data-experience='cinematic'] .cin-process .proc-ship {
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process :is(.plane, .proc-match, .proc-layers) {
+  visibility: hidden;
+}
+[data-experience='cinematic'] .cin-process button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+[data-experience='cinematic'] .cin-process .proc-rhit {
+  touch-action: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-experience='cinematic'] .cin-process :where(*) {
+    transition: none !important;
+  }
+}
+
+[data-experience='cinematic'] .cin-process .proc-hud {
+  display: contents;
+}
+[data-experience='cinematic'] .cin-process :is(.proc-prog, .proc-ruler, .proc-rlabs, .proc-rhit, .act, .proc-ship > *) {
+  visibility: hidden;
+}
+[data-experience='cinematic'] .cin-process .proc-percent,
+[data-experience='cinematic'] .cin-process .tb .tr span,
+[data-experience='cinematic'] .cin-process .bt span,
+[data-experience='cinematic'] .cin-process .proc-url > * {
+  position: relative;
+}
+[data-experience='cinematic'] .cin-process .proc-url svg {
+  vertical-align: -1px;
+  margin-right: 6px;
+  display: inline;
+}
+[data-experience='cinematic'] .cin-process .proc-ruler .tk {
+  transform-origin: 100% 50%;
+}
+[data-experience='cinematic'] .cin-process .schema-map {
+  left: -1560px;
+  top: -900px;
+}
+[data-experience='cinematic'] .cin-process .schema-edges,
+[data-experience='cinematic'] .cin-process .proc-api-blocks,
+[data-experience='cinematic'] .cin-process .proc-ui-outline,
+[data-experience='cinematic'] .cin-process .proc-wires,
+[data-experience='cinematic'] .cin-process .pipeline-connectors,
+[data-experience='cinematic'] .cin-process .proc-layers svg {
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+[data-experience='cinematic'] .cin-process .proc-api-blocks {
+  font-family: var(--process-text);
+}
+[data-experience='cinematic'] .cin-process .proc-pUI {
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process .proc-pUI .vig {
+  border-radius: inherit;
+}

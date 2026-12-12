@@ -1,0 +1,59 @@
+import type { CSSProperties } from 'react';
+
+type Paintable = HTMLElement | SVGElement;
+
+const styleCache = new WeakMap<Paintable, Map<string, string>>();
+const attributeCache = new WeakMap<Element, Map<string, string>>();
+
+export function style(element: Paintable, key: keyof CSSProperties, value: string) {
+  let cache = styleCache.get(element);
+  if (!cache) {
+    cache = new Map();
+    styleCache.set(element, cache);
+  }
+  if (cache.get(key) !== value) {
+    cache.set(key, value);
+    // CSSProperties also accepts numeric values for positions; painters always supply units.
+    Object.assign(element.style, { [key]: value });
+  }
+}
+
+export function attribute(element: Element, key: string, value: string | number) {
+  const text = String(value);
+  let cache = attributeCache.get(element);
+  if (!cache) {
+    cache = new Map();
+    attributeCache.set(element, cache);
+  }
+  if (cache.get(key) !== text) {
+    cache.set(key, text);
+    element.setAttribute(key, text);
+  }
+}
+
+export function opacity(element: Paintable, value: number) {
+  const rounded = Math.round(value * 1000) / 1000;
+  style(element, 'opacity', String(rounded));
+  style(element, 'visibility', rounded > 0.002 ? 'visible' : 'hidden');
+}
+
+export function content(element: Element, value: string) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+export function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, density: number) {
+  const w = Math.round(width * density);
+  const h = Math.round(height * density);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
+}
+
+export function required<ElementType extends Element>(root: ParentNode, selector: string) {
+  const element = root.querySelector<ElementType>(selector);
+  if (!element) throw new Error('Missing process element ' + selector);
+  return element;
+}
+
+export function all<ElementType extends Element>(root: ParentNode, selector: string): ElementType[] {
+  return Array.from(root.querySelectorAll<ElementType>(selector));
+}

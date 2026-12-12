@@ -1,0 +1,228 @@
+[data-experience='cinematic'] .cin-process .proc-scene {
+  left: 200px;
+  top: 150px;
+  width: 1040px;
+  height: 600px;
+  perspective: 2600px;
+  perspective-origin: 50% 40%;
+  transform-origin: 50% 50%;
+}
+[data-experience='cinematic'] .cin-process .proc-stack {
+  left: 0;
+  top: 0;
+  width: 1040px;
+  height: 600px;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+}
+[data-experience='cinematic'] .cin-process .plane {
+  left: 0;
+  top: 0;
+  width: 1040px;
+  height: 600px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: #070707;
+  transform-origin: 50% 50%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 40px 120px -30px rgba(0, 0, 0, 0.95);
+}
+[data-experience='cinematic'] .cin-process .sheen {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 38%);
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process .proc-pData {
+  overflow: hidden;
+  background-image: radial-gradient(circle, #1d1d1d 1px, transparent 1.3px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+}
+[data-experience='cinematic'] .cin-process .world {
+  left: 0;
+  top: 0;
+  width: 1040px;
+  height: 600px;
+  transform-origin: 520px 300px;
+}
+[data-experience='cinematic'] .cin-process .slab {
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-process .slab.sf {
+  top: 600px;
+  width: 1040px;
+  height: 14px;
+  transform-origin: 50% 0;
+  background: linear-gradient(#2a2a2a, #0d0d0d);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+[data-experience='cinematic'] .cin-process .slab.ss {
+  left: -14px;
+  width: 14px;
+  height: 600px;
+  transform-origin: 100% 50%;
+  background: linear-gradient(to left, #1d1d1d, #090909);
+}
+[data-experience='cinematic'] .cin-process .proc-layers {
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process .lay {
+  left: auto;
+  right: 1122px;
+  top: 0;
+  text-align: right;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  padding: 4px 0 4px 24px;
+}
+[data-experience='cinematic'] .cin-process .lay b {
+  position: relative;
+  display: block;
+  font: 400 28px/1 var(--process-disp);
+  text-transform: uppercase;
+  color: #fff;
+  transition: opacity 0.25s;
+}
+[data-experience='cinematic'] .cin-process .lay span {
+  position: relative;
+  display: block;
+  font: 400 12.5px/1.3 var(--process-text);
+  color: var(--process-mute);
+  margin-top: 5px;
+}
+[data-experience='cinematic'] .cin-process .tb {
+  background: #0b0b0b;
+  border-radius: 6px;
+}
+[data-experience='cinematic'] .cin-process .tb > svg {
+  left: 0;
+  top: 0;
+  overflow: visible;
+  z-index: 2;
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process .tb .th {
+  left: 0;
+  top: 0;
+  right: 0;
+  height: 28px;
+  padding: 6px 10px;
+  font: 600 12.5px/16px var(--process-mono);
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  overflow: hidden;
+  background: linear-gradient(#171717, #0f0f0f);
+  border-radius: 6px 6px 0 0;
+}
+[data-experience='cinematic'] .cin-process .tb .th span {
+  position: relative;
+}
+[data-experience='cinematic'] .cin-process .tb .th small {
+  left: auto;
+  right: 10px;
+  top: 6px;
+  font: 400 10.5px/16px var(--process-mono);
+  color: #7d7d7d;
+}
+[data-experience='cinematic'] .cin-process .tb .tr {
+  left: 0;
+  right: 0;
+  height: 18px;
+  padding: 0 10px;
+  font: 400 11.5px/18px var(--process-mono);
+  color: #d2d2d2;
+  white-space: nowrap;
+}
+[data-experience='cinematic'] .cin-process .tb .tr i {
+  position: relative;
+  font-style: normal;
+  font-size: 9.5px;
+  color: #0b0b0b;
+  background: #bdbdbd;
+  border-radius: 3px;
+  padding: 0 3px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+[data-experience='cinematic'] .cin-process .tb .tr em {
+  right: 10px;
+  top: 0;
+  font-style: normal;
+  color: #727272;
+  font-size: 11px;
+}
+[data-experience='cinematic'] .cin-process .proc-tip {
+  left: 0;
+  top: 0;
+  padding: 6px 9px;
+  background: #fff;
+  color: #000;
+  border-radius: 6px;
+  font: 500 12px/1.3 var(--process-text);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-process .mod {
+  width: 148px;
+  height: 86px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: linear-gradient(160deg, #151515, #0a0a0a);
+  padding: 10px 12px;
+  font: 500 13px/1.25 var(--process-text);
+  color: #cfcfcf;
+}
+[data-experience='cinematic'] .cin-process .mod.core {
+  border-style: dashed;
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-process .mod.hl {
+  border-color: #fff;
+  color: #fff;
+  font-weight: 700;
+  background: linear-gradient(160deg, #262626, #0f0f0f);
+}
+[data-experience='cinematic'] .cin-process .proc-conn {
+  left: -200px;
+  top: -150px;
+  width: 1440px;
+  height: 900px;
+  pointer-events: none;
+}
+
+[data-experience='cinematic'] .cin-process .tb:hover {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.6),
+    0 14px 30px rgba(0, 0, 0, 0.6);
+}
+
+[data-experience='cinematic'] .cin-process .mod {
+  transition:
+    border-color 0.25s,
+    color 0.25s;
+}
+
+[data-experience='cinematic'] .cin-process .tb {
+  transition:
+    filter 0.3s,
+    box-shadow 0.3s;
+}
+[data-experience='cinematic'] .cin-process .mod:hover {
+  border-color: rgba(255, 255, 255, 0.8);
+  color: #fff;
+}
