@@ -87,6 +87,13 @@ function focusWhenReady(target: () => HTMLElement | null | undefined) {
   requestAnimationFrame(attempt);
 }
 
+/** Scale the film or the project page out of the loader's window; `origin` null clears it. */
+function scaleFrom(node: HTMLElement | null | undefined, origin: { x: number; y: number } | null, scale: number) {
+  if (!node) return;
+  node.style.transformOrigin = origin ? `${origin.x.toFixed(1)}px ${origin.y.toFixed(1)}px` : '';
+  node.style.transform = scale === 1 ? '' : `scale(${scale})`;
+}
+
 /** The opacity an element shows with, its ancestors' included. */
 function shownOpacity(element: Element) {
   let value = 1;
@@ -156,7 +163,10 @@ export function CinematicHome({
   const location = useLocation();
   const [overlay, setOverlay] = useState<Overlay | null>(() => (project ? { mode: 'opening', flight: false } : null));
   const overlayRef = useRef(overlay);
-  overlayRef.current = overlay;
+  // First of the layout effects: the close flight redraws the film, which reads this, in the same commit.
+  useLayoutEffect(() => {
+    overlayRef.current = overlay;
+  }, [overlay]);
   const page = useRef<FindafewPageHandle>(null);
   const lastClient = useRef<Point | null>(null);
   const keyboardInput = useRef(false);
@@ -203,7 +213,9 @@ export function CinematicHome({
       { reducedMotion: reduced.current, visible: !document.hidden }
     ));
   const reduced = useRef(reducedMotion);
-  reduced.current = reducedMotion;
+  useLayoutEffect(() => {
+    reduced.current = reducedMotion;
+  }, [reducedMotion]);
   // Stable for children whose effects depend on it.
   const [invalidate] = useState(() => () => wake.current?.());
 
@@ -244,11 +256,13 @@ export function CinematicHome({
 
   // Opened from the film, closing steps back, so Back and Forward keep their meaning; arrived directly, it replaces.
   const closeProject = useRef(() => {});
-  closeProject.current = () => {
-    const state = location.state as { flight?: boolean } | null;
-    if (state?.flight) navigate(-1);
-    else navigate('/', { replace: true });
-  };
+  useLayoutEffect(() => {
+    closeProject.current = () => {
+      const state = location.state as { flight?: boolean } | null;
+      if (state?.flight) navigate(-1);
+      else navigate('/', { replace: true });
+    };
+  });
 
   const projectMarkRect = () => {
     const box = overlayRef.current ? page.current?.markRect() : null;
@@ -613,7 +627,7 @@ export function CinematicHome({
         <FindafewPage
           ref={page}
           scheduler={getScheduler}
-          pointer={lastClient.current}
+          pointer={() => lastClient.current}
           onClose={() => closeProject.current()}
         />
       )}
@@ -628,18 +642,11 @@ export function CinematicHome({
             };
             if (landed.kind === 'footer') skills.current?.holdPortrait(now);
           }}
-          onOpening={(landed, scale) => {
-            const node = overlayRef.current ? page.current?.root() : pin.current;
-            if (!node) return;
-            node.style.transformOrigin = `${landed.rect.x.toFixed(1)}px ${landed.rect.y.toFixed(1)}px`;
-            node.style.transform = scale === 1 ? '' : `scale(${scale})`;
-          }}
+          onOpening={(landed, scale) =>
+            scaleFrom(overlayRef.current ? page.current?.root() : pin.current, landed.rect, scale)
+          }
           onSettle={() => {
-            for (const node of [pin.current, page.current?.root()]) {
-              if (!node) continue;
-              node.style.transform = '';
-              node.style.transformOrigin = '';
-            }
+            for (const node of [pin.current, page.current?.root()]) scaleFrom(node, null, 1);
             if (intro.current.startedAt === null) intro.current = { startedAt: -1 };
             setShowLoader(false);
             invalidate();

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { googleStylesheet, woff2URLs } from './font-source.mjs';

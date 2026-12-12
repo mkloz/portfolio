@@ -4,6 +4,16 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 12 Dec 2026: Phase 2 of the polish plan (tooling)
+
+| Decision | Reason | Source |
+|---|---|---|
+| ESLint 10 with a flat `eslint.config.js`; `@eslint-react` replaces `eslint-plugin-react`; `eslint-plugin-react-hooks` 7 with its React Compiler rules; lint covers source, tests, scripts, configs and the Cloudflare function. | ESLint 8 and 9 are out of support, and `eslint-plugin-react` does not support ESLint 10. The new hook rules found refs read and written during render in the film, now synced in layout effects. | Polish plan |
+| TypeScript 6.0.3, not 7. `tsconfig.node.json` now type-checks the Vite and Playwright configs and the browser tests; the `./dist/*` path fallback and `baseUrl` are gone. | `typescript-eslint` supports TypeScript below 6.1 only. TypeScript 6 deprecates `baseUrl` and no longer loads every `@types` package, so the library is set to ES2022 for `.at()`. | Polish plan |
+| Husky 9, lint-staged 17, Prettier 3.10, Tailwind 4.3; `tw-animate-css` replaces `tailwindcss-animate` (same class names). | Current versions; `tailwindcss-animate` is a Tailwind 3 plugin. | Polish plan |
+| Six `set-state-in-effect` and two `flushSync` findings are kept with a reason beside each: subscription syncs, a DOM-dependent list, storage, View Transitions, and the Classic project page's resets (for the Phase 4 split). | They are deliberate patterns; rewriting them would change behaviour in a tooling pass. | Polish plan |
+| Vitest stays at 4.1.10 for now: npm's resolver crashes installing 4.1.12, which fixes the last two moderate advisories (test runner only). Moves to Phase 7 with the Vitest upgrade. | npm `edgesOut` crash in peer resolution. | Open item |
+
 ## 12 Dec 2026: Phase 1 of the polish plan
 
 | Decision | Reason | Source |

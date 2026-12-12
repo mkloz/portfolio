@@ -1,7 +1,7 @@
 module.exports = {
-  '{src,test/unit}/**/*.{ts,tsx,js,jsx}': [
+  '*.{ts,tsx,js,jsx,mjs,cjs}': [
     'prettier --write',
-    'eslint --fix --quiet --cache --report-unused-disable-directives'
+    'eslint --fix --quiet --cache --no-warn-ignored --report-unused-disable-directives'
   ],
-  '*.{cjs,mjs,json,md,css,html,yml,yaml}': ['prettier --write --ignore-unknown']
+  '*.{json,md,css,html,yml,yaml}': ['prettier --write --ignore-unknown']
 };

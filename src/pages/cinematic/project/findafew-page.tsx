@@ -100,8 +100,8 @@ export interface FindafewPageHandle {
 interface FindafewPageProps {
   readonly scheduler: () => Scheduler;
   readonly onClose: () => void;
-  /** Where the pointer was when the page opened, in client pixels. */
-  readonly pointer: Point | null;
+  /** Where the pointer is as the page opens, in client pixels; read once on mount. */
+  readonly pointer: () => Point | null;
 }
 
 const viewportOf = () => {
@@ -158,7 +158,7 @@ function preparePage(measure: (font: string, text: string) => number): PreparedP
   };
 }
 
-const createScene = (initialPointer: Point | null) => ({
+const createScene = () => ({
   ready: false,
   geometry: null as StageGeometry | null,
   width: 0,
@@ -179,15 +179,15 @@ const createScene = (initialPointer: Point | null) => ({
     [...value].flatMap((char, index) => (/\d/.test(char) ? [createDigitRoll(Number(char), index, figure)] : []))
   ) as DigitRoll[][],
   cursor: {
-    at: initialPointer,
+    at: null as Point | null,
     wide: false,
-    dots: DOT_RATE.map(() => ({ ...(initialPointer ?? { x: -50, y: -50 }) }))
+    dots: DOT_RATE.map(() => ({ x: -50, y: -50 }))
   },
   screens: 0
 });
 
 export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(function FindafewPage(
-  { scheduler, onClose, pointer: initialPointer },
+  { scheduler, onClose, pointer },
   ref
 ) {
   const root = useRef<HTMLDivElement>(null);
@@ -214,11 +214,13 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
   const back = useRef<HTMLButtonElement>(null);
   const [numbers, setNumbers] = useState(() => prepared?.numbers ?? DEFAULT_NUMBERS);
   const numbersRef = useRef(numbers);
-  numbersRef.current = numbers;
+  useLayoutEffect(() => {
+    numbersRef.current = numbers;
+  }, [numbers]);
   const wake = useRef<() => void>(() => undefined);
 
   // Everything the frame reads, kept out of React state; built once per mount.
-  const [scene] = useState(() => ({ current: createScene(initialPointer) }));
+  const [scene] = useState(() => ({ current: createScene() }));
 
   useImperativeHandle(ref, () => ({
     root: () => root.current,
@@ -493,7 +495,13 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
           if (live) build((prepared ??= preparePage(measure)));
         });
     }
-    if (initialPointer && dotBox.current) dotBox.current.style.opacity = '1';
+    // The cursor starts where the pointer was when the page opened.
+    const start = pointer();
+    if (start) {
+      state.cursor.at = start;
+      for (const dot of state.cursor.dots) Object.assign(dot, start);
+      if (dotBox.current) dotBox.current.style.opacity = '1';
+    }
     return () => {
       live = false;
       registration.dispose();

@@ -63,14 +63,12 @@ export function measurePolygonText(name: string, measureText: (text: string) => 
       breaks.push(words.slice(k, k + wordsPerLine).join(' '));
     }
     if (breaks.length !== count) continue;
-    const lines = breaks.map(
-      (text): PolygonTextLine => ({
-        text,
-        width: measure(text),
-        // The reference counts code points here and slices UTF-16 prefixes for measurement.
-        advances: [...text].map((_, index) => measure(text.slice(0, index)))
-      })
-    );
+    const lines = breaks.map((text): PolygonTextLine => ({
+      text,
+      width: measure(text),
+      // The reference counts code points here and slices UTF-16 prefixes for measurement.
+      advances: [...text].map((_, index) => measure(text.slice(0, index)))
+    }));
     options.push({ lines, maxWidth: Math.max(...lines.map((line) => line.width)) });
   }
   return options;

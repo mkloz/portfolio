@@ -46,17 +46,16 @@ const getLoadingStage = (progress: number) => {
 };
 
 export const LoadingOverlay = ({ initial = false, phase = 'visible' }: { initial?: boolean; phase?: LoadingPhase }) => {
-  const [progress, setProgress] = useState(initial ? 0 : 36);
+  // Under reduced motion the first visit's counter starts complete instead of counting up.
+  const [progress, setProgress] = useState(() =>
+    initial ? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 0) : 36
+  );
   const tiles = useMemo(() => Array.from({ length: TOTAL_TILES }, (_, index) => getTileMotion(index)), []);
 
   useEffect(() => {
     if (!initial) return;
 
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      setProgress(100);
-      return;
-    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const startedAt = performance.now();
     const duration = 1640;

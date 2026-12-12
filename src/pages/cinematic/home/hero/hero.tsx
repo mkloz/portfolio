@@ -211,7 +211,6 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           {hero.navigation.map(([label, href, scene]) => {
             const opensNewTab = label === 'GitHub';
             return (
-              // eslint-disable-next-line react/jsx-no-target-blank -- Preserve the approved GitHub link referrer behavior.
               <a
                 key={label}
                 href={scene ? '#projects' : href}

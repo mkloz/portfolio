@@ -39,6 +39,8 @@ export const useExperiencePreference = (enabled: boolean) => {
 
     capability.addEventListener('change', queueEligibilityUpdate);
     motion.addEventListener('change', updateMotion);
+    // Catch any change between the first render and the subscription; React skips it when nothing changed.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPhysicalMatch(capability.matches);
     updateEligibility();
     updateMotion();

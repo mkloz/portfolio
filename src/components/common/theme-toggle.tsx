@@ -37,6 +37,8 @@ export const ThemeToggle = () => {
                     detail: { ...originRef.current, color: value ? '#465bff' : '#ffd400' }
                   })
                 );
+                // A view transition must see the new theme in the DOM when its callback returns.
+                // eslint-disable-next-line @eslint-react/dom-no-flush-sync
                 runViewTransition(() => flushSync(() => setTheme(nextTheme)), {
                   kind: 'theme',
                   ...originRef.current

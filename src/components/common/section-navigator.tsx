@@ -17,6 +17,8 @@ export const SectionNavigator = ({ items, className }: { items: NavigatorItem[];
       .map(({ id }) => document.getElementById(id))
       .filter((section): section is HTMLElement => Boolean(section));
     if (!sections.length) return;
+    // Which sections exist is only known once the page is in the DOM.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAvailableIds(new Set(sections.map(({ id }) => id)));
     let frame = 0;
     const updateActiveSection = () => {

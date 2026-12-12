@@ -1,9 +1,8 @@
 {
   "compilerOptions": {
-    "baseUrl": ".",
     "target": "ES2020",
     "useDefineForClassFields": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
 
@@ -22,9 +21,8 @@
     "noFallthroughCasesInSwitch": true,
 
     "paths": {
-      "@/*": ["./src/*", "./dist/*"]
+      "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "test/unit"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "include": ["src", "test/unit"]
 }

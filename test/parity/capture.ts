@@ -1,6 +1,6 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 
-import { replayFonts, verifyFonts, type Fonts } from './fonts';
+import { type Fonts, replayFonts, verifyFonts } from './fonts';
 import { appOrigin, prototypeOrigin } from './origins.mjs';
 import { scenes } from './scenes';
 

@@ -101,6 +101,8 @@ export const Link = ({ onClick, withArrowRight, withArrowLeft, unstyled = false,
 
         e.preventDefault();
         const navigateToDestination = () => {
+          // A view transition must see the new route in the DOM when its callback returns.
+          // eslint-disable-next-line @eslint-react/dom-no-flush-sync
           flushSync(() => navigate(to));
           window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
         };

@@ -1,10 +1,5 @@
 export type CinematicAssetRole =
-  | 'hero-portrait'
-  | 'footer-portrait'
-  | 'grain'
-  | 'findafew-card'
-  | 'reel-project'
-  | 'findafew-loader';
+  'hero-portrait' | 'footer-portrait' | 'grain' | 'findafew-card' | 'reel-project' | 'findafew-loader';
 
 export interface CinematicImageAsset {
   readonly src: string;

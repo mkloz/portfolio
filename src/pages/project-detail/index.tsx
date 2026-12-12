@@ -290,6 +290,8 @@ const GalleryDialog = ({
     };
     desktopPanRef.current = null;
     lastTapRef.current = null;
+    // Resets the gallery when the image changes; a keyed remount would replace this in the Phase 4 split.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsPanning(false);
     setZoom(GALLERY_ZOOM_MIN);
   }, [index]);
@@ -889,6 +891,8 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
   };
 
   useEffect(() => {
+    // Resets the page when the project changes; a keyed remount would replace this in the Phase 4 split.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setExpandedStep(0);
     setActiveDemo(0);
     setActiveTechnologyGroup(0);
@@ -909,6 +913,8 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
       PORTFOLIO_PROJECT_SLUGS
     );
     writeProjectJourney(nextJourney);
+    // The visited-projects record lives in storage, outside React.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setProjectJourney(nextJourney);
   }, [project.slug]);
 
