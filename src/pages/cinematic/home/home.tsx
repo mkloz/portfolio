@@ -334,6 +334,7 @@ export function CinematicHome({
       root.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       delete root.dataset.experience;
+      delete root.dataset.projectOpen;
     };
     // Mount once; the loader and the reduced-motion preference are read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps

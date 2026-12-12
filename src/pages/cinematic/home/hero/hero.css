@@ -54,13 +54,13 @@
   text-decoration: none;
   white-space: pre;
 }
-[data-experience='cinematic'] .cin-hero-nav a span {
+[data-experience='cinematic'] .cin-hero-nav :is(a, button) span {
   background: linear-gradient(#fff, #fff) 0 100%/0 1px no-repeat;
   padding-bottom: 2px;
   transition: background-size 0.4s cubic-bezier(0.65, 0, 0.35, 1);
 }
-[data-experience='cinematic'] .cin-hero-nav a:hover span,
-[data-experience='cinematic'] .cin-hero-nav a:focus-visible span {
+[data-experience='cinematic'] .cin-hero-nav :is(a, button):hover span,
+[data-experience='cinematic'] .cin-hero-nav :is(a, button):focus-visible span {
   background-size: 100% 1px;
 }
 [data-experience='cinematic'] .cin-hero-mark {

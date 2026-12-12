@@ -5,6 +5,7 @@ import { forwardRef, Fragment, useImperativeHandle, useLayoutEffect, useRef, use
 
 import { featureLabels, interestWords, projectDetails, projectNumbers } from '@/data/cinematic/findafew';
 import { footer } from '@/data/cinematic/home-copy';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 import { advanceCursor, projectPointerTarget } from '@/lib/cinematic/cursor-spring';
 import { clamp, easeInOutCubic, lerp, segmentProgress, snapProgress } from '@/lib/cinematic/easing';
 import { type LogoLayout, prepareLogoLayout } from '@/lib/cinematic/logo/plate-layout';
@@ -542,6 +543,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
             <span>Mykhailo Kloz</span>
           </button>
           <nav aria-label={project.name}>
+            <ExperienceSwitch />
             <button ref={back} type="button" onClick={onClose}>
               <span>All projects</span>
             </button>

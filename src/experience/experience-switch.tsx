@@ -18,7 +18,7 @@ export const ExperienceSwitch = ({ className }: { className?: string }) => {
         'cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current',
         className
       )}>
-      {control.label}
+      <span>{control.label}</span>
     </button>
   );
 };

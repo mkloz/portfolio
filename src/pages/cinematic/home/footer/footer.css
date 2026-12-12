@@ -212,6 +212,22 @@
   position: relative;
 }
 
+/* The switch sits in the small print beside the copyright, clear of the portrait; padding gives it a
+   full-size target without moving the row. */
+[data-experience='cinematic'] .cin-foot-switch {
+  margin: -12px auto -12px 40px;
+  padding: 12px 0;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+}
+
+[data-experience='cinematic'] .cin-foot-switch:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-experience='cinematic'] .cin-foot :is(a, a::after, i, span) {
     transition: none;

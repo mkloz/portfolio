@@ -1,5 +1,5 @@
 /* A project page: a layer over the home film with its own scroll. Sizes in --pj-u (1/1440 of the visible width). */
-html[data-project-open] {
+html[data-experience='cinematic'][data-project-open] {
   overflow: hidden;
 }
 

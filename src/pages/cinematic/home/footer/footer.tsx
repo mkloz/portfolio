@@ -4,6 +4,7 @@ import type { MouseEvent, PointerEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 import { footer } from '@/data/cinematic/home-copy';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
@@ -166,6 +167,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
       </nav>
       <div ref={item(3)} className="cin-foot-bottom">
         <span>{footer.copyright}</span>
+        <ExperienceSwitch className="cin-foot-switch" />
         <span>Manchester {time}</span>
       </div>
     </footer>
