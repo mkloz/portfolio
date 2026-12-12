@@ -1,12 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
-import { appOrigin, prototypeOrigin } from './tests/parity/origins.mjs';
+import { appOrigin, prototypeOrigin } from './test/parity/origins.mjs';
 
 const prototypeOnly = process.argv.includes('--project=prototype');
 const e2eOnly = process.argv.includes('--project=e2e');
 
 export default defineConfig({
-  testDir: './tests',
+  testDir: './test',
   outputDir: 'temp/cinematic/parity/test-results',
   reporter: 'list',
   fullyParallel: true,
@@ -40,7 +40,7 @@ export default defineConfig({
     ...(!e2eOnly
       ? [
           {
-            command: 'node tests/parity/serve-prototype.mjs',
+            command: 'node test/parity/serve-prototype.mjs',
             url: prototypeOrigin
           }
         ]

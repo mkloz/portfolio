@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createSeededRandom } from '../random';
+import { createSeededRandom } from '@/lib/cinematic/random';
 
 describe('cinematic seeded random', () => {
   it('reproduces the approved Mulberry32 sequence independently for each instance', () => {

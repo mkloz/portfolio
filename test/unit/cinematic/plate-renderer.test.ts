@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
-import { createViewport, fitStage } from '../stage';
-import type { ProjectFrame } from '../types';
-import { LOGO_CENTER_FONT, LOGO_SCALE, LOGO_WORD_FONT, prepareLogoLayout } from './plate-layout';
-import { createLogoPlateCache, drawLogo, type LogoDrawContext, type LogoRaster } from './plate-renderer';
+import { LOGO_CENTER_FONT, LOGO_SCALE, LOGO_WORD_FONT, prepareLogoLayout } from '@/lib/cinematic/logo/plate-layout';
+import {
+  createLogoPlateCache,
+  drawLogo,
+  type LogoDrawContext,
+  type LogoRaster
+} from '@/lib/cinematic/logo/plate-renderer';
+import { createViewport, fitStage } from '@/lib/cinematic/stage';
+import type { ProjectFrame } from '@/lib/cinematic/types';
 
 const geometry = fitStage(createViewport(1440, 900));
 const baseFrame: ProjectFrame = {

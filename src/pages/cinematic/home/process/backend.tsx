@@ -8,20 +8,20 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '@/lib/cinematic/stage';
 import { HOME_OUTER_FOCUS, HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
+import { BackendApiLayer } from './backend-api-layer';
 import { drawConnections, measureBackendFonts } from './backend-connections';
 import {
   findStackHit,
   makeStackProjection,
   moduleByName,
   type ModuleFocus,
-  moduleHasApi,
   modules,
   type StackCamera,
   TILE_HEIGHT,
   TILE_WIDTH
 } from './backend-geometry';
 import { all, attribute, opacity, required, resizeCanvas, style } from './frame-dom';
-import { WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
+import { WINDOW_CX, WINDOW_CY, WINDOW_WIDTH } from './geometry';
 import { Schema, type SchemaHandle } from './schema';
 
 const MODULE_DEPTH = 300;
@@ -36,71 +36,6 @@ const layers = [
   ['API', '287 routes'],
   ['Interface', '']
 ] as const;
-
-function ApiBlocks({ clipId }: { readonly clipId: string }) {
-  return (
-    <svg className="proc-api-blocks" width={WINDOW_WIDTH} height={WINDOW_HEIGHT}>
-      <defs>
-        <clipPath id={clipId}>
-          <rect className="proc-api-clip" width={0} height={WINDOW_HEIGHT} />
-        </clipPath>
-      </defs>
-      <g clipPath={'url(#' + clipId + ')'}>
-        {modules.filter(moduleHasApi).map(({ name, routes, centerX, centerY }) => {
-          const x = centerX - TILE_WIDTH / 2;
-          const y = centerY - TILE_HEIGHT / 2;
-          const gateway = name === 'realtime';
-          const width = TILE_WIDTH - 28;
-          const spacing = routes > 1 ? Math.min(6, width / (routes - 1)) : 0;
-          const first = x + 14 + (width - spacing * (routes - 1)) / 2;
-          return (
-            <g key={name}>
-              <rect
-                x={x}
-                y={y}
-                width={TILE_WIDTH}
-                height={TILE_HEIGHT}
-                rx={8}
-                fill={gateway ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.035)'}
-                stroke={gateway ? '#cfcfcf' : '#444'}
-              />
-              {gateway ? (
-                <>
-                  <circle cx={x + 26} cy={centerY} r={8} fill="none" stroke="#fff" strokeWidth={1.4} />
-                  <circle cx={x + 26} cy={centerY} r={2.6} fill="#fff" />
-                  <text x={x + 44} y={centerY + 5} fill="#fff" fontSize={13}>
-                    Socket.IO
-                  </text>
-                </>
-              ) : (
-                <>
-                  {Array.from({ length: routes }, (_, i) => {
-                    const x = (first + i * spacing).toFixed(1);
-                    const tall = i % 5 === 0;
-                    const height = tall ? 17 : 11;
-                    return (
-                      <line
-                        key={i}
-                        x1={x}
-                        x2={x}
-                        y1={centerY + 8 - height}
-                        y2={centerY + 8 + height}
-                        stroke={tall ? '#f2f2f2' : '#8a8a8a'}
-                      />
-                    );
-                  })}
-                  <text x={x + 12} y={y + 19} fill="#a0a0a0" fontSize={11.5}>
-                    {routes}
-                  </text>
-                </>
-              )}
-            </g>
-          );
-        })}
-      </g>
-    </svg>
-  );
-}
 
 function getDom(stack: HTMLDivElement, labels: HTMLDivElement, canvas: HTMLCanvasElement, data: HTMLDivElement) {
   return {
@@ -441,7 +376,7 @@ export const Backend = forwardRef<
           </div>
           <div className="plane proc-pApi" aria-hidden="true">
             <div className="sheen" />
-            <ApiBlocks clipId={clipId} />
+            <BackendApiLayer clipId={clipId} />
           </div>
           {children}
           {layers.map(([name]) => (

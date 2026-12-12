@@ -84,6 +84,8 @@ the root cause, and run the smallest relevant verification.
 Do not add tests mechanically. Add them when behavior, a regression, or data
 transformation is cheaper to prove than to inspect. Always report what was and
 was not verified.
+Keep tracked tests in the root `test/` directory. Use `test/unit/`, `test/e2e/`,
+or `test/parity/` according to what the test verifies.
 
 ## Skill routing
 

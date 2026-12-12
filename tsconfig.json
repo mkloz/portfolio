@@ -25,6 +25,6 @@
       "@/*": ["./src/*", "./dist/*"]
     }
   },
-  "include": ["src"],
+  "include": ["src", "test/unit"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AnimationDriver, createAnimationScheduler } from './scheduler';
-import type { FrameTiming } from './types';
+import { type AnimationDriver, createAnimationScheduler } from '@/lib/cinematic/scheduler';
+import type { FrameTiming } from '@/lib/cinematic/types';
 
 function fakeClock() {
   let now = 0;

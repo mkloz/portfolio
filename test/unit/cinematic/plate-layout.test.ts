@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { interestWords } from '@/data/cinematic/findafew';
-
 import {
   LOGO_CENTER_FONT,
   LOGO_NODE,
@@ -10,7 +9,7 @@ import {
   LOGO_SCALE,
   LOGO_WORD_FONT,
   prepareLogoLayout
-} from './plate-layout';
+} from '@/lib/cinematic/logo/plate-layout';
 
 const measure = (_font: string, text: string) => Array.from(text).length * LOGO_SCALE;
 

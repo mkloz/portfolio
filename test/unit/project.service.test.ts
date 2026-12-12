@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { projects } from '@/data/projects';
-
-import { ProjectService } from './project.service';
+import { ProjectService } from '@/services/project.service';
 
 describe('ProjectService', () => {
   it('resolves project routes by slug', () => {

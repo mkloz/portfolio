@@ -7,8 +7,8 @@ import {
   getPowerCells,
   growPowerCellWeight,
   polygonCentroid
-} from './power-diagram';
-import type { Bounds } from './types';
+} from '@/lib/cinematic/geometry/power-diagram';
+import type { Bounds } from '@/lib/cinematic/geometry/types';
 
 const point = (x: number, y: number) => ({ x, y });
 const bounds: Bounds = { minX: 0, minY: 0, maxX: 10, maxY: 10 };

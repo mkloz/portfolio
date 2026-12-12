@@ -6,11 +6,11 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CinematicEntry, CinematicProps } from './experience-gate';
-import { ExperienceGate } from './experience-gate';
-import { ExperienceSwitch } from './experience-switch';
-import { CINEMATIC_CAPABILITY } from './preference';
-import { PORTFOLIO_ROUTE_IDS } from './route-ids';
+import type { CinematicEntry, CinematicProps } from '@/experience/experience-gate';
+import { ExperienceGate } from '@/experience/experience-gate';
+import { ExperienceSwitch } from '@/experience/experience-switch';
+import { CINEMATIC_CAPABILITY } from '@/experience/preference';
+import { PORTFOLIO_ROUTE_IDS } from '@/experience/route-ids';
 
 const storageKey = 'mk-experience';
 const motionQuery = '(prefers-reduced-motion: reduce)';

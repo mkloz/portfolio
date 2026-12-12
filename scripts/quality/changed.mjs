@@ -60,7 +60,7 @@ if (checkableFiles.length === 0) {
 console.log(`Checking ${checkableFiles.length} changed project file(s).`);
 run(process.execPath, [prettier, '--check', '--ignore-unknown', ...checkableFiles]);
 
-const sourceFiles = checkableFiles.filter((file) => file.startsWith('src/') && /\.[cm]?[jt]sx?$/u.test(file));
+const sourceFiles = checkableFiles.filter((file) => /^(src|test\/unit)\/.+\.[cm]?[jt]sx?$/u.test(file));
 
 if (sourceFiles.length > 0) {
   run(process.execPath, [eslint, '--quiet', '--cache', '--report-unused-disable-directives', ...sourceFiles]);

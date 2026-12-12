@@ -9,7 +9,7 @@ Use the Playwright Chromium installation that matches the locked version. Set `P
 ```powershell
 $env:CINEMATIC_PROTOTYPE_DIR = 'C:/Users/micha/Documents/Projects/Current/Portfolio/redesign/prototypes/01-process'
 $env:PLAYWRIGHT_BROWSERS_PATH = 'C:/Users/micha/Documents/Projects/Current/Portfolio/temp/prototype-preflight/browsers'
-node tests/parity/prepare-prototype-fonts.mjs
+node test/parity/prepare-prototype-fonts.mjs
 npm run test:parity:prototype
 npm run test:e2e
 npm run test:parity
@@ -44,11 +44,11 @@ Static Playwright visits land in the settled scene with loader entry already com
 
 ## Shared app font manifest
 
-Package 3 supplies `src/assets/cinematic/fonts/parity-fonts.json`, a fixture-only sidecar that stays off the production import graph. Its fields are:
+The font replay manifest lives at `test/parity/font-fixtures/parity-fonts.json`. Its fields are:
 
 - `cssUrl` contains the exact Google Fonts stylesheet URL in `font-source.mjs`.
 - `cssFile` points to the CSS replay file relative to the manifest directory. Preserve the approved reference family names, weight/style, optical sizing behavior and Unicode ranges for each included face. Use the original `https://fonts.gstatic.com/…/*.woff2` URLs in that stylesheet.
-- `binaries` maps each WOFF2 URL present in the replay stylesheet to the path of the app's actual self-hosted WOFF2 bytes, relative to the manifest directory. Include the faces and subsets used by the captured content.
+- `binaries` maps each WOFF2 URL in the replay stylesheet to a path under `src/assets/cinematic/fonts/`. Include the faces and subsets used by the captured content.
 - `appFamilies` maps each reference CSS family name to the corresponding app CSS family name, including any namespace. Required keys are `Anton`, `Archivo Black`, `DM Sans`, `JetBrains Mono` and `Newsreader`.
 
 The fixture routes reference CSS and WOFF2 requests from these files, verifies matched canvas font metrics and checks that the app actually transfers the corresponding bytes from its own origin. Reference images are decoded with their original dimensions intact. App readiness checks cover captured DOM, CSS and canvas media, and all observed image and font errors fail the run.

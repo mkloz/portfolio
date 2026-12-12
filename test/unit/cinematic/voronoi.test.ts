@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildVoronoiEdges } from './voronoi';
+import { buildVoronoiEdges } from '@/lib/cinematic/geometry/voronoi';
 
 const point = (x: number, y: number) => ({ x, y });
 

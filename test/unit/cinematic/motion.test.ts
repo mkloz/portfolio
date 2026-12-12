@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { advanceCursor, normalizeHomePointer, projectPointerTarget } from './cursor-spring';
-import { easeInOutCubic, easeOutCubic, easeOutExpo, smoothstep } from './easing';
-import { createDigitRoll, digitStripOffset, ODOMETER_DIGITS, projectOdometerProgress } from './odometer';
+import { advanceCursor, normalizeHomePointer, projectPointerTarget } from '@/lib/cinematic/cursor-spring';
+import { easeInOutCubic, easeOutCubic, easeOutExpo, smoothstep } from '@/lib/cinematic/easing';
+import { createDigitRoll, digitStripOffset, ODOMETER_DIGITS, projectOdometerProgress } from '@/lib/cinematic/odometer';
 
 describe('source easing', () => {
   it('preserves cubic, exponential and smoothstep samples used by the loader and title flight', () => {

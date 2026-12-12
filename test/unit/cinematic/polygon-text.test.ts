@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { featureLabels } from '@/data/cinematic/findafew';
-
-import { fitPolygonText, getPolygonTextRoom, measurePolygonText } from './polygon-text';
+import { fitPolygonText, getPolygonTextRoom, measurePolygonText } from '@/lib/cinematic/geometry/polygon-text';
 
 const measure = (text: string) => text.length * 50;
 

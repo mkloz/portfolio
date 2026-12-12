@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createMatchParticipants, type MatchParticipant, scoreMatchPair } from './scoring';
+import { createMatchParticipants, type MatchParticipant, scoreMatchPair } from '@/lib/cinematic/matching/scoring';
 
 describe('matching scores', () => {
   it('draws traits, distinct interests, and type flags in the prototype order', () => {

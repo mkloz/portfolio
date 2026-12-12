@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { advanceCursor, projectPointerTarget } from '../cursor-spring';
+import { advanceCursor, projectPointerTarget } from '@/lib/cinematic/cursor-spring';
 import {
   advanceLogoProximity,
   createLogoProjection,
   logoCenterTransform,
   logoHandoff,
   logoPlateTransform
-} from './projection';
+} from '@/lib/cinematic/logo/projection';
 
 describe('Findafew projection', () => {
   it('projects opposing corners and preserves a different perspective for front and back plates', () => {

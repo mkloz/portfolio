@@ -26,28 +26,29 @@ export async function readFonts(prototypeOnly: boolean) {
   const path = resolve(
     prototypeOnly
       ? 'temp/cinematic/parity/source-fonts/parity-fonts.json'
-      : 'src/assets/cinematic/fonts/parity-fonts.json'
+      : 'test/parity/font-fixtures/parity-fonts.json'
   );
   const manifest = JSON.parse(
     await readFile(path, 'utf8').catch(() => {
       const help = prototypeOnly
-        ? 'Run node tests/parity/prepare-prototype-fonts.mjs first.'
+        ? 'Run node test/parity/prepare-prototype-fonts.mjs first.'
         : 'Package 3 must supply the tracked Cinematic assets.';
       throw new Error(`Missing font parity manifest at ${path}. ${help}`);
     })
   ) as Manifest;
   if (manifest.cssUrl !== googleStylesheet)
     throw new Error('Font manifest CSS URL differs from the approved prototype.');
-  const root = await realpath(dirname(path));
-  async function readAsset(name: string) {
+  const manifestRoot = await realpath(dirname(path));
+  const fontRoot = prototypeOnly ? manifestRoot : await realpath(resolve('src/assets/cinematic/fonts'));
+  async function readAsset(root: string, name: string) {
     const file = await realpath(resolve(root, name));
     const child = relative(root, file);
     if (!child || child === '..' || child.startsWith(`..${sep}`) || isAbsolute(child)) {
-      throw new Error(`Font asset must be inside its manifest directory: ${name}`);
+      throw new Error(`Font fixture asset must be inside its expected directory: ${name}`);
     }
     return readFile(file);
   }
-  const css = (await readAsset(manifest.cssFile)).toString();
+  const css = (await readAsset(manifestRoot, manifest.cssFile)).toString();
   const urls = woff2URLs(css);
   if (!urls.length || urls.length !== Object.keys(manifest.binaries).length) {
     throw new Error('Font replay CSS and binary manifest must reference the same WOFF2 resources.');
@@ -57,7 +58,7 @@ export async function readFonts(prototypeOnly: boolean) {
       urls.map(async (url: string) => {
         const name = manifest.binaries[url];
         if (!name) throw new Error(`No manifest WOFF2 file for ${url}`);
-        const body = await readAsset(name);
+        const body = await readAsset(fontRoot, name);
         if (body.subarray(0, 4).toString() !== 'wOF2') throw new Error(`Invalid WOFF2 file: ${name}`);
         return [url, body] as const;
       })

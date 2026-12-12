@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { celebrateProjectJourney, normalizeProjectJourney, visitProject } from './project-journey';
+import { celebrateProjectJourney, normalizeProjectJourney, visitProject } from '@/lib/project-journey';
 
 const projectSlugs = ['uevent', 'webster', 'chronos'];
 

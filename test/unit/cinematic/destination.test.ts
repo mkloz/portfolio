@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { createViewport, fitStage } from '@/lib/cinematic/stage';
-
-import { focusedLoaderReelTarget, resolveLoaderDestination } from './destination';
+import { focusedLoaderReelTarget, resolveLoaderDestination } from '@/pages/cinematic/home/loader/destination';
 
 const geometry = fitStage(createViewport(1920, 1080));
 const elementRect = { x: 710, y: 790, width: 113, height: 139, radius: 2.4 };

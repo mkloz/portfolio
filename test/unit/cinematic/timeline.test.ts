@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { easeSegment, segmentProgress } from './easing';
+import { easeSegment, segmentProgress } from '@/lib/cinematic/easing';
 import {
   advanceHomeScroll,
   advanceProjectProgress,
@@ -15,7 +15,7 @@ import {
   homeScrollToScene,
   homeScrollUnits,
   snapReducedHome
-} from './timeline';
+} from '@/lib/cinematic/timeline';
 
 // MAP knots copied from the approved prototype. Exact values matter at discrete phase boundaries.
 const referenceKnots = [

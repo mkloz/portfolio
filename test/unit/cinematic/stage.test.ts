@@ -9,7 +9,7 @@ import {
   projectScrollProgress,
   projectScrollScreens,
   stageToClient
-} from './stage';
+} from '@/lib/cinematic/stage';
 
 describe('stage geometry', () => {
   it('fits both reference viewports and supports a narrow viewport', () => {

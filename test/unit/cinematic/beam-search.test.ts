@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { MATCH_BEAM_WIDTH, MATCH_GROUP_SIZE, MATCH_INITIAL_SEED, MATCH_PAIR_COUNT, simulateMatch } from './beam-search';
+import {
+  MATCH_BEAM_WIDTH,
+  MATCH_GROUP_SIZE,
+  MATCH_INITIAL_SEED,
+  MATCH_PAIR_COUNT,
+  simulateMatch
+} from '@/lib/cinematic/matching/beam-search';
 
 describe('matching simulation', () => {
   it('reproduces the first three runs of the prototype', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { projectSummaries } from './project-summaries';
-import { projects } from './projects';
+import { projectSummaries } from '@/data/project-summaries';
+import { projects } from '@/data/projects';
 
 describe('project summaries', () => {
   it('show the same description and lines-of-code count on cards and case studies', () => {
