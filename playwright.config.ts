@@ -28,7 +28,17 @@ export default defineConfig({
     { name: 'e2e', testMatch: 'e2e/**/*.pw.ts' }
   ],
   webServer: [
-    ...(!prototypeOnly
+    // End-to-end tests check the production build in `dist`, the files that deploy; build first.
+    // Parity runs the dev server, which carries the test adapter.
+    ...(e2eOnly
+      ? [
+          {
+            command: `npx vite preview --host 127.0.0.1 --port ${new URL(appOrigin).port} --strictPort`,
+            url: appOrigin
+          }
+        ]
+      : []),
+    ...(!prototypeOnly && !e2eOnly
       ? [
           {
             command: `npm run dev -- --host 127.0.0.1 --port ${new URL(appOrigin).port} --strictPort`,

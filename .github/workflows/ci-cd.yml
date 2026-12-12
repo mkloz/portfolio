@@ -48,6 +48,21 @@ jobs:
       - name: Run release gate
         run: npm run check:release
 
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests against the build
+        run: npm run test:e2e
+
+      - name: Upload end-to-end traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces-${{ github.sha }}
+          path: temp/cinematic/parity/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload verified Pages artifact
         uses: actions/upload-artifact@v7
         with:
