@@ -21,11 +21,13 @@
     "smoke:deployment": "node scripts/deployment/smoke.mjs",
     "check:changed": "node scripts/quality/changed.mjs",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
-    "check:release": "npm run check && npm run audit:security && npm run build",
+    "check:release": "npm run check && npm run audit:security && npm run build && npm run size:check",
     "prepare": "husky",
     "test:e2e": "playwright test --project=e2e",
     "test:parity": "playwright test --project=parity",
-    "test:parity:prototype": "playwright test --project=prototype"
+    "test:parity:prototype": "playwright test --project=prototype",
+    "test:coverage": "vitest run --coverage",
+    "size:check": "node scripts/quality/size-budget.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.2",
@@ -46,6 +48,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint-react/eslint-plugin": "^5.30.9",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "1.66.0",
@@ -54,6 +57,7 @@
     "@types/react-dom": "^18.2.17",
     "@types/react-router-hash-link": "^2.4.9",
     "@vitejs/plugin-react": "^4.4.1",
+    "@vitest/coverage-v8": "^4.1.10",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",

@@ -48,6 +48,9 @@ jobs:
       - name: Run release gate
         run: npm run check:release
 
+      - name: Check test coverage of the drawing engines
+        run: npm run test:coverage
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 

@@ -111,6 +111,23 @@ export function buildFeatureCells(labels: readonly string[], measure: (text: str
 
 export const FEATURE_MEASURE_FONT = `400 ${POLYGON_TEXT_MEASUREMENT_SIZE}px ${TEXT_FONT}`;
 
+/**
+ * How far the features have grown, 0 to 1, from the scroll's progress through the growing segment.
+ * Reduced motion still follows the scroll, but a whole cell at a time.
+ */
+export function featureGrowth(progress: number, features: number, reducedMotion: boolean) {
+  const steps = features - 1;
+  return reducedMotion ? Math.floor(progress * steps) / steps : progress;
+}
+
+/** How many cells are whole at a given growth, and how far the next one has grown. */
+export function featureBirth(grow: number, features: number) {
+  // A whole count can land a hair either side of its integer (7/15 * 15); round that away.
+  const born = Math.round((1 + (features - 1) * grow) * 1e9) / 1e9;
+  const whole = Math.floor(born);
+  return { whole, fraction: born - whole };
+}
+
 /** Forget the last visit: no pointer cell, every name unlit. */
 export function resetFeatureCells(cells: FeatureCells) {
   cells.you = null;
@@ -135,10 +152,7 @@ export interface FeatureFrame {
 export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureCells, frame: FeatureFrame) {
   const { bounds, reducedMotion: rm, dt } = frame;
   const features = cells.labels.length;
-  const born = 1 + (features - 1) * frame.grow;
-  // A whole count can land a hair under its integer (7/15 * 15); round that away.
-  const whole = Math.floor(born + 1e-9);
-  const fraction = Math.max(0, born - whole);
+  const { whole, fraction } = featureBirth(frame.grow, features);
   const time = rm ? 0 : frame.now / 1000;
   const at = (index: number): Point => {
     const seed = cells.seeds[index];

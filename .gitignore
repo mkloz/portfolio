@@ -32,3 +32,6 @@ temp/
 .impeccable/mocks/
 
 todo.txt
+
+# test coverage
+coverage/

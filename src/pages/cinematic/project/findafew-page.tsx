@@ -35,6 +35,7 @@ import {
   buildFeatureCells,
   FEATURE_MEASURE_FONT,
   type FeatureCells,
+  featureGrowth,
   paintFeatures,
   resetFeatureCells
 } from './features';
@@ -392,10 +393,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       const fly = easeInOutCubic(snap(segmentProgress(screens, ...S2.fly)));
       const leave = easeInOutCubic(snap(segmentProgress(screens, ...S2.out)));
       const fullyIn = snap(segmentProgress(screens, ...S2.in));
-      // Reduced motion still grows the features with the scroll, a whole cell at a time.
-      const growing = segmentProgress(screens, ...S2.grow);
-      const steps = featureLabels.length - 1;
-      const grow = rm ? Math.floor(growing * steps) / steps : growing;
+      const grow = featureGrowth(segmentProgress(screens, ...S2.grow), featureLabels.length, rm);
       const lift = leave * 220;
       const layout2 = numbersRef.current;
       if (big.current) {

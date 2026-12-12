@@ -4,6 +4,16 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 12 Dec 2026: Phase 3 of the polish plan (tests)
+
+| Decision | Reason | Source |
+|---|---|---|
+| Unit tests cover the bugs found this week: the title flight runs one loop and stops when cancelled; a reopened Findafew page starts unlit; reduced motion grows the features a whole cell at a time (now `featureGrowth` and `featureBirth` in `features.ts`). | Each passed lint, types and the old tests. | Polish plan |
+| Automated accessibility checks (axe, WCAG 2.1 AA, serious and critical) run in the end-to-end suite on the simple home and project page and on the animated home, footer and Findafew page. The animated version passed; four simple-site findings are fixed: project buttons' names now contain their visible text, the portrait's decorative "MK/" is drawn by CSS, the demo player's error label matches its message, and the sideways-scrolling list on phones takes keyboard focus. The video's fallback sentence is removed. | Phase 6 would otherwise start from a red CI. | Polish plan |
+| A size budget runs in the release gate: entry script 97 KB, entry stylesheet 22 KB, animated script 80 KB, animated stylesheet 13 KB, gzipped. Coverage of `src/lib/cinematic` (100% lines, 96% branches today) has a floor of 98% lines and 92% branches, checked in CI. | Lock in today's sizes and the engines' tests. | Polish plan |
+| No jsdom test of the project overlay: jsdom has no canvas, and the end-to-end tests cover opening, closing, focus, history and the scroll lock in a real browser. | A mocked canvas would test the mock. | Polish plan |
+| The prototype parity suite is not wired into CI. The app now differs from the prototype on purpose (switch, skip links, loader link, reduced motion), so a 0.5% pixel gate against it would fail on intended changes. It is retired once the port is signed off; a build-against-build visual check comes before the React upgrade. | The plan allowed retiring it after sign-off. | Polish plan |
+
 ## 12 Dec 2026: Phase 2 of the polish plan (tooling)
 
 | Decision | Reason | Source |

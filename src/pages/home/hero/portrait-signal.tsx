@@ -532,10 +532,9 @@ export const PortraitSignal = () => {
           data-signal-color="#ffd400"
           className="relative block aspect-[5/4] w-full touch-pan-y select-none overflow-hidden bg-[#ece7dc] text-left">
           <span
-            className="absolute inset-0 flex items-center justify-center font-mono text-[clamp(3rem,12vw,6rem)] font-black tracking-[-0.08em] text-[#080808]/10"
-            aria-hidden="true">
-            MK/
-          </span>
+            className="absolute inset-0 flex items-center justify-center font-mono text-[clamp(3rem,12vw,6rem)] font-black tracking-[-0.08em] text-[#080808]/10 before:content-['MK/']"
+            aria-hidden="true"
+          />
           <canvas ref={canvasRef} className="absolute inset-0 size-full" aria-hidden="true" />
         </button>
 

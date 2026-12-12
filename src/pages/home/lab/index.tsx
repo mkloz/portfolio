@@ -107,7 +107,11 @@ export const Lab = () => (
       <p className="mt-8 flex items-center justify-end gap-2 font-mono text-[0.65rem] font-semibold uppercase tracking-[0.1em] text-background/60 md:hidden">
         Swipe through layers <span aria-hidden="true">→</span>
       </p>
-      <ol className="mobile-scroll-strip relative -mx-5 mt-3 flex snap-x snap-mandatory overflow-x-auto border-y border-background/30 px-5 md:mx-0 md:mt-10 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
+      {/* Scrolls sideways on phones, so the keyboard can reach and scroll it too. */}
+      <ol
+        tabIndex={0}
+        aria-label="Ownership layers"
+        className="mobile-scroll-strip relative -mx-5 mt-3 flex snap-x snap-mandatory overflow-x-auto border-y border-background/30 px-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current md:mx-0 md:mt-10 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
         {OWNERSHIP_LAYERS.map((layer, index) => (
           <li
             key={layer.label}

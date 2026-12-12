@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -271,6 +272,15 @@ export default defineConfig({
         replacement: fileURLToPath(new URL('./src', import.meta.url))
       }
     ]
+  },
+  test: {
+    coverage: {
+      provider: 'v8',
+      // The drawing engines carry the animated version; keep them fully tested.
+      include: ['src/lib/cinematic/**'],
+      reporter: ['text-summary'],
+      thresholds: { lines: 98, functions: 98, statements: 97, branches: 92 }
+    }
   },
   server: {
     port: 3000,

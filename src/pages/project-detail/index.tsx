@@ -1275,7 +1275,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                         aria-keyshortcuts="Enter Space M F"
                         aria-label={
                           demoMediaStatus === 'error'
-                            ? 'Retry video'
+                            ? 'Recording unavailable, select to retry'
                             : isDemoPlaying
                               ? 'Pause video'
                               : `Play ${demo.device} demo`
@@ -1331,7 +1331,6 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                             !isDemoPlaying && demoProgress <= 0.05 && 'is-poster'
                           )}>
                           <source src={demo.link} type="video/mp4" />
-                          Your browser does not support video playback.
                         </video>
                         {!isDemoPlaying && (
                           <span
@@ -1367,7 +1366,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                             role="alert">
                             <RefreshCw className="size-6" aria-hidden="true" />
                             <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-[0.12em]">
-                              Recording unavailable · select to retry
+                              Recording unavailable, select to retry
                             </span>
                           </span>
                         )}

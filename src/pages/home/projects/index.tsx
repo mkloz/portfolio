@@ -161,7 +161,7 @@ export const Projects = () => {
                     'relative grid min-h-16 w-full grid-cols-[2rem_1fr_auto] items-center gap-3 px-4 text-left transition-colors duration-200',
                     active ? 'bg-foreground text-background' : 'hover:bg-foreground/5'
                   )}>
-                  <span className="font-mono text-[0.65rem] opacity-60">{String(index + 1).padStart(2, '0')}</span>
+                  <span className="font-mono text-[0.65rem] opacity-60">{String(index + 1).padStart(2, '0')}</span>{' '}
                   <span className="text-lg font-black tracking-[-0.025em]">{project.title}</span>
                   <span className="flex items-center gap-2">
                     {visited && (
