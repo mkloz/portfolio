@@ -1,0 +1,227 @@
+import { forwardRef, Fragment, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+
+import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from '@/data/cinematic/home-skills';
+import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
+
+type Skill = keyof typeof technologyKeyByName;
+type Project = keyof typeof skillProjects;
+
+// Keep the project's approval order, including items that have no link in this set.
+const projectSkills = (Object.entries(projectTechnologyKeys) as [Project, string][]).map(
+  ([project, keys]) => [project, new Set(keys.split(' '))] as const
+);
+const skillsFor = (skill: Skill) =>
+  projectSkills.filter(([, keys]) => keys.has(technologyKeyByName[skill])).map(([project]) => project);
+const USAGE_LEAVE_MS = 260;
+const USAGE_TRANSITION_MS = 320;
+
+export interface SkillBandHandle {
+  getBaseHeight(): number;
+  detailHeight(now: number, reducedMotion: boolean): number;
+  paint(top: number, opacity: number, interactive: boolean, keyboard: boolean): void;
+  focusFirst(): void;
+  clearUsage(): void;
+  contains(target: EventTarget | null): boolean;
+  transitioning(now: number): boolean;
+}
+
+interface SkillBandProps {
+  readonly group: (typeof skillGroups)[number];
+  readonly id: string;
+  readonly invalidate: () => void;
+}
+
+// The prototype's disclosure timing is cubic-bezier(.2, .75, .2, 1).
+function disclosureEase(progress: number) {
+  let low = 0;
+  let high = 1;
+  for (let step = 0; step < 14; step++) {
+    const p = (low + high) / 2;
+    const u = 1 - p;
+    const x = 0.6 * u * u * p + 0.6 * u * p * p + p * p * p;
+    if (x < progress) low = p;
+    else high = p;
+  }
+  const p = (low + high) / 2;
+  const u = 1 - p;
+  return 2.25 * u * u * p + 3 * u * p * p + p * p * p;
+}
+
+export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function SkillBand(
+  { group, id, invalidate },
+  ref
+) {
+  const panel = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const clip = useRef<HTMLDivElement>(null);
+  const usageStrip = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  const usageLink = useRef<HTMLAnchorElement>(null);
+  const leaveTimer = useRef<number | undefined>();
+  const focusUsage = useRef(false);
+  const transition = useRef({ from: 0, to: 0, start: 0, value: 0 });
+  const heights = useRef({ base: 66, usage: 0 });
+  const current = useRef<Skill | null>(null);
+  const [detail, setDetail] = useState<{ skill: Skill; expanded: boolean } | null>(null);
+
+  function cancelLeave() {
+    window.clearTimeout(leaveTimer.current);
+  }
+  function expand(skill: Skill) {
+    cancelLeave();
+    if (current.current === skill) return;
+    current.current = skill;
+    setDetail({ skill, expanded: true });
+  }
+  function collapse() {
+    cancelLeave();
+    focusUsage.current = false;
+    if (!current.current) return;
+    current.current = null;
+    if (usageStrip.current) usageStrip.current.inert = true;
+    setDetail((last) => last && { ...last, expanded: false });
+  }
+  function deferLeave() {
+    cancelLeave();
+    leaveTimer.current = window.setTimeout(() => {
+      if (usageStrip.current?.contains(document.activeElement) || row.current?.contains(document.activeElement)) return;
+      collapse();
+    }, USAGE_LEAVE_MS);
+  }
+  useLayoutEffect(() => {
+    const band = panel.current;
+    const line = row.current;
+    const usage = usageStrip.current;
+    if (!band || !line || !usage) return;
+    band.inert = true;
+    usage.inert = true;
+    const measure = () => {
+      heights.current.base = line.offsetHeight;
+      // The strip's inverse scale cancels its clipping wrapper; its natural layout height is stable.
+      heights.current.usage = usage.offsetHeight;
+      invalidate();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(line);
+    observer.observe(usage);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(leaveTimer.current);
+    };
+  }, [invalidate]);
+  useLayoutEffect(() => {
+    const usage = usageStrip.current;
+    if (!usage) return;
+    const to = detail?.expanded ? 1 : 0;
+    const state = transition.current;
+    if (to !== state.to) {
+      state.from = state.value;
+      state.to = to;
+      state.start = performance.now();
+    }
+    usage.inert = !detail?.expanded;
+    heights.current.usage = usage.offsetHeight;
+    if (focusUsage.current) {
+      focusUsage.current = false;
+      usageLink.current?.focus({ preventScroll: true });
+    }
+    invalidate();
+  }, [detail, invalidate]);
+
+  useImperativeHandle(ref, () => ({
+    getBaseHeight: () => heights.current.base,
+    detailHeight(now, reducedMotion) {
+      const state = transition.current;
+      const t = reducedMotion ? 1 : segmentProgress(now, state.start, state.start + USAGE_TRANSITION_MS);
+      state.value = t === 1 ? state.to : lerp(state.from, state.to, disclosureEase(t));
+      const visible = clamp(state.value);
+      if (clip.current && usageStrip.current) {
+        clip.current.style.visibility = visible > 0 ? 'visible' : 'hidden';
+        clip.current.style.transform = `scaleY(${visible})`;
+        usageStrip.current.style.transform = `scaleY(${visible ? 1 / visible : 1})`;
+      }
+      return heights.current.usage * visible;
+    },
+    paint(top, opacity, interactive, keyboard) {
+      if (!panel.current) return;
+      panel.current.style.transform = `translateY(${top}px)`;
+      panel.current.style.opacity = opacity.toFixed(3);
+      panel.current.dataset.keyboard = String(keyboard);
+      panel.current.style.pointerEvents = interactive ? 'auto' : 'none';
+      panel.current.inert = !(interactive || keyboard);
+    },
+    focusFirst: () => first.current?.focus({ preventScroll: true }),
+    clearUsage: collapse,
+    contains: (target) => target instanceof Node && !!panel.current?.contains(target),
+    transitioning: (now) => {
+      const state = transition.current;
+      return state.value !== state.to && now < state.start + USAGE_TRANSITION_MS;
+    }
+  }));
+
+  const projects = detail ? skillsFor(detail.skill) : [];
+  return (
+    <div ref={panel} id={id} className="cin-skill-band" role="group" aria-labelledby={`${id}-name`}>
+      <div ref={row} className="cin-skill-row">
+        <div className="cin-skill-group">
+          <b id={`${id}-name`}>{group[0]}</b>
+          <span>{group[1].length} skills</span>
+        </div>
+        <div className="cin-skill-list">
+          {group[1].map((skill, index) => (
+            <Fragment key={skill}>
+              {index > 0 && (
+                <span className="cin-skill-separator" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              <button
+                type="button"
+                ref={index === 0 ? first : undefined}
+                aria-controls={`${id}-usage`}
+                aria-expanded={detail?.skill === skill && detail.expanded}
+                onClick={() => expand(skill)}
+                onPointerEnter={() => expand(skill)}
+                onPointerLeave={deferLeave}
+                onFocus={() => expand(skill)}
+                onKeyDown={(event) => {
+                  if (!['Enter', ' ', 'ArrowDown'].includes(event.key)) return;
+                  event.preventDefault();
+                  if (current.current === skill) usageLink.current?.focus({ preventScroll: true });
+                  else {
+                    focusUsage.current = true;
+                    expand(skill);
+                  }
+                }}>
+                {skill}
+              </button>
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      <div ref={clip} className="cin-skill-usage-clip">
+        <div
+          ref={usageStrip}
+          id={`${id}-usage`}
+          className="cin-skill-usage"
+          onPointerEnter={cancelLeave}
+          onPointerLeave={deferLeave}>
+          <span className="cin-skill-usage-label">
+            {detail ? (projects.length ? `${detail.skill} is used in` : `${detail.skill} isn't in these projects`) : ''}
+          </span>
+          <span className="cin-skill-projects">
+            {projects.map((project, index) => {
+              const [name, href] = skillProjects[project];
+              return (
+                <a key={project} ref={index === 0 ? usageLink : undefined} href={href} target="_blank" rel="noreferrer">
+                  {name} ↗
+                </a>
+              );
+            })}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+});

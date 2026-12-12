@@ -1,0 +1,219 @@
+/* The footer: stage coordinates, 1440 x 900, as in the prototype's #foot. */
+[data-experience='cinematic'] .cin-foot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+[data-experience='cinematic'] .cin-foot > * {
+  position: absolute;
+}
+
+[data-experience='cinematic'] .cin-foot :is(a, button) {
+  color: #fff;
+  text-decoration: none;
+}
+
+[data-experience='cinematic'] .cin-foot-talk {
+  left: 48px;
+  top: 52px;
+  margin: 0;
+  font:
+    400 128px/0.9 'Cinematic Anton',
+    sans-serif;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+[data-experience='cinematic'] .cin-foot-talk a {
+  position: relative;
+  display: inline-block;
+}
+
+[data-experience='cinematic'] .cin-foot-talk a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 5px;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.55s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+[data-experience='cinematic'] .cin-foot-talk a:is(:hover, :focus-visible)::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
+[data-experience='cinematic'] .cin-foot-talk i {
+  position: relative;
+  display: inline-block;
+  margin-left: 20px;
+  font:
+    300 76px/1 'Cinematic DM Sans',
+    sans-serif;
+  font-style: normal;
+  vertical-align: top;
+  opacity: 0.45;
+  transform: translate(-8px, 14px);
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.75, 0.2, 1),
+    opacity 0.3s;
+}
+
+[data-experience='cinematic'] .cin-foot-talk a:is(:hover, :focus-visible) i {
+  opacity: 1;
+  transform: translate(4px, 2px);
+}
+
+[data-experience='cinematic'] .cin-foot-info {
+  left: 48px;
+  top: 338px;
+  width: 340px;
+}
+
+[data-experience='cinematic'] .cin-foot-group {
+  position: relative;
+  display: block;
+  margin-bottom: 46px;
+}
+
+[data-experience='cinematic'] .cin-foot-label {
+  position: relative;
+  display: block;
+  margin-bottom: 12px;
+  font:
+    400 24px/1 'Cinematic Anton',
+    sans-serif;
+  text-transform: uppercase;
+}
+
+[data-experience='cinematic'] .cin-foot-info :is(.cin-foot-value, .cin-foot-mail) {
+  position: relative;
+  display: block;
+  min-height: 32px;
+  font:
+    400 17px/32px 'Cinematic DM Sans',
+    sans-serif;
+  text-align: left;
+  white-space: nowrap;
+}
+
+[data-experience='cinematic'] .cin-foot-mail {
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+}
+
+[data-experience='cinematic'] .cin-foot-mail span {
+  position: relative;
+  display: block;
+  transition: transform 0.45s cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+
+[data-experience='cinematic'] .cin-foot-mail .cin-foot-copied {
+  position: absolute;
+  left: 0;
+  top: 100%;
+}
+
+[data-experience='cinematic'] .cin-foot-mail[data-copied='true'] span {
+  transform: translateY(-100%);
+}
+
+[data-experience='cinematic'] .cin-foot-info a.cin-foot-value:hover,
+[data-experience='cinematic'] .cin-foot-mail:hover .cin-foot-value {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+[data-experience='cinematic'] .cin-foot-mark {
+  left: 0;
+  top: 352px;
+  width: 1440px;
+  height: 300px;
+  overflow: hidden;
+  pointer-events: none;
+  color: #fff;
+  font:
+    400 330px/0.9 'Cinematic Archivo Black',
+    'Cinematic Anton',
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+[data-experience='cinematic'] .cin-foot-mark span {
+  position: relative;
+  display: inline-block;
+  transform-origin: 50% 100%;
+}
+
+[data-experience='cinematic'] .cin-foot-nav {
+  right: 48px;
+  top: 338px;
+  text-align: right;
+}
+
+[data-experience='cinematic'] .cin-foot-nav .cin-foot-value {
+  position: relative;
+  display: block;
+  width: max-content;
+  min-height: 32px;
+  margin-left: auto;
+  font:
+    400 17px/32px 'Cinematic DM Sans',
+    sans-serif;
+  white-space: nowrap;
+}
+
+[data-experience='cinematic'] .cin-foot-nav .cin-foot-value:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+[data-experience='cinematic'] .cin-foot-reveal {
+  left: 442px;
+  top: 300px;
+  width: 555px;
+  height: 600px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+
+[data-experience='cinematic'] .cin-foot-reveal:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -8px;
+}
+
+[data-experience='cinematic'] .cin-foot-bottom {
+  left: 48px;
+  right: 48px;
+  top: 850px;
+  display: flex;
+  justify-content: space-between;
+  font:
+    400 13px/20px 'Cinematic DM Sans',
+    sans-serif;
+}
+
+[data-experience='cinematic'] .cin-foot-bottom span {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-experience='cinematic'] .cin-foot :is(a, a::after, i, span) {
+    transition: none;
+  }
+}

@@ -1,0 +1,181 @@
+/* The page around the cinematic home: a black, scrollbar-less document whose scroll scrubs the film. */
+html[data-experience='cinematic'] {
+  scroll-behavior: auto;
+  scrollbar-width: none;
+  background: #000;
+  color-scheme: dark;
+}
+
+html[data-experience='cinematic']::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-experience='cinematic'] body {
+  margin: 0;
+  background: #000;
+  color: #f2f2f2;
+  font:
+    16px/1.5 'Cinematic DM Sans',
+    sans-serif;
+}
+
+/* The classic site's base layer sizes media for flowing pages; the film places everything itself. */
+[data-experience='cinematic'] :is(img, svg, video, canvas) {
+  max-width: none;
+}
+
+[data-experience='cinematic'] svg {
+  display: inline;
+  vertical-align: baseline;
+}
+
+.cin-home-pin {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.cin-home-stage {
+  position: absolute;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+
+.cin-home-spot {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 46% 44% at 50% 49%,
+    rgb(255 255 255 / 8.5%),
+    rgb(255 255 255 / 2%) 55%,
+    rgb(255 255 255 / 0%) 75%
+  );
+}
+
+.cin-home-grain {
+  position: absolute;
+  inset: -128px;
+  z-index: 20;
+  opacity: 0.055;
+  pointer-events: none;
+  transform: translate(64px, 64px);
+  animation: cin-grain 0.7s steps(1) infinite;
+}
+
+/* The prototype moves the grain to a random offset every 70 ms; ten fixed offsets do the same on the compositor. */
+@keyframes cin-grain {
+  0% {
+    transform: translate(17px, 94px);
+  }
+  10% {
+    transform: translate(103px, 12px);
+  }
+  20% {
+    transform: translate(58px, 121px);
+  }
+  30% {
+    transform: translate(5px, 40px);
+  }
+  40% {
+    transform: translate(88px, 70px);
+  }
+  50% {
+    transform: translate(122px, 101px);
+  }
+  60% {
+    transform: translate(33px, 3px);
+  }
+  70% {
+    transform: translate(76px, 55px);
+  }
+  80% {
+    transform: translate(110px, 33px);
+  }
+  90% {
+    transform: translate(46px, 87px);
+  }
+}
+
+/* The pointer: a dot that is the pointer, and a ring that trails it. */
+@media (pointer: fine) {
+  [data-experience='cinematic'] :is(.cin-home-pin, .cin-home-pin *) {
+    cursor: none !important;
+  }
+}
+
+.cin-cursor-dot,
+.cin-cursor-ring {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cin-cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #fff;
+  transition: opacity 0.3s;
+}
+
+.cin-cursor-ring {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  transition:
+    opacity 0.3s,
+    width 0.3s,
+    height 0.3s,
+    margin 0.3s,
+    background-color 0.3s,
+    border-color 0.3s;
+}
+
+.cin-cursor-ring.is-big {
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  border-color: rgb(255 255 255 / 85%);
+  background-color: rgb(255 255 255 / 7%);
+}
+
+@media (pointer: coarse) {
+  .cin-cursor-dot,
+  .cin-cursor-ring {
+    display: none;
+  }
+}
+
+.cin-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cin-home-grain {
+    animation: none;
+  }
+}
+
+/* The hero covers the stage; only its navigation takes the pointer. */
+[data-experience='cinematic'] :is(.cin-hero, .cin-hero-card) {
+  pointer-events: none;
+}
+
+[data-experience='cinematic'] .cin-hero-nav :is(a, button) {
+  pointer-events: auto;
+}
