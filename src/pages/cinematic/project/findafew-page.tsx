@@ -532,6 +532,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       className="cin-pj"
       data-experience="cinematic"
       role="dialog"
+      aria-modal="true"
       aria-label={project.name}
       onPointerMove={onPagePointer}
       onPointerLeave={() => {

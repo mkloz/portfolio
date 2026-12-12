@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { UIMatch } from 'react-router-dom';
 import { useMatches } from 'react-router-dom';
 
@@ -33,6 +33,26 @@ const getCinematicRoute = (match: UIMatch | undefined, cinematic?: CinematicEntr
 };
 
 const reloadDocument = () => window.location.reload();
+
+/** If the Cinematic version throws while rendering or committing, the Classic site takes its place. */
+class CinematicBoundary extends Component<
+  { onError: (error: unknown) => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    this.props.onError(error);
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 export const ExperienceGate = ({
   children,
@@ -87,7 +107,13 @@ export const ExperienceGate = ({
 
     return (
       <ExperienceSwitchContext.Provider value={{ label: 'Simple version', onSwitch: () => choose('classic') }}>
-        <CinematicRoot route={route} reducedMotion={reducedMotion} />
+        <CinematicBoundary
+          onError={(error) => {
+            console.error('The Cinematic version failed; showing the Classic one.', error);
+            setLoaded('failed');
+          }}>
+          <CinematicRoot route={route} reducedMotion={reducedMotion} />
+        </CinematicBoundary>
       </ExperienceSwitchContext.Provider>
     );
   }

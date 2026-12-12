@@ -179,3 +179,26 @@ html[data-experience='cinematic'] body {
 [data-experience='cinematic'] .cin-hero-nav :is(a, button) {
   pointer-events: auto;
 }
+
+/* Skip links: out of sight until focused, then a white pill at the top left. */
+[data-experience='cinematic'] .cin-skip button {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  z-index: 40;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 22px;
+  color: #000;
+  font:
+    600 14px/1 'Cinematic DM Sans',
+    sans-serif;
+  background: #fff;
+  transform: translateY(-200%);
+}
+
+[data-experience='cinematic'] .cin-skip button:focus {
+  transform: none;
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}

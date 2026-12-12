@@ -27,7 +27,7 @@ export const projectSummaries: ProjectSummary[] = [
     title: 'Findafew',
     slug: 'findafew',
     description:
-      'A social planning app that matches people into small groups by personality and interests. Built solo, with real-time chat, AI-assisted moderation, and 3,000+ automated tests.',
+      'A social planning app that matches people into small groups by personality and interests, with real-time chat, AI-assisted moderation, and 3,000+ automated tests.',
     image: {
       dark: '/project-previews/findafew-dark.webp',
       light: '/project-previews/findafew-light.webp'

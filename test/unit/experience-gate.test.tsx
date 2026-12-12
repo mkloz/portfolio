@@ -282,6 +282,18 @@ describe('experience gate', () => {
     expect(router.state.location).toBe(originalLocation);
   });
 
+  it('falls back to Classic when the Cinematic version throws while rendering', async () => {
+    const failure = new Error('Canvas 2D is unavailable');
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Broken = () => {
+      throw failure;
+    };
+    await start({ load: vi.fn<CinematicEntry['load']>(async () => ({ default: Broken })) });
+    expect(shell()).toBe('classic');
+    expect(button()?.textContent).toBe('Animated version');
+    expect(report).toHaveBeenCalledWith('The Cinematic version failed; showing the Classic one.', failure);
+  });
+
   it('removes match listeners and cancels a pending eligibility update on unmount', async () => {
     const capabilityRemoval = vi.spyOn(capability, 'removeEventListener');
     const motionRemoval = vi.spyOn(motion, 'removeEventListener');

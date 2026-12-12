@@ -31,7 +31,8 @@ export interface ProcessHandle {
   paint(frame: HomeFrame<unknown>, reel?: ProcessReelFrame): FrameDemand;
   /** The original window becomes the reel image, including its crop and drum positioning. */
   interfaceElement(): HTMLDivElement | null;
-  focus(): void;
+  /** Where keyboard focus lands when someone jumps to the section. */
+  focusTarget(): HTMLElement | null;
 }
 
 interface ProcessProps {
@@ -133,7 +134,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         return rulerMoving || matchingMoving || stack?.active ? 'active' : undefined;
       },
       interfaceElement: () => appWindow.current?.element() ?? null,
-      focus: () => summary.current?.focus({ preventScroll: true })
+      focusTarget: () => summary.current
     }),
     []
   );

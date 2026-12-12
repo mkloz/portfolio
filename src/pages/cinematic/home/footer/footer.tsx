@@ -13,7 +13,7 @@ import { opacity, style } from '../process/frame-dom';
 
 // Where each "On this page" link lands, in outer scene time (the prototype's GO table).
 const SECTION_TIME = { process: 1.3, work: 9.2, skills: 13.9, top: 0 } as const;
-type Section = keyof typeof SECTION_TIME;
+export type FooterSection = keyof typeof SECTION_TIME;
 const COPIED_MS = 1800;
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
@@ -25,16 +25,20 @@ const clock = new Intl.DateTimeFormat('en-GB', {
 
 export interface FooterHandle {
   paint(frame: HomeFrame<unknown>): void;
+  /** The email link under "Let's talk", where the contact skip link puts focus. */
+  talkLink(): HTMLAnchorElement | null;
 }
 
 interface FooterProps {
-  readonly onSeek: (outerTime: number) => void;
+  /** `section` is set when the link was pressed from the keyboard, so focus can follow into it. */
+  readonly onSeek: (outerTime: number, section: FooterSection | null) => void;
   /** Keyboard and touch keep the photo behind the letter portrait shown; a mouse simply hovers. */
   readonly onPortraitLock: (locked: boolean) => void;
 }
 
 export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ onSeek, onPortraitLock }, ref) {
   const root = useRef<HTMLElement>(null);
+  const talk = useRef<HTMLAnchorElement>(null);
   const items = useRef<(HTMLElement | null)[]>([]);
   const mark = useRef<HTMLSpanElement>(null);
   const visible = useRef(false);
@@ -70,12 +74,14 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
     }
   };
 
-  const go = (event: MouseEvent, section: Section) => {
+  const go = (event: MouseEvent, section: FooterSection) => {
     event.preventDefault();
-    onSeek(SECTION_TIME[section]);
+    // A click from the keyboard reports no pointer presses.
+    onSeek(SECTION_TIME[section], event.detail === 0 ? section : null);
   };
 
   useImperativeHandle(ref, () => ({
+    talkLink: () => talk.current,
     paint({ t }) {
       const node = root.current;
       if (!node) return;
@@ -105,7 +111,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
   return (
     <footer ref={root} className="cin-foot">
       <h2 ref={item(0)} className="cin-foot-talk">
-        <a href={`mailto:${footer.email}`} title={`Email ${footer.email}`}>
+        <a ref={talk} href={`mailto:${footer.email}`} title={`Email ${footer.email}`}>
           {footer.heading}
           <i aria-hidden="true">↗</i>
         </a>

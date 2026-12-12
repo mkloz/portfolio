@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
-import { accessibleProcess, accessibleSkills } from '@/data/cinematic/home-copy';
+import { accessibleSkills } from '@/data/cinematic/home-copy';
 import { normalizeHomePointer } from '@/lib/cinematic/cursor-spring';
 import { clamp } from '@/lib/cinematic/easing';
 import { dampingFactor, easeSegment } from '@/lib/cinematic/easing';
@@ -26,7 +26,7 @@ import type { FrameTiming, HomeFrame, Point, StageGeometry } from '@/lib/cinemat
 
 import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
 import { flyTitle, textBox } from '../project/title-flight';
-import { Footer, type FooterHandle } from './footer/footer';
+import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
 import { settleLoaderAssets } from './loader/assets';
 import { type LoaderDestination, type LoaderRect, resolveLoaderDestination } from './loader/destination';
@@ -60,6 +60,41 @@ interface Overlay {
 }
 
 /** Fade an element's opacity over `duration`; returns a cancel function. */
+const FOCUS_WAIT_MS = 1500;
+const SKILLS_T = 13.9;
+const CONTACT_T = 15.95;
+
+/** Whether an element can take focus now: not inert, not hidden, laid out. */
+const canTakeFocus = (element: HTMLElement) =>
+  !element.closest('[inert]') &&
+  getComputedStyle(element).visibility !== 'hidden' &&
+  element.getClientRects().length > 0;
+
+/**
+ * Focus an element as soon as it can take focus. After a jump the film reveals its controls over a few hundred
+ * milliseconds, so focusing on the next frame can hit an inert link and leave focus on the page itself.
+ */
+function focusWhenReady(target: () => HTMLElement | null | undefined) {
+  const start = performance.now();
+  const attempt = () => {
+    const element = target();
+    if (element && canTakeFocus(element)) {
+      element.focus({ preventScroll: true });
+      if (document.activeElement === element) return;
+    }
+    if (performance.now() - start < FOCUS_WAIT_MS) requestAnimationFrame(attempt);
+  };
+  requestAnimationFrame(attempt);
+}
+
+/** The opacity an element shows with, its ancestors' included. */
+function shownOpacity(element: Element) {
+  let value = 1;
+  for (let node: Element | null = element; node; node = node.parentElement)
+    value *= Number(getComputedStyle(node).opacity);
+  return value;
+}
+
 function fade(element: HTMLElement, from: number, to: number, duration: number, done: () => void) {
   const start = performance.now();
   let frame = 0;
@@ -129,6 +164,8 @@ export function CinematicHome({
   const [initialGeometry] = useState(viewportGeometry);
   const [showLoader, setShowLoader] = useState(() => !reducedMotion);
   const pin = useRef<HTMLDivElement>(null);
+  const skipLinks = useRef<HTMLElement>(null);
+  const summary = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const spot = useRef<HTMLDivElement>(null);
   const hero = useRef<HeroHandle>(null);
@@ -188,6 +225,29 @@ export function CinematicHome({
   const seek = (outerTime: number, behavior: ScrollBehavior) => {
     window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior });
     invalidate();
+  };
+
+  // From the keyboard: go there at once and put focus inside the section, as the skip links do.
+  const jumpTo = (outerTime: number, target: () => HTMLElement | null | undefined) => {
+    window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
+    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
+    drawNow.current();
+    focusWhenReady(target);
+  };
+  const sectionFocus: Record<FooterSection | 'contact', () => HTMLElement | null | undefined> = {
+    top: () => stage.current?.querySelector<HTMLElement>('.cin-hero-nav a'),
+    process: () => process.current?.focusTarget(),
+    work: () => reel.current?.link(0),
+    skills: () => skills.current?.focusTarget(),
+    contact: () => footerRef.current?.talkLink()
+  };
+
+  // Opened from the film, closing steps back, so Back and Forward keep their meaning; arrived directly, it replaces.
+  const closeProject = useRef(() => {});
+  closeProject.current = () => {
+    const state = location.state as { flight?: boolean } | null;
+    if (state?.flight) navigate(-1);
+    else navigate('/', { replace: true });
   };
 
   const projectMarkRect = () => {
@@ -340,8 +400,15 @@ export function CinematicHome({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // While the loader plays or a project page is open, nothing behind them takes focus or clicks, and the page
+  // itself waits for the loader.
   useLayoutEffect(() => {
-    if (pin.current) pin.current.inert = showLoader || !!overlay;
+    const covered = showLoader || !!overlay;
+    if (pin.current) pin.current.inert = covered;
+    if (skipLinks.current) skipLinks.current.inert = covered;
+    if (summary.current) summary.current.inert = !!overlay;
+    const pageRoot = page.current?.root();
+    if (pageRoot) pageRoot.inert = showLoader;
   }, [showLoader, overlay]);
 
   // The route decides whether a project page is open; opening and closing animate between them.
@@ -364,7 +431,7 @@ export function CinematicHome({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       keyboardInput.current = true;
-      if (event.key === 'Escape' && overlayRef.current?.mode === 'open' && !showLoader) navigate('/');
+      if (event.key === 'Escape' && overlayRef.current?.mode === 'open' && !showLoader) closeProject.current();
     };
     const onPointer = () => {
       keyboardInput.current = false;
@@ -393,7 +460,13 @@ export function CinematicHome({
       };
       for (const node of [dot.current, ring.current]) if (node) node.style.opacity = '0';
       const source = reelTitle ? textBox(reelTitle) : null;
-      const onScreen = !!source && source.width > 4 && source.top + source.height > 0 && source.top < innerHeight;
+      const onScreen =
+        !!source &&
+        !!reelTitle &&
+        source.width > 4 &&
+        source.top + source.height > 0 &&
+        source.top < innerHeight &&
+        shownOpacity(reelTitle) > 0.5;
       if (reduced.current || !overlay.flight) {
         pageRoot.style.opacity = '1';
         opened();
@@ -439,7 +512,7 @@ export function CinematicHome({
     const finished = () => {
       if (reelTitle) reelTitle.style.visibility = '';
       setOverlay(null);
-      requestAnimationFrame(() => reel.current?.link(0)?.focus({ preventScroll: true }));
+      focusWhenReady(() => reel.current?.link(0));
       invalidate();
     };
     const target = reelTitle ? textBox(reelTitle) : null;
@@ -477,6 +550,17 @@ export function CinematicHome({
 
   return (
     <div data-experience="cinematic" className="cin-home">
+      <nav ref={skipLinks} className="cin-skip" aria-label="Skip links">
+        <button type="button" onClick={() => jumpTo(FINDAFEW_ROW_T, sectionFocus.work)}>
+          Skip to the projects
+        </button>
+        <button type="button" onClick={() => jumpTo(SKILLS_T, sectionFocus.skills)}>
+          Skip to the skills
+        </button>
+        <button type="button" onClick={() => jumpTo(CONTACT_T, sectionFocus.contact)}>
+          Skip to contact
+        </button>
+      </nav>
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
       <div ref={pin} className="cin-home-pin">
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
@@ -493,10 +577,17 @@ export function CinematicHome({
             onOpenFindafew={() => navigate('/projects/findafew', { state: { flight: true } })}
             invalidate={invalidate}
           />
-          <Hero ref={hero} onProjects={() => seek(PROJECTS_T, reducedMotion ? 'auto' : 'smooth')} />
+          <Hero
+            ref={hero}
+            onProjects={(keyboard) =>
+              keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : seek(PROJECTS_T, reducedMotion ? 'auto' : 'smooth')
+            }
+          />
           <Footer
             ref={footerRef}
-            onSeek={(T) => seek(T, reducedMotion ? 'auto' : 'smooth')}
+            onSeek={(T, section) =>
+              section ? jumpTo(T, sectionFocus[section]) : seek(T, reducedMotion ? 'auto' : 'smooth')
+            }
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
           />
         </div>
@@ -505,11 +596,7 @@ export function CinematicHome({
       </div>
       <div ref={dot} className="cin-cursor-dot" aria-hidden="true" />
       <div ref={ring} className="cin-cursor-ring" aria-hidden="true" />
-      <section className="cin-sr" aria-label="What the sequence shows">
-        <h2>{accessibleProcess.heading}</h2>
-        {accessibleProcess.paragraphs.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
+      <section ref={summary} className="cin-sr" aria-label="Skills">
         <h2>Skills</h2>
         {accessibleSkills.map(({ name, items }) => (
           <div key={name}>
@@ -523,7 +610,12 @@ export function CinematicHome({
         ))}
       </section>
       {overlay && (
-        <FindafewPage ref={page} scheduler={getScheduler} pointer={lastClient.current} onClose={() => navigate('/')} />
+        <FindafewPage
+          ref={page}
+          scheduler={getScheduler}
+          pointer={lastClient.current}
+          onClose={() => closeProject.current()}
+        />
       )}
       {showLoader && (
         <Loader

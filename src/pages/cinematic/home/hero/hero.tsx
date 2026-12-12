@@ -48,7 +48,10 @@ function letterPositions(letters: readonly HTMLElement[]) {
   return letters.map((letter) => LETTER_LEFT + letter.offsetLeft + letter.offsetWidth / 2);
 }
 
-export const Hero = forwardRef<HeroHandle, { onProjects: () => void }>(function Hero({ onProjects }, ref) {
+export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => void }>(function Hero(
+  { onProjects },
+  ref
+) {
   const root = useRef<HTMLElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
@@ -219,7 +222,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: () => void }>(function 
                     ? (event) => {
                         if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
                         event.preventDefault();
-                        onProjects();
+                        onProjects(event.detail === 0);
                       }
                     : undefined
                 }>

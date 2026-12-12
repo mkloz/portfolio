@@ -7,7 +7,7 @@ export const findafewProject: Project = {
   title: 'Findafew',
   slug: 'findafew',
   description:
-    'A social planning app that matches people into small groups by personality and interests. Built solo, with real-time chat, AI-assisted moderation, and 3,000+ automated tests.',
+    'A social planning app that matches people into small groups by personality and interests, with real-time chat, AI-assisted moderation, and 3,000+ automated tests.',
   highlights: [
     {
       title: 'Personality-based matching',
@@ -154,7 +154,7 @@ export const findafewProject: Project = {
           {
             decision: 'Run development AI-first',
             reasoning:
-              'Coding agents work from repository rules, playbooks, and skills, and every change clears the same automated gates, so one developer ships at team scale'
+              'Coding agents work from repository rules, playbooks, and skills, and every change clears the same automated gates'
           }
         ],
         achievements: [
