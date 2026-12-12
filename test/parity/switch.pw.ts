@@ -10,8 +10,8 @@ test.describe('Switch diagnostic contract', () => {
   test('reaches the visible switch through preceding controls', async ({ page }) => {
     await page.setContent(`
       <a href="#content">Skip to content</a>
-      <header><button>Theme</button><button data-testid="cinematic-switch">Classic version</button></header>
-      <footer style="margin-top: 200vh"><button data-testid="cinematic-switch">Classic version</button></footer>
+      <header><button>Theme</button><button data-testid="cinematic-switch">Simple version</button></header>
+      <footer style="margin-top: 200vh"><button data-testid="cinematic-switch">Simple version</button></footer>
     `);
     await verifySwitchControl(page);
     await expect(page.locator('header').getByTestId('cinematic-switch')).toBeFocused();
@@ -19,7 +19,7 @@ test.describe('Switch diagnostic contract', () => {
 
   test('rejects a visible control with the wrong accessible name', async ({ page }) => {
     await page.setContent(
-      '<button data-testid="cinematic-switch" aria-label="Turn off motion">Classic version</button>'
+      '<button data-testid="cinematic-switch" aria-label="Turn off motion">Simple version</button>'
     );
     await expect(verifySwitchControl(page)).rejects.toThrow('toHaveAccessibleName');
   });
@@ -27,7 +27,7 @@ test.describe('Switch diagnostic contract', () => {
   test('rejects a correctly labelled control skipped by Tab', async ({ page }) => {
     await page.setContent(`
       <a href="#content">Skip to content</a>
-      <button data-testid="cinematic-switch" tabindex="-1">Classic version</button>
+      <button data-testid="cinematic-switch" tabindex="-1">Simple version</button>
       <button>Theme</button>
     `);
     await expect(verifySwitchControl(page)).rejects.toThrow('must receive focus within 24 Tab presses');
@@ -35,7 +35,7 @@ test.describe('Switch diagnostic contract', () => {
 
   test('rejects a labelled focusable group that contains an unrelated button', async ({ page }) => {
     await page.setContent(`
-      <div data-testid="cinematic-switch" role="group" aria-label="Classic version" tabindex="0">
+      <div data-testid="cinematic-switch" role="group" aria-label="Simple version" tabindex="0">
         <button>Unrelated action</button>
       </div>
     `);

@@ -543,7 +543,6 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
             <span>Mykhailo Kloz</span>
           </button>
           <nav aria-label={project.name}>
-            <ExperienceSwitch />
             <button ref={back} type="button" onClick={onClose}>
               <span>All projects</span>
             </button>
@@ -553,6 +552,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
             <a href={`mailto:${footer.email}`} title={footer.email}>
               <span>Get in touch</span> ↗
             </a>
+            <ExperienceSwitch className="cin-switch" />
           </nav>
         </div>
         <section ref={section} className="cin-pj-section">

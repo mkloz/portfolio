@@ -205,7 +205,6 @@ export const Hero = forwardRef<HeroHandle, { onProjects: () => void }>(function 
       <div className="cin-hero-meta" data-hero-bit>
         <div className="cin-hero-role">{hero.role}</div>
         <nav className="cin-hero-nav" aria-label="Primary navigation">
-          <ExperienceSwitch />
           {hero.navigation.map(([label, href, scene]) => {
             const opensNewTab = label === 'GitHub';
             return (
@@ -228,6 +227,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: () => void }>(function 
               </a>
             );
           })}
+          <ExperienceSwitch className="cin-switch" />
         </nav>
       </div>
       <div className="cin-hero-mark" data-hero-bit aria-hidden="true">

@@ -3,6 +3,7 @@ import './loader.css';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import type { CinematicImageAsset } from '@/assets/cinematic/images';
+import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
 
 import type { LoaderDestination } from './destination';
@@ -40,6 +41,7 @@ const MAX_PRELOAD_MS = 2600;
 const BEFORE_FLIGHT_MS = 1400;
 const STACK_MS = 760;
 const FLIGHT_MS = 980;
+const LEAVE_FADE_MS = 300;
 const OPEN_MS = 920;
 const HANDOFF_ZOOM = 1.06;
 const CARD_WIDTH = 96;
@@ -175,6 +177,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
   const root = useRef<HTMLDivElement>(null);
   const elements = useRef<LoaderElements | null>(null);
   const state = useRef<LoaderState>({ progress: 0, lock: true, done: false });
+  const leave = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const rootElement = root.current;
@@ -185,6 +188,8 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
       if (current.lock) event.preventDefault();
     };
     const stopScrollKey = (event: KeyboardEvent) => {
+      // Space still presses the version switch.
+      if (event.target instanceof Element && event.target.closest('button, a')) return;
       if (SCROLL_KEYS.has(event.key)) stopScroll(event);
     };
     window.addEventListener('keydown', stopScrollKey);
@@ -241,6 +246,12 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         nodes.progress.style.opacity = String(1 - clamp(sinceReady / 260));
 
         const sinceFlight = current.flight === undefined ? -1 : frame.now - current.flight;
+        // The way out stays until the window starts to fly, then fades with the rest of the chrome.
+        if (leave.current) {
+          const shown = 1 - clamp(sinceFlight / LEAVE_FADE_MS);
+          leave.current.style.opacity = String(shown);
+          leave.current.style.visibility = shown > 0.02 ? '' : 'hidden';
+        }
         const stack = clamp(sinceFlight / STACK_MS);
         const flight = clamp(sinceFlight / FLIGHT_MS);
         const landed = Boolean(target && sinceFlight >= FLIGHT_MS);
@@ -354,6 +365,9 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
       ))}
       <div className="cin-loader-mark" aria-hidden="true">
         <span>MK</span>
+      </div>
+      <div className="cin-loader-leave" ref={leave}>
+        <ExperienceSwitch />
       </div>
       <p className="sr-only" role="status">
         Loading the portfolio

@@ -128,3 +128,28 @@
   width: 1px;
   transform-origin: right;
 }
+
+/* A quiet way out to the simple version while the intro plays. */
+[data-experience='cinematic'] .cin-loader-leave {
+  position: absolute;
+  right: 48px;
+  bottom: 24px;
+  z-index: 60;
+  pointer-events: auto;
+}
+[data-experience='cinematic'] .cin-loader-leave button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: rgb(255 255 255 / 55%);
+  font:
+    400 13px/20px 'Cinematic DM Sans',
+    sans-serif;
+  background: none;
+  transition: color 0.3s;
+}
+[data-experience='cinematic'] .cin-loader-leave button:is(:hover, :focus-visible) {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

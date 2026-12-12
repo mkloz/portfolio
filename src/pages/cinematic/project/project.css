@@ -73,6 +73,16 @@ html[data-experience='cinematic'][data-project-open] {
   transition: background-size 0.4s cubic-bezier(0.65, 0, 0.35, 1);
 }
 
+/* The version switch: last in the menu and quieter than the links. */
+.cin-pj-header .cin-switch {
+  color: rgb(255 255 255 / 60%);
+  transition: color 0.3s;
+}
+
+.cin-pj-header .cin-switch:is(:hover, :focus-visible) {
+  color: #fff;
+}
+
 .cin-pj-header :is(button, a):is(:hover, :focus-visible) span {
   background-size: 100% 1px;
 }

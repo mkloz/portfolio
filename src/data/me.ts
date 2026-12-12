@@ -1,4 +1,4 @@
-import { Award, Briefcase, Code, GraduationCap } from 'lucide-react';
+import { Award, Briefcase, GraduationCap } from 'lucide-react';
 import { ElementType } from 'react';
 
 // Default icon for timeline items
@@ -133,14 +133,6 @@ export const ME: PersonalInfo = {
       description: 'Built a complex backend system using Node.js and PostgreSQL, and relocated to the UK.',
       type: 'achievement',
       icon: Award
-    },
-    {
-      year: 'August 2023',
-      title: 'Backend Developer',
-      description:
-        'Worked as a backend developer in cross-functional teams, building APIs and improving delivery workflows.',
-      type: 'work',
-      icon: Code
     },
     {
       year: 'July 2024',

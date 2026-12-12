@@ -86,7 +86,7 @@ export const ExperienceGate = ({
     if (!CinematicRoot) return null;
 
     return (
-      <ExperienceSwitchContext.Provider value={{ label: 'Classic version', onSwitch: () => choose('classic') }}>
+      <ExperienceSwitchContext.Provider value={{ label: 'Simple version', onSwitch: () => choose('classic') }}>
         <CinematicRoot route={route} reducedMotion={reducedMotion} />
       </ExperienceSwitchContext.Provider>
     );
@@ -101,7 +101,7 @@ export const ExperienceGate = ({
 
   const control = eligible &&
     cinematic && {
-      label: 'Cinematic version' as const,
+      label: 'Animated version' as const,
       pressed: route ? undefined : preferred === 'cinematic',
       onSwitch: switchToCinematic
     };

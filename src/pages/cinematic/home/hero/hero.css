@@ -59,6 +59,14 @@
   padding-bottom: 2px;
   transition: background-size 0.4s cubic-bezier(0.65, 0, 0.35, 1);
 }
+/* The version switch is an option, not a destination: last in the menu and quieter than the links. */
+[data-experience='cinematic'] .cin-hero-nav .cin-switch {
+  color: rgb(255 255 255 / 60%);
+  transition: color 0.3s;
+}
+[data-experience='cinematic'] .cin-hero-nav .cin-switch:is(:hover, :focus-visible) {
+  color: #fff;
+}
 [data-experience='cinematic'] .cin-hero-nav :is(a, button):hover span,
 [data-experience='cinematic'] .cin-hero-nav :is(a, button):focus-visible span {
   background-size: 100% 1px;
