@@ -1,9 +1,10 @@
-import { ArrowUpRight, Github, LockKeyhole, Maximize2 } from 'lucide-react';
+import { ArrowUpRight, LockKeyhole, Maximize2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Link } from '@/components/common/link';
 import { SectionNavigator } from '@/components/common/section-navigator';
+import { GitHubOutline } from '@/components/icons/lucide-brands';
 import {
   getNextPriorityProject,
   getProjectPriorityRank,
@@ -231,7 +232,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                     data-signal
                     data-signal-color={accent.background}
                     className="group inline-flex min-h-14 items-center gap-2 border-r border-current/25 px-3 font-bold text-muted-foreground last:border-r-0 hover:text-foreground md:min-h-12 md:border-r-0 md:px-0">
-                    <Github className="size-4" aria-hidden="true" />
+                    <GitHubOutline className="size-4" aria-hidden="true" />
                     {repo.name}
                     <ArrowUpRight
                       className="size-3.5 transition-transform group-hover:rotate-45 motion-reduce:transition-none"

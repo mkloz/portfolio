@@ -1,6 +1,7 @@
-import { Instagram } from 'lucide-react';
 import type { MouseEvent as ReactMouseEvent, PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+
+import { InstagramOutline } from '@/components/icons/lucide-brands';
 
 const portraitSource = '/editorial/portrait-screenprint-480.webp';
 const GLYPHS = ' .,:;+=x#%@';
@@ -549,7 +550,7 @@ export const PortraitSignal = () => {
           <span className="font-mono text-xs font-semibold tracking-[0.12em] [writing-mode:vertical-rl]">
             @mykhailo.kloz
           </span>
-          <Instagram className="size-5" aria-hidden="true" />
+          <InstagramOutline className="size-5" aria-hidden="true" />
         </a>
       </div>
 

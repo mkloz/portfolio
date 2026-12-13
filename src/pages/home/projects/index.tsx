@@ -1,9 +1,10 @@
-import { ArrowUpRight, Check, Github } from 'lucide-react';
+import { ArrowUpRight, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { EvidenceMagnifier } from '@/components/common/canvas-effects';
 import { Link } from '@/components/common/link';
+import { GitHubOutline } from '@/components/icons/lucide-brands';
 import { getResponsiveImageSrcSet, projectSummaries, type ProjectSummary } from '@/data/project-summaries';
 import { useTheme } from '@/hooks/theme.store';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
@@ -243,7 +244,7 @@ export const Projects = () => {
                             aria-label={`${project.title} source code`}
                             tabIndex={active ? 0 : -1}
                             className="flex size-14 items-center justify-center border-l border-current/25">
-                            <Github className="size-5" aria-hidden="true" />
+                            <GitHubOutline className="size-5" aria-hidden="true" />
                           </a>
                         )}
                       </div>
@@ -404,7 +405,7 @@ export const Projects = () => {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex min-h-12 items-center gap-2 px-3 font-bold">
-                              <Github className="size-4" aria-hidden="true" /> Source
+                              <GitHubOutline className="size-4" aria-hidden="true" /> Source
                             </a>
                           )}
                         </div>
