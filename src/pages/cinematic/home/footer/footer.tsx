@@ -10,6 +10,7 @@ import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
 import { opacity, style } from '../frame-dom';
+import { READING_IDS } from '../reading-order';
 
 // Where each "On this page" link lands, in outer scene time (the prototype's GO table).
 const SECTION_TIME = { process: 1.3, work: 9.2, skills: 13.9, top: 0 } as const;
@@ -109,7 +110,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
   };
 
   return (
-    <footer ref={root} className="cin-foot">
+    <footer id={READING_IDS.footer} ref={root} className="cin-foot">
       <h2 ref={item(0)} className="cin-foot-talk">
         <a ref={talk} href={`mailto:${footer.email}`} title={`Email ${footer.email}`}>
           {footer.heading}

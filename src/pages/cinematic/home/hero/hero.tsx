@@ -10,6 +10,7 @@ import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
 import { style } from '../frame-dom';
+import { READING_IDS } from '../reading-order';
 
 export interface HeroIntro {
   /** null holds the intro, while a negative time shows it settled. */
@@ -215,7 +216,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
   );
 
   return (
-    <section className="cin-hero" ref={root} aria-label="Introduction">
+    <section id={READING_IDS.hero} className="cin-hero" ref={root} aria-label="Introduction">
       <h1 className="cin-hero-name" aria-label={hero.name}>
         {hero.name
           .toUpperCase()

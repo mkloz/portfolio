@@ -11,6 +11,7 @@ import { MAX_CANVAS_DPR, STAGE_HEIGHT } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
+import { READING_IDS } from '../reading-order';
 import { createGlyphAtlas, type GlyphAtlas, releaseGlyphAtlas, SKILLS_FONT } from './glyph-atlas';
 import {
   buildPortraitCache,
@@ -352,7 +353,13 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
   return (
     <>
       <canvas ref={canvas} className="cin-skills-canvas" aria-hidden="true" />
-      <div ref={groups} className="cin-skills-sr" role="group" aria-label="Skills by group" onBlur={onFocusOut}>
+      <div
+        id={READING_IDS.skillGroups}
+        ref={groups}
+        className="cin-skills-sr"
+        role="group"
+        aria-label="Skills by group"
+        onBlur={onFocusOut}>
         {skillGroups.map(([name, items], group) => (
           <button
             key={name}
@@ -368,7 +375,12 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
           </button>
         ))}
       </div>
-      <div ref={layer} className="cin-skills-layer" onBlur={onFocusOut} onKeyDown={onBandKey}>
+      <div
+        id={READING_IDS.skillBands}
+        ref={layer}
+        className="cin-skills-layer"
+        onBlur={onFocusOut}
+        onKeyDown={onBandKey}>
         {skillGroups.map((group, index) => (
           <SkillBand
             key={group[0]}

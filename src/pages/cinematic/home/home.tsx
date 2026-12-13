@@ -30,6 +30,7 @@ import { restoreHomeScroll } from './loader/scroll-restore';
 import { useLoaderHandoff } from './loader/use-loader-handoff';
 import { createHomePointer, followHomePointer, type HomePointer, placeHomePointer } from './pointer';
 import { Process, type ProcessHandle } from './process/process';
+import { READ_AFTER_BUILD, READ_BEFORE_BUILD } from './reading-order';
 import { Reel, type ReelHandle } from './reel/reel';
 import { Skills, type SkillsHandle } from './skills/skills';
 import { SkillsSummary } from './skills-summary';
@@ -275,6 +276,8 @@ export function CinematicHome({
   return (
     <div data-experience="cinematic" className="cin-home">
       <SkipLinks ref={skipLinks} onSkip={(target) => skipTo[target]()} />
+      {/* Screen readers meet the sections in the film's order; see reading-order.ts. */}
+      <div aria-owns={READ_BEFORE_BUILD} />
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
       <div ref={pin} className="cin-home-pin">
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
@@ -285,6 +288,7 @@ export function CinematicHome({
             invalidate={invalidate}
             onSelectFindafew={openFeatured}
           />
+          <div aria-owns={READ_AFTER_BUILD} />
           <Reel ref={reel} onSeek={(T) => seek(T, glide)} onOpenFindafew={openFeatured} invalidate={invalidate} />
           <Hero
             ref={hero}

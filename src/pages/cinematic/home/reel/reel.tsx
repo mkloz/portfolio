@@ -12,6 +12,7 @@ import type { HomeFrame } from '@/lib/cinematic/types';
 
 import { style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
+import { READING_IDS } from '../reading-order';
 
 const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
 function reelDrum(distance: number) {
@@ -381,7 +382,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
     else seek(i);
   };
   return (
-    <section className="cin-reel" ref={root} aria-label="Selected work">
+    <section id={READING_IDS.reel} className="cin-reel" ref={root} aria-label="Selected work">
       <div className="reel-band" ref={band} data-chrome aria-hidden="true" />
       <div className="reel-label" data-chrome>
         <b>Selected work</b>

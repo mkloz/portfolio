@@ -156,3 +156,100 @@ test.describe('a desktop that asks for reduced motion', () => {
     await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });
   });
 });
+
+/** Whether the custom pointer is drawn, and which pointer the page asks the system for. */
+const pointerState = (page: Page) =>
+  page.evaluate(() => ({
+    ring: getComputedStyle(document.querySelector('.cin-cursor-ring')!).display,
+    dot: getComputedStyle(document.querySelector('.cin-cursor-dot')!).display,
+    page: getComputedStyle(document.querySelector('.cin-home-pin')!).cursor
+  }));
+
+test('a mouse gets the custom pointer in place of the system one', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  expect(await pointerState(page)).toEqual({ ring: 'block', dot: 'block', page: 'none' });
+});
+
+for (const [setting, options] of [
+  ['forced colours', { forcedColors: 'active' }],
+  ['more contrast', { contrast: 'more' }]
+] as const) {
+  test.describe(`a desktop that asks for ${setting}`, () => {
+    test.use(options);
+
+    test('keeps the system pointer, on the film and on the Findafew page', async ({ page }) => {
+      await page.goto('/');
+      await settle(page);
+      expect(await pointerState(page)).toEqual({ ring: 'none', dot: 'none', page: 'auto' });
+      await page.goto('/projects/findafew');
+      await settle(page);
+      await expect(page.locator('.cin-pj-cursor')).toBeHidden();
+      expect(await projectPage(page).evaluate((root) => getComputedStyle(root).cursor)).toBe('auto');
+    });
+  });
+}
+
+test('zooming to 200% drops to a simple version that scrolls, and zooming out brings the film back', async ({
+  page
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await settle(page);
+  await page.evaluate(() => scrollTo(0, 12_000));
+  // 200% zoom on a 1440 × 900 window leaves a 720 × 450 viewport.
+  await page.setViewportSize({ width: 720, height: 450 });
+  await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
+  await expect(page.locator('.cin-home, .cin-loader')).toHaveCount(0);
+  // The simple site's own intro holds the scroll for a moment, then lets go.
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow), { timeout: 6_000 })
+    .toBe('visible');
+  await page.mouse.move(360, 300);
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });
+  await expect(page.locator('.cin-home')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('a screen reader meets the sections in the order of the film', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await page.getByRole('button', { name: 'Skip to contact' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.cin-foot')).toBeVisible();
+  // The order of the landmarks in Chrome's accessibility tree, which screen readers read from.
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as {
+    nodes: {
+      nodeId: string;
+      ignored?: boolean;
+      role?: { value: string };
+      name?: { value: string };
+      childIds?: string[];
+    }[];
+  };
+  const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+  const landmarks: string[] = [];
+  const walk = (id: string) => {
+    const node = byId.get(id);
+    if (!node) return;
+    const role = node.role?.value ?? '';
+    const landmark = !node.ignored && ['region', 'navigation', 'contentinfo'].includes(role);
+    if (landmark) landmarks.push(`${role} ${node.name?.value ?? ''}`.trim());
+    // Landmarks inside a landmark, such as the footer's own navigation, are not part of the order.
+    if (landmark) return;
+    node.childIds?.forEach(walk);
+  };
+  walk(nodes[0].nodeId);
+  expect(landmarks).toEqual([
+    'navigation Skip links',
+    'region Introduction',
+    'region The build: Findafew, from a table to a live app',
+    'region Skills',
+    'contentinfo'
+  ]);
+});

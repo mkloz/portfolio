@@ -24,7 +24,8 @@ html[data-experience='cinematic'][data-project-open] {
   color: #fff;
 }
 
-@media (pointer: fine) {
+/* The custom pointer only with a mouse, and never under forced colours or a request for more contrast. */
+@media (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
   .cin-pj,
   .cin-pj * {
     cursor: none !important;
@@ -342,8 +343,15 @@ html[data-experience='cinematic'][data-project-open] {
 
 /* The pointer on a project page: a few dots that follow at their own pace. */
 .cin-pj-cursor {
+  display: none;
   opacity: 0;
   transition: opacity 0.2s;
+}
+
+@media (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .cin-pj-cursor {
+    display: block;
+  }
 }
 
 .cin-pj-cursor i {

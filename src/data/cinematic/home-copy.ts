@@ -1,3 +1,5 @@
+import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from './home-skills';
+
 // Copy from the approved 01-process prototype.
 export const hero = {
   name: 'Mykhailo Kloz',
@@ -44,7 +46,7 @@ export const matchingCopy = {
 export const accessibleProcess = {
   heading: 'The build: Findafew, from a table to a live app',
   paragraphs: [
-    'Data: the core tables (users, interests, personality assessments, activities, groups, group members, plans, group proposals, pair scores, chats and messages), then the whole schema: 127 tables and 295 relations in PostgreSQL through Prisma.',
+    'Data: the core tables (users, interests, user interests, personality assessments, activities, groups, group members, plans, group proposals, pair scores, chats and messages), then the whole schema: 127 tables and 295 relations in PostgreSQL through Prisma.',
     'Backend: 28 NestJS modules, 287 HTTP routes and a Socket.IO gateway. Matching scores every pair once (54% Big Five traits, 40% shared interests, 6% personality type; up to 1,275 pairs) and a beam search of width 2,048 forms the group.',
     'Interface: React, Vite, TanStack Router and Query, Zustand and Tailwind, from wireframe lines to the real Open plans screen.',
     'Ship: seven parallel gates in GitHub Actions (static checks, contract tests, secret scan, unit, integration and end-to-end tests, build), then deployment to an ARM server on Oracle Cloud; the PWA goes to Cloudflare Pages. 3,116 tests in all.',
@@ -54,93 +56,24 @@ export const accessibleProcess = {
 
 export const reelHeading = ['Selected work', 'Six projects, 2023 to now'] as const;
 
-export const accessibleSkills = [
-  {
-    name: 'Core',
-    items: [
-      'TypeScript, used in all six projects',
-      'React, used in all six projects',
-      'Next.js, used in Citywheels',
-      'Node.js, used in all six projects',
-      'NestJS, used in Findafew, UEvent, Webster, Chronos and Citywheels',
-      'Express, used in Usof'
-    ]
-  },
-  {
-    name: 'Interface',
-    items: [
-      'Tailwind CSS, used in all six projects',
-      'shadcn/ui, used in all six projects',
-      'Radix UI, used in all six projects',
-      'React Router, used in UEvent, Webster, Chronos and Usof',
-      'TanStack Router, used in Findafew',
-      'TanStack Query, used in Findafew, UEvent, Webster, Chronos and Usof',
-      'Zustand, used in Findafew, UEvent, Webster, Chronos and Usof',
-      'React Hook Form, used in all six projects',
-      'Vite, used in Findafew, UEvent, Webster, Chronos and Usof',
-      'Framer Motion, used in Findafew',
-      'GSAP, used in Findafew',
-      'Konva, used in Webster',
-      'Recharts, used in Chronos',
-      'jsPDF, used in Webster',
-      'Google Maps API, used in UEvent',
-      'PWA, used in Findafew',
-      'Axios, used in Usof and Citywheels'
-    ]
-  },
-  {
-    name: 'Server and data',
-    items: [
-      'PostgreSQL, used in Findafew, UEvent, Webster and Chronos',
-      'MySQL, used in Usof and Citywheels',
-      'Redis, used in Findafew, UEvent, Webster and Chronos',
-      'Prisma, used in all six projects',
-      'Zod, used in all six projects',
-      'JWT, used in all six projects',
-      'Google OAuth, used in Findafew, UEvent, Webster and Citywheels',
-      'Socket.IO, used in Findafew',
-      'Stripe, used in UEvent',
-      'OpenAI API, used in Findafew',
-      'Nodemailer, used in UEvent, Webster, Chronos, Usof and Citywheels',
-      'React Email, used in Findafew, UEvent, Webster and Chronos',
-      'Handlebars, used in Usof and Citywheels',
-      'Web Push, used in Findafew',
-      'Pino, used in Chronos',
-      'Swagger, used in all six projects',
-      'AWS S3, used in UEvent, Webster, Chronos, Usof and Citywheels',
-      'OCI Object Storage, used in Findafew'
-    ]
-  },
-  {
-    name: 'Testing',
-    items: [
-      'Vitest, used in Findafew',
-      'Jest, used in Citywheels',
-      'Playwright, used in Findafew',
-      'Testing Library, used in Findafew',
-      'MSW, used in Findafew',
-      'Supertest, used in Citywheels',
-      'Testcontainers, used in Findafew',
-      'Pact, used in Findafew'
-    ]
-  },
-  {
-    name: 'Delivery and tooling',
-    items: [
-      'Docker, used in all six projects',
-      'GitHub Actions, used in Findafew and Citywheels',
-      'Nginx, used in all six projects',
-      'Oracle Cloud, used in Findafew',
-      'Cloudflare Pages, used in Findafew',
-      'Vercel, used in UEvent, Webster, Chronos and Usof',
-      'Sentry, used in Findafew',
-      'OpenTelemetry, used in Findafew',
-      'Git, used in all six projects',
-      'ESLint, used in UEvent, Webster, Chronos, Usof and Citywheels',
-      'Prettier, used in UEvent, Webster, Chronos, Usof and Citywheels',
-      'Biome, used in Findafew',
-      'Oxlint, used in Findafew',
-      'Husky, used in UEvent, Webster, Chronos, Usof and Citywheels'
-    ]
-  }
-] as const;
+// The skills for screen readers: what the skills canvas draws, and the projects that use each.
+const projects = Object.entries(skillProjects) as [
+  keyof typeof projectTechnologyKeys,
+  (typeof skillProjects)[keyof typeof skillProjects]
+][];
+const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** "A", "A and B", "A, B and C". */
+const listOf = (names: readonly string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+const usedIn = (skill: keyof typeof technologyKeyByName) => {
+  const key = technologyKeyByName[skill];
+  const users = projects
+    .filter(([slug]) => projectTechnologyKeys[slug].split(' ').includes(key))
+    .map(([, [name]]) => name);
+  return users.length === projects.length ? `all ${COUNT_WORDS[projects.length]} projects` : listOf(users);
+};
+
+export const accessibleSkills = skillGroups.map(([name, items]) => ({
+  name,
+  items: items.map((skill) => `${skill}, used in ${usedIn(skill)}`)
+}));
