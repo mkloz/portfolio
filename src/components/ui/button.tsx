@@ -1,8 +1,8 @@
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { LoaderCircle } from 'lucide-react';
 import type * as React from 'react';
 import { forwardRef } from 'react';
-import { CgSpinner } from 'react-icons/cg';
 
 import { cn } from '@/lib/utils';
 
@@ -91,7 +91,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     return (
       <button ref={ref} className={classes} disabled={isLoading || props.disabled} {...props}>
-        {isLoading && <CgSpinner className="animate-spin" />}
+        {isLoading && <LoaderCircle size="1em" className="animate-spin" />}
         {!isLoading && leftIcon}
         {isLoading && loadingText ? loadingText : children}
         {!isLoading && rightIcon}

@@ -1,9 +1,9 @@
 'use client';
 
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import type React from 'react';
 import type { ElementType } from 'react';
 import { flushSync } from 'react-dom';
-import { FiArrowLeft, FiArrowRight } from 'react-icons/fi';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { HashLink } from 'react-router-hash-link';
 
@@ -57,11 +57,17 @@ export const Link = ({ onClick, withArrowRight, withArrowLeft, unstyled = false,
           props.className
         )}>
         {withArrowLeft && (
-          <FiArrowLeft className="h-full aspect-square transform group-hover:-translate-x-1 transition-transform duration-300 stroke-3" />
+          <ArrowLeft
+            size="1em"
+            className="h-full aspect-square transform group-hover:-translate-x-1 transition-transform duration-300 stroke-3"
+          />
         )}
         {props.children}
         {withArrowRight && (
-          <FiArrowRight className="h-full aspect-square transform group-hover:translate-x-1 transition-transform duration-300 stroke-3" />
+          <ArrowRight
+            size="1em"
+            className="h-full aspect-square transform group-hover:translate-x-1 transition-transform duration-300 stroke-3"
+          />
         )}
       </a>
     );
@@ -125,11 +131,17 @@ export const Link = ({ onClick, withArrowRight, withArrowLeft, unstyled = false,
         props.className
       )}>
       {withArrowLeft && (
-        <FiArrowLeft className="h-full aspect-square transform group-hover:-translate-x-1 transition-transform duration-300 stroke-3" />
+        <ArrowLeft
+          size="1em"
+          className="h-full aspect-square transform group-hover:-translate-x-1 transition-transform duration-300 stroke-3"
+        />
       )}
       {props.children}
       {withArrowRight && (
-        <FiArrowRight className="h-full aspect-square transform group-hover:translate-x-1 transition-transform duration-300 stroke-3" />
+        <ArrowRight
+          size="1em"
+          className="h-full aspect-square transform group-hover:translate-x-1 transition-transform duration-300 stroke-3"
+        />
       )}
     </HashLink>
   );

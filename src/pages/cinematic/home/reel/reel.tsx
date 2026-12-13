@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { githubBase, projectRows, projectSlugs } from '@/data/cinematic/home-reel';
 import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
@@ -46,6 +47,8 @@ interface ReelProps {
   readonly onOpenFindafew: () => void;
   readonly invalidate: () => void;
 }
+// The row whose project has an animated page: its title flies, its band opens the page.
+const FEATURED = FEATURED_PROJECT.reelRow;
 const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 function Github() {
   return (
@@ -190,7 +193,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       const target = event.target;
       return (
         interactive(target) &&
-        state.current.current === 0 &&
+        state.current.current === FEATURED &&
         !!rect &&
         event.clientX >= rect.left &&
         event.clientX <= rect.right &&
@@ -223,7 +226,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       const rect = band.current?.getBoundingClientRect();
       return (
         interactive(target) &&
-        state.current.current === 0 &&
+        state.current.current === FEATURED &&
         !!rect &&
         x >= rect.left &&
         x <= rect.right &&
@@ -356,7 +359,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
     }
   }));
   const openOrSeek = (i: number) => {
-    if (i === 0 && state.current.current === 0) onOpenFindafew();
+    if (i === FEATURED && state.current.current === FEATURED) onOpenFindafew();
     else seek(i);
   };
   return (
@@ -405,7 +408,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               openOrSeek(i);
             }}
             onPointerEnter={(e) => {
-              if (i === 0) e.currentTarget.classList.add('chov');
+              if (i === FEATURED) e.currentTarget.classList.add('chov');
             }}
             onPointerLeave={(e) => e.currentTarget.classList.remove('chov')}>
             <div className="hd">
@@ -430,7 +433,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 }}
                 href={`/projects/${projectSlugs[i]}`}
                 onClick={(e) => {
-                  if (i === 0 && plain(e)) {
+                  if (i === FEATURED && plain(e)) {
                     e.preventDefault();
                     onOpenFindafew();
                   }

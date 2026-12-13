@@ -4,6 +4,16 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 13 Dec 2026: Phase 4 of the polish plan (structure)
+
+| Decision | Reason | Source |
+|---|---|---|
+| The six unused logo components and `logo.png` are deleted. `react-icons` is removed: its arrows and spinner are now lucide icons (already a dependency), and the GitHub and LinkedIn marks are two local SVG paths from Font Awesome Free 6 (CC BY 4.0, credited in `components/icons/brand-marks.tsx`). | Nothing imported the logos, and one icon library is enough for three icons. The simple pages are pixel-identical. | Polish plan |
+| The animated home is split: `home.tsx` goes from 658 to 411 lines, with the cursor, the project overlay (opening and closing flights, Escape, history), the skip links and the DOM helpers in their own files. | Each part can be read and changed alone. End-to-end tests pass, the build-against-build screens are within noise and the cursor behaves the same. | Polish plan |
+| The featured project is one setting, `FEATURED_PROJECT` in `src/data/cinematic/featured-project.ts` (slug, reel row, scene time), used by the entry check, the overlay, the home and the reel instead of separate Findafew checks. | Changing the featured project is one file, though a new one still needs its own animated page. | Polish plan |
+| The simple project page is split: `project-detail/index.tsx` goes from 1,856 to 454 lines. The gallery dialog, signal rail, demo player, build steps and tools picker have their own files, and the demo player and tools picker keep their own state. The effect that reset that state on a project change is removed: each project route is its own lazily loaded component, so a project change always mounts a fresh page. | The page component now holds only the journey record, navigation and layout. Playing, muting and switching recordings, opening a build step and picking tools by click, arrow key and hover behave identically on the old and new builds. | Polish plan |
+| `DecryptReveal.tsx` (1,029 lines) stays one file. | It is installed from the canvas-ui registry (`components.json`); splitting it would block updates from there, as with the shadcn parts. | Polish plan |
+
 ## 12 Dec 2026: Phase 3 of the polish plan (tests)
 
 | Decision | Reason | Source |

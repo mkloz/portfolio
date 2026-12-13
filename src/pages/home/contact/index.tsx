@@ -1,8 +1,8 @@
 import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FaGithub, FaLinkedin } from 'react-icons/fa6';
 
 import { Link } from '@/components/common/link';
+import { GitHubMark, LinkedInMark } from '@/components/icons/brand-marks';
 import { projectSummaries } from '@/data/project-summaries';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { PersonalService } from '@/services/personal.service';
@@ -59,14 +59,14 @@ export const Contact = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="reactive-link inline-flex min-h-11 items-center gap-2 text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground">
-                <FaLinkedin aria-hidden="true" /> LinkedIn
+                <LinkedInMark aria-hidden="true" /> LinkedIn
               </a>
               <a
                 href={social.github}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="reactive-link inline-flex min-h-11 items-center gap-2 text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground">
-                <FaGithub aria-hidden="true" /> GitHub
+                <GitHubMark aria-hidden="true" /> GitHub
               </a>
             </div>
           </div>

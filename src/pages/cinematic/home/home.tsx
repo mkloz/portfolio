@@ -2,15 +2,15 @@ import '@/assets/cinematic/fonts/runtime.css';
 import './home.css';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { accessibleSkills } from '@/data/cinematic/home-copy';
 import { normalizeHomePointer } from '@/lib/cinematic/cursor-spring';
-import { clamp } from '@/lib/cinematic/easing';
 import { dampingFactor, easeSegment } from '@/lib/cinematic/easing';
 import { createAnimationScheduler, type FrameDemand } from '@/lib/cinematic/scheduler';
-import { clientToStage, createViewport, fitStage } from '@/lib/cinematic/stage';
+import { clientToStage } from '@/lib/cinematic/stage';
 import {
   advanceHomeScroll,
   HOME_SCROLL_END,
@@ -22,22 +22,27 @@ import {
   homeScrollUnits,
   snapReducedHome
 } from '@/lib/cinematic/timeline';
-import type { FrameTiming, HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
+import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 
 import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
-import { flyTitle, textBox } from '../project/title-flight';
+import { createHomeCursor, type HomeCursor } from './cursor';
+import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry } from './dom';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
 import { settleLoaderAssets } from './loader/assets';
-import { type LoaderDestination, type LoaderRect, resolveLoaderDestination } from './loader/destination';
+import { type LoaderDestination, resolveLoaderDestination } from './loader/destination';
 import { Loader, type LoaderHandle } from './loader/loader';
 import { restoreHomeScroll } from './loader/scroll-restore';
 import { Process, type ProcessHandle } from './process/process';
 import { Reel, type ReelHandle } from './reel/reel';
 import { Skills, type SkillsHandle } from './skills/skills';
+import { SkipLinks, type SkipTarget } from './skip-links';
+import { useProjectOverlay } from './use-project-overlay';
 
-// Where the nav's "Projects" link lands: the reel, in outer scene time.
+// Scene times the menus and skip links jump to, in outer scene time.
 const PROJECTS_T = 9.2;
+const SKILLS_T = 13.9;
+const CONTACT_T = 15.95;
 // The spotlight comes up after the hero and fades as the reel arrives (warped time).
 const SPOT_IN = [0.5, 1] as const;
 const SPOT_OUT = [8.16, 8.66] as const;
@@ -45,78 +50,6 @@ const SPOT_OUT = [8.16, 8.66] as const;
 const HERO_INTRO_MS = 1600;
 const HERO_INTRO_DELAY_MS = 40;
 const POINTER_FOLLOW = 5;
-// Closing a project puts the reel on its row first (Findafew is the first row), in outer scene time.
-const FINDAFEW_ROW_T = 9.2;
-const OPEN_FLIGHT_MS = 1050;
-const CLOSE_FLIGHT_MS = 900;
-const OPEN_FADE_MS = 600;
-const CLOSE_FADE_MS = 450;
-
-type OverlayMode = 'opening' | 'open' | 'closing';
-interface Overlay {
-  readonly mode: OverlayMode;
-  /** Opened from the reel: the row's title flies into the page's name. */
-  readonly flight: boolean;
-}
-
-/** Fade an element's opacity over `duration`; returns a cancel function. */
-const FOCUS_WAIT_MS = 1500;
-const SKILLS_T = 13.9;
-const CONTACT_T = 15.95;
-
-/** Whether an element can take focus now: not inert, not hidden, laid out. */
-const canTakeFocus = (element: HTMLElement) =>
-  !element.closest('[inert]') &&
-  getComputedStyle(element).visibility !== 'hidden' &&
-  element.getClientRects().length > 0;
-
-/**
- * Focus an element as soon as it can take focus. After a jump the film reveals its controls over a few hundred
- * milliseconds, so focusing on the next frame can hit an inert link and leave focus on the page itself.
- */
-function focusWhenReady(target: () => HTMLElement | null | undefined) {
-  const start = performance.now();
-  const attempt = () => {
-    const element = target();
-    if (element && canTakeFocus(element)) {
-      element.focus({ preventScroll: true });
-      if (document.activeElement === element) return;
-    }
-    if (performance.now() - start < FOCUS_WAIT_MS) requestAnimationFrame(attempt);
-  };
-  requestAnimationFrame(attempt);
-}
-
-/** Scale the film or the project page out of the loader's window; `origin` null clears it. */
-function scaleFrom(node: HTMLElement | null | undefined, origin: { x: number; y: number } | null, scale: number) {
-  if (!node) return;
-  node.style.transformOrigin = origin ? `${origin.x.toFixed(1)}px ${origin.y.toFixed(1)}px` : '';
-  node.style.transform = scale === 1 ? '' : `scale(${scale})`;
-}
-
-/** The opacity an element shows with, its ancestors' included. */
-function shownOpacity(element: Element) {
-  let value = 1;
-  for (let node: Element | null = element; node; node = node.parentElement)
-    value *= Number(getComputedStyle(node).opacity);
-  return value;
-}
-
-function fade(element: HTMLElement, from: number, to: number, duration: number, done: () => void) {
-  const start = performance.now();
-  let frame = 0;
-  const step = (now: number) => {
-    const progress = clamp((now - start) / duration);
-    element.style.opacity = String(from + (to - from) * progress);
-    if (progress < 1) frame = requestAnimationFrame(step);
-    else done();
-  };
-  frame = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(frame);
-}
-// The ring trails the pointer; it grows over anything that answers to it.
-const RING_FOLLOW = 16;
-const HOVER_TARGETS = 'a,button,[data-hover],.tb,.mod,.wimg,.wt,.wt b,.sc,.proc-match,.lay,.proc-rhit';
 
 interface HomePointer {
   stage: Point;
@@ -124,32 +57,6 @@ interface HomePointer {
   smoothed: { x: number; y: number };
   on: boolean;
 }
-
-/** The visible area without the scrollbar, as the prototype measures it. */
-function viewportGeometry(): StageGeometry {
-  const root = document.documentElement;
-  return fitStage(
-    createViewport(root.clientWidth || innerWidth, root.clientHeight || innerHeight, devicePixelRatio || 1)
-  );
-}
-
-/** 'active' wins; otherwise the earliest deadline; nothing parks the loop. */
-function earliest(...demands: FrameDemand[]): FrameDemand {
-  let next: number | undefined;
-  for (const demand of demands) {
-    if (demand === 'active') return 'active';
-    if (typeof demand === 'number' && (next === undefined || demand < next)) next = demand;
-  }
-  return next;
-}
-
-const loaderRect = (box: DOMRect, radius: number): LoaderRect => ({
-  x: box.x + box.width / 2,
-  y: box.y + box.height / 2,
-  width: box.width,
-  height: box.height,
-  radius
-});
 
 export function CinematicHome({
   reducedMotion,
@@ -160,16 +67,8 @@ export function CinematicHome({
   readonly project: string | null;
 }) {
   const navigate = useNavigate();
-  const location = useLocation();
-  const [overlay, setOverlay] = useState<Overlay | null>(() => (project ? { mode: 'opening', flight: false } : null));
-  const overlayRef = useRef(overlay);
-  // First of the layout effects: the close flight redraws the film, which reads this, in the same commit.
-  useLayoutEffect(() => {
-    overlayRef.current = overlay;
-  }, [overlay]);
   const page = useRef<FindafewPageHandle>(null);
   const lastClient = useRef<Point | null>(null);
-  const keyboardInput = useRef(false);
   const drawNow = useRef<() => void>(() => undefined);
   const [initialGeometry] = useState(viewportGeometry);
   const [showLoader, setShowLoader] = useState(() => !reducedMotion);
@@ -185,7 +84,8 @@ export function CinematicHome({
   const footerRef = useRef<FooterHandle>(null);
   const dot = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
-  const ringAt = useRef({ x: -100, y: -100, toX: -100, toY: -100 });
+  // Made with the film's loop; the project page hides it as it opens.
+  const cursor = useRef<HomeCursor | null>(null);
   const loader = useRef<LoaderHandle>(null);
   const geometry = useRef(initialGeometry);
   const scroll = useRef<HomeScrollState>({ units: homeScrollUnits(window.scrollY, 0), velocity: 0 });
@@ -219,6 +119,25 @@ export function CinematicHome({
   // Stable for children whose effects depend on it.
   const [invalidate] = useState(() => () => wake.current?.());
 
+  // Put the film on a scene at once, drawn, with the scroll spring at rest.
+  const jumpScroll = (outerTime: number) => {
+    window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
+    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
+    drawNow.current();
+  };
+
+  // Called before the film's own effects, so its layout effects run first, as the close flight needs.
+  const { overlay, overlayRef, close } = useProjectOverlay({
+    project,
+    page,
+    reel,
+    reducedMotion: reduced,
+    loading: showLoader,
+    onOpening: () => cursor.current?.hide(),
+    showRow: () => jumpScroll(FEATURED_PROJECT.rowSceneTime),
+    onClosed: invalidate
+  });
+
   const frameAt = (timing: FrameTiming, targetUnits: number, units: number): HomeFrame<null> => {
     const outer = homeScrollToScene(units);
     const T = timing.reducedMotion ? snapReducedHome(outer) : outer;
@@ -240,12 +159,6 @@ export function CinematicHome({
   };
 
   // From the keyboard: go there at once and put focus inside the section, as the skip links do.
-  const jumpTo = (outerTime: number, target: () => HTMLElement | null | undefined) => {
-    window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
-    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
-    drawNow.current();
-    focusWhenReady(target);
-  };
   const sectionFocus: Record<FooterSection | 'contact', () => HTMLElement | null | undefined> = {
     top: () => stage.current?.querySelector<HTMLElement>('.cin-hero-nav a'),
     process: () => process.current?.focusTarget(),
@@ -253,16 +166,15 @@ export function CinematicHome({
     skills: () => skills.current?.focusTarget(),
     contact: () => footerRef.current?.talkLink()
   };
-
-  // Opened from the film, closing steps back, so Back and Forward keep their meaning; arrived directly, it replaces.
-  const closeProject = useRef(() => {});
-  useLayoutEffect(() => {
-    closeProject.current = () => {
-      const state = location.state as { flight?: boolean } | null;
-      if (state?.flight) navigate(-1);
-      else navigate('/', { replace: true });
-    };
-  });
+  const jumpTo = (outerTime: number, target: () => HTMLElement | null | undefined) => {
+    jumpScroll(outerTime);
+    focusWhenReady(target);
+  };
+  const skipTo: Record<SkipTarget, () => void> = {
+    projects: () => jumpTo(PROJECTS_T, sectionFocus.work),
+    skills: () => jumpTo(SKILLS_T, sectionFocus.skills),
+    contact: () => jumpTo(CONTACT_T, sectionFocus.contact)
+  };
 
   const projectMarkRect = () => {
     const box = overlayRef.current ? page.current?.markRect() : null;
@@ -307,6 +219,7 @@ export function CinematicHome({
       : undefined;
 
     const loop = getScheduler();
+    const pointerCursor = (cursor.current = createHomeCursor(dot.current, ring.current));
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
       const loading =
@@ -334,12 +247,7 @@ export function CinematicHome({
       const processDemand = process.current?.paint(frame, reelPaint?.process);
       const skillsDemand = skills.current?.paint(frame);
       footerRef.current?.paint(frame);
-      const at = ringAt.current;
-      const ringFollow = rm ? 1 : dampingFactor(dt, RING_FOLLOW);
-      at.x += (at.toX - at.x) * ringFollow;
-      at.y += (at.toY - at.y) * ringFollow;
-      if (ring.current) ring.current.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px)`;
-      const ringMoving = Math.abs(at.toX - at.x) + Math.abs(at.toY - at.y) > 0.1;
+      const ringMoving = pointerCursor.step(dt, rm);
 
       const started = intro.current.startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
@@ -363,22 +271,17 @@ export function CinematicHome({
       point.on = true;
       if (event.pointerType === 'mouse' && matchMedia('(pointer: fine)').matches) {
         const target = event.target instanceof Element ? event.target : null;
-        const inPin = !!target && !!pin.current?.contains(target);
-        const big =
-          !!target?.closest(HOVER_TARGETS) ||
-          !!reel.current?.bandAt(event.clientX, event.clientY, event.target) ||
-          !!skills.current?.hovering();
-        ringAt.current.toX = event.clientX;
-        ringAt.current.toY = event.clientY;
-        for (const node of [dot.current, ring.current]) if (node) node.style.opacity = inPin ? '1' : '0';
-        if (dot.current) dot.current.style.transform = `translate(${event.clientX}px,${event.clientY}px)`;
-        ring.current?.classList.toggle('is-big', big);
+        pointerCursor.move(
+          event,
+          !!target && !!pin.current?.contains(target),
+          () => !!reel.current?.bandAt(event.clientX, event.clientY, event.target) || !!skills.current?.hovering()
+        );
       }
       invalidate();
     };
     const onPointerLeave = () => {
       pointer.current.on = false;
-      for (const node of [dot.current, ring.current]) if (node) node.style.opacity = '0';
+      pointerCursor.hide();
       invalidate();
     };
     const onVisibility = () => loop.setVisible(!document.hidden);
@@ -425,156 +328,16 @@ export function CinematicHome({
     if (pageRoot) pageRoot.inert = showLoader;
   }, [showLoader, overlay]);
 
-  // The route decides whether a project page is open; opening and closing animate between them.
-  // Adjusted during render, so the page mounts in the same commit as the route change.
-  const [routedProject, setRoutedProject] = useState(project);
-  if (project !== routedProject) {
-    setRoutedProject(project);
-    if (project && (!overlay || overlay.mode === 'closing')) {
-      const state = location.state as { flight?: boolean } | null;
-      setOverlay({ mode: 'opening', flight: !!state?.flight });
-    } else if (!project && overlay && overlay.mode !== 'closing') setOverlay({ ...overlay, mode: 'closing' });
-  }
-
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    if (overlay && overlay.mode !== 'closing') root.dataset.projectOpen = '';
-    else delete root.dataset.projectOpen;
-  }, [overlay]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      keyboardInput.current = true;
-      if (event.key === 'Escape' && overlayRef.current?.mode === 'open' && !showLoader) closeProject.current();
-    };
-    const onPointer = () => {
-      keyboardInput.current = false;
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onPointer);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pointerdown', onPointer);
-    };
-  }, [navigate, showLoader]);
-
-  useLayoutEffect(() => {
-    if (!overlay || overlay.mode === 'open') return;
-    const pageRoot = page.current?.root();
-    const title = page.current?.title();
-    const reelTitle = reel.current?.title(0) ?? null;
-    if (!pageRoot) return;
-    const keyboard = keyboardInput.current;
-    let cancel = () => {};
-
-    if (overlay.mode === 'opening') {
-      const opened = () => {
-        setOverlay({ mode: 'open', flight: false });
-        requestAnimationFrame(() => page.current?.focusBack(keyboard));
-      };
-      for (const node of [dot.current, ring.current]) if (node) node.style.opacity = '0';
-      const source = reelTitle ? textBox(reelTitle) : null;
-      const onScreen =
-        !!source &&
-        !!reelTitle &&
-        source.width > 4 &&
-        source.top + source.height > 0 &&
-        source.top < innerHeight &&
-        shownOpacity(reelTitle) > 0.5;
-      if (reduced.current || !overlay.flight) {
-        pageRoot.style.opacity = '1';
-        opened();
-      } else if (!onScreen || !source || !title || !reelTitle) {
-        page.current?.startIntro(performance.now());
-        pageRoot.style.opacity = '0';
-        cancel = fade(pageRoot, 0, 1, OPEN_FADE_MS, opened);
-      } else {
-        const fromColor = getComputedStyle(reelTitle).color;
-        pageRoot.style.opacity = '0';
-        title.name.style.visibility = 'hidden';
-        reelTitle.style.visibility = 'hidden';
-        page.current?.startIntro(performance.now() + OPEN_FLIGHT_MS * 0.42);
-        cancel = flyTitle(
-          title.name,
-          title.glyphs,
-          source,
-          textBox(title.glyphs),
-          OPEN_FLIGHT_MS,
-          ({ progress, clone, square }) => {
-            pageRoot.style.opacity = String(clamp((progress - 0.12) / 0.5));
-            clone.style.color = progress < 0.5 ? fromColor : '#fff';
-            if (square) square.style.opacity = String(clamp((progress - 0.6) / 0.4));
-          },
-          (clone) => {
-            title.name.style.visibility = '';
-            reelTitle.style.visibility = '';
-            clone.remove();
-            opened();
-          }
-        );
-      }
-      return () => cancel();
-    }
-
-    // Closing: put the reel on Findafew's row at once, so the title knows where to go back to.
-    const nameShown = !!title && (page.current?.screens() ?? 1) < 0.32 && !reduced.current;
-    const from = nameShown && title ? textBox(title.glyphs) : null;
-    delete document.documentElement.dataset.projectOpen;
-    window.scrollTo({ top: homeSceneToScroll(FINDAFEW_ROW_T) * HOME_SCROLL_UNIT, behavior: 'instant' });
-    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
-    drawNow.current();
-    const finished = () => {
-      if (reelTitle) reelTitle.style.visibility = '';
-      setOverlay(null);
-      focusWhenReady(() => reel.current?.link(0));
-      invalidate();
-    };
-    const target = reelTitle ? textBox(reelTitle) : null;
-    if (reduced.current) finished();
-    else if (!from || !title || !reelTitle || !target || target.width < 4) {
-      cancel = fade(pageRoot, 1, 0, CLOSE_FADE_MS, finished);
-    } else {
-      const toColor = getComputedStyle(reelTitle).color;
-      reelTitle.style.visibility = 'hidden';
-      title.name.style.visibility = 'hidden';
-      cancel = flyTitle(
-        title.name,
-        title.glyphs,
-        from,
-        target,
-        CLOSE_FLIGHT_MS,
-        ({ progress, clone, square }) => {
-          pageRoot.style.opacity = String(1 - clamp(progress / 0.5));
-          clone.style.color = progress < 0.55 ? '#fff' : toColor;
-          if (square) square.style.opacity = String(1 - clamp(progress / 0.35));
-        },
-        (clone) => {
-          clone.remove();
-          finished();
-        }
-      );
-    }
-    return () => cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay?.mode]);
-
   useEffect(() => {
     scheduler.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);
 
+  const openFeatured = () => navigate(`/projects/${FEATURED_PROJECT.slug}`, { state: { flight: true } });
+  const glide: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+
   return (
     <div data-experience="cinematic" className="cin-home">
-      <nav ref={skipLinks} className="cin-skip" aria-label="Skip links">
-        <button type="button" onClick={() => jumpTo(FINDAFEW_ROW_T, sectionFocus.work)}>
-          Skip to the projects
-        </button>
-        <button type="button" onClick={() => jumpTo(SKILLS_T, sectionFocus.skills)}>
-          Skip to the skills
-        </button>
-        <button type="button" onClick={() => jumpTo(CONTACT_T, sectionFocus.contact)}>
-          Skip to contact
-        </button>
-      </nav>
+      <SkipLinks ref={skipLinks} onSkip={(target) => skipTo[target]()} />
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
       <div ref={pin} className="cin-home-pin">
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
@@ -583,25 +346,16 @@ export function CinematicHome({
             ref={process}
             onSeek={(T, { behavior }) => seek(T, behavior)}
             invalidate={invalidate}
-            onSelectFindafew={() => navigate('/projects/findafew', { state: { flight: true } })}
+            onSelectFindafew={openFeatured}
           />
-          <Reel
-            ref={reel}
-            onSeek={(T) => seek(T, reducedMotion ? 'auto' : 'smooth')}
-            onOpenFindafew={() => navigate('/projects/findafew', { state: { flight: true } })}
-            invalidate={invalidate}
-          />
+          <Reel ref={reel} onSeek={(T) => seek(T, glide)} onOpenFindafew={openFeatured} invalidate={invalidate} />
           <Hero
             ref={hero}
-            onProjects={(keyboard) =>
-              keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : seek(PROJECTS_T, reducedMotion ? 'auto' : 'smooth')
-            }
+            onProjects={(keyboard) => (keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : seek(PROJECTS_T, glide))}
           />
           <Footer
             ref={footerRef}
-            onSeek={(T, section) =>
-              section ? jumpTo(T, sectionFocus[section]) : seek(T, reducedMotion ? 'auto' : 'smooth')
-            }
+            onSeek={(T, section) => (section ? jumpTo(T, sectionFocus[section]) : seek(T, glide))}
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
           />
         </div>
@@ -628,7 +382,7 @@ export function CinematicHome({
           ref={page}
           scheduler={getScheduler}
           pointer={() => lastClient.current}
-          onClose={() => closeProject.current()}
+          onClose={() => close.current()}
         />
       )}
       {showLoader && (
