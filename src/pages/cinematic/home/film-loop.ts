@@ -10,7 +10,7 @@ export type FilmScheduler = ReturnType<typeof createAnimationScheduler>;
  */
 export function useFilmLoop(reducedMotion: boolean) {
   const schedulerRef = useRef<FilmScheduler | null>(null);
-  const wakeRef = useRef<(() => void) | undefined>();
+  const wakeRef = useRef<(() => void) | undefined>(undefined);
   const reduced = useRef(reducedMotion);
   useLayoutEffect(() => {
     reduced.current = reducedMotion;

@@ -75,7 +75,7 @@ export interface BackendHandle {
 
 export const Backend = forwardRef<
   BackendHandle,
-  { children: ReactNode; matching: ReactNode; sceneRef: RefObject<HTMLDivElement>; invalidate: () => void }
+  { children: ReactNode; matching: ReactNode; sceneRef: RefObject<HTMLDivElement | null>; invalidate: () => void }
 >(function Backend({ children, matching, sceneRef, invalidate }, ref) {
   const schemaPlane = useRef<SchemaHandle>(null);
   const stackRef = useRef<HTMLDivElement>(null);

@@ -71,7 +71,7 @@ export const ExperienceGate = ({
   const showCinematic = Boolean(
     eligible && preferred === 'cinematic' && route && loaded !== 'failed' && (loaded || physicalMatch)
   );
-  const request = useRef<Promise<LoadResult>>();
+  const request = useRef<Promise<LoadResult> | undefined>(undefined);
 
   useEffect(() => {
     if (!showCinematic || !load || loaded) return;

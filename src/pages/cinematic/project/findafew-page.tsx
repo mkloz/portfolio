@@ -1,7 +1,7 @@
 import './project.css';
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { featureLabels, projectDetails, projectNumbers } from '@/data/cinematic/findafew';
 import { footer } from '@/data/cinematic/home-copy';
@@ -139,9 +139,13 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
     }
   }));
 
+  // Read once, on mount: the page keeps the loop and the pointer it opened with.
+  const takeLoop = useEffectEvent(() => scheduler());
+  const openingPointer = useEffectEvent(() => pointer());
+
   useLayoutEffect(() => {
     const view = root.current;
-    const loop = scheduler();
+    const loop = takeLoop();
     if (!view || !loop) return;
     const state = scene.current;
     const measurer = document.createElement('canvas').getContext('2d');
@@ -308,7 +312,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       });
     }
     // The cursor starts where the pointer was when the page opened.
-    const start = pointer();
+    const start = openingPointer();
     if (start) {
       placeDotCursor(state.cursor, start);
       if (dotBox.current) dotBox.current.style.opacity = '1';
@@ -320,9 +324,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       view.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', size);
     };
-    // Mount once; props are read through refs and stable callbacks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [scene]);
 
   const onStagePointer = (event: ReactPointerEvent) => {
     const geometry = scene.current.geometry;

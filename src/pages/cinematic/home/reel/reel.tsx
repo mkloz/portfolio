@@ -412,7 +412,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               {[0, 1, 2].map((level) => (
                 <div className={`reel-layer reel-layer-${level}`} key={level}>
                   <img src={cinematicImages.reel[(i - 1) * 2].src} alt={level === 0 ? `${row[0]} screen` : ''} />
-                  <img className="c" src={cinematicImages.reel[(i - 1) * 2 + 1].src} alt="" />
+                  <img className="c" src={cinematicImages.reel[(i - 1) * 2 + 1].src} alt="" fetchPriority="low" />
                   <div className="vig" />
                 </div>
               ))}

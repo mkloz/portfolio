@@ -51,6 +51,21 @@ test.describe('the simple version on a phone', () => {
     test(name, async ({ page }) => {
       await page.goto(path);
       await page.waitForTimeout(3_500);
+      // Lazy pictures load only near the screen, so walk the page as a visitor would, then wait for them.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) {
+          scrollTo(0, y);
+          await new Promise((settle) => setTimeout(settle, 80));
+        }
+        scrollTo(0, 0);
+      });
+      // Pictures in hidden panels never load, so only those on show count.
+      await page.waitForFunction(
+        () => [...document.images].every((image) => image.complete || !image.checkVisibility()),
+        undefined,
+        { timeout: 15_000 }
+      );
+      await page.waitForTimeout(500);
       await match(page, name, true);
     });
   }

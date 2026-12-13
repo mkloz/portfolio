@@ -11,7 +11,7 @@ const CLOSING_WORDS = ['Have', 'something', 'to', 'build?'];
 
 export const Contact = () => {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'fallback'>('idle');
-  const copyTimerRef = useRef<number>();
+  const copyTimerRef = useRef<number | undefined>(undefined);
   const contact = PersonalService.getContactInfo();
   const social = PersonalService.getSocialLinks();
   const highestPriorityProject = projectSummaries[0];

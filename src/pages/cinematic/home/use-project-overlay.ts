@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
@@ -103,8 +103,15 @@ export function useProjectOverlay({
     };
   }, [loading]);
 
+  // The flights run on each change of mode, and read the rest as it stands then.
+  const mode = overlay?.mode;
+  const flies = useEffectEvent(() => overlay?.flight ?? false);
+  const opening = useEffectEvent(() => onOpening());
+  const toRow = useEffectEvent(() => showRow());
+  const closed = useEffectEvent(() => onClosed());
+
   useLayoutEffect(() => {
-    if (!overlay || overlay.mode === 'open') return;
+    if (!mode || mode === 'open') return;
     const pageRoot = page.current?.root();
     const title = page.current?.title();
     const reelTitle = reel.current?.title(FEATURED_PROJECT.reelRow) ?? null;
@@ -113,12 +120,12 @@ export function useProjectOverlay({
     const reduced = reducedMotion.current;
     let cancel = () => {};
 
-    if (overlay.mode === 'opening') {
+    if (mode === 'opening') {
       const opened = () => {
         setOverlay({ mode: 'open', flight: false });
         requestAnimationFrame(() => page.current?.focusBack(keyboard));
       };
-      onOpening();
+      opening();
       const source = reelTitle ? textBox(reelTitle) : null;
       const onScreen =
         !!source &&
@@ -127,7 +134,7 @@ export function useProjectOverlay({
         source.top + source.height > 0 &&
         source.top < innerHeight &&
         shownOpacity(reelTitle) > 0.5;
-      if (reduced || !overlay.flight) {
+      if (reduced || !flies()) {
         pageRoot.style.opacity = '1';
         opened();
       } else if (!onScreen || !source || !title || !reelTitle) {
@@ -167,12 +174,12 @@ export function useProjectOverlay({
     const from = nameShown && title ? textBox(title.glyphs) : null;
     // The scroll lock goes first, so the film can be scrolled to the row.
     delete document.documentElement.dataset.projectOpen;
-    showRow();
+    toRow();
     const finished = () => {
       if (reelTitle) reelTitle.style.visibility = '';
       setOverlay(null);
       focusWhenReady(() => reel.current?.link(FEATURED_PROJECT.reelRow));
-      onClosed();
+      closed();
     };
     const target = reelTitle ? textBox(reelTitle) : null;
     if (reduced) finished();
@@ -200,9 +207,7 @@ export function useProjectOverlay({
       );
     }
     return () => cancel();
-    // Runs on each change of mode; the page, the reel and the callbacks are read as they stand then.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlay?.mode]);
+  }, [mode, page, reel, reducedMotion]);
 
   return { overlay, overlayRef, close };
 }

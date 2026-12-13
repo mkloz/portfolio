@@ -1,7 +1,7 @@
 import '@/assets/cinematic/fonts/runtime.css';
 import './home.css';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
@@ -159,11 +159,20 @@ export function CinematicHome({
     onDone: () => setShowLoader(false)
   });
 
+  // The film's effect mounts once; through these it reaches the latest loop, scroll spring and loader.
+  const sharedLoop = useEffectEvent(() => getScheduler());
+  const restSpring = useEffectEvent(() => restScroll());
+  const advanceSpring = useEffectEvent((dt: number, rm: boolean) => advanceScroll(dt, rm));
+  const startLoader = useEffectEvent(() => handoff.start());
+  const paintLoader = useEffectEvent((now: number, rm: boolean) => handoff.paint(now, rm));
+  const introNow = useEffectEvent(() => handoff.heroIntro());
+  const remeasureLoader = useEffectEvent(() => handoff.remeasure());
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.experience = 'cinematic';
     const releaseScroll = restoreHomeScroll();
-    restScroll();
+    restSpring();
 
     const measure = () => {
       geometry.current = viewportGeometry();
@@ -174,29 +183,29 @@ export function CinematicHome({
       invalidate();
     };
     measure();
-    const cancelAssets = handoff.start();
+    const cancelAssets = startLoader();
 
-    const loop = getScheduler();
+    const loop = sharedLoop();
     const pointerCursor = (cursor.current = createHomeCursor(dot.current, ring.current));
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
-      const loading = handoff.paint(now, rm);
+      const loading = paintLoader(now, rm);
       // The home film sits still under an open project page.
       if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
-      const { target: targetUnits, units } = advanceScroll(dt, rm);
+      const { target: targetUnits, units } = advanceSpring(dt, rm);
       const frame = frameAt(timing, targetUnits, units);
       const pointerMoving = followHomePointer(pointer.current, dt, rm);
       if (spot.current) {
         spot.current.style.opacity = (easeSegment(frame.t, SPOT_IN) * (1 - easeSegment(frame.t, SPOT_OUT))).toFixed(3);
       }
-      hero.current?.paint(frame, handoff.heroIntro());
+      hero.current?.paint(frame, introNow());
       const reelPaint = reel.current?.paint(frame);
       const processDemand = process.current?.paint(frame, reelPaint?.process);
       const skillsDemand = skills.current?.paint(frame);
       footerRef.current?.paint(frame);
       const ringMoving = pointerCursor.step(dt, rm);
 
-      const started = handoff.heroIntro().startedAt;
+      const started = introNow().startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
       const scrolling = units !== targetUnits;
       const busy = loading || introPlaying || reelPaint?.active || scrolling || pointerMoving || ringMoving;
@@ -236,7 +245,7 @@ export function CinematicHome({
     void document.fonts?.ready.then(() => {
       if (!live) return;
       measure();
-      handoff.remeasure();
+      remeasureLoader();
     });
 
     return () => {
@@ -255,9 +264,7 @@ export function CinematicHome({
       delete root.dataset.experience;
       delete root.dataset.projectOpen;
     };
-    // Mount once; the loader and the reduced-motion preference are read through refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [invalidate, overlayRef, reduced, schedulerRef, wakeRef]);
 
   // While the loader plays or a project page is open, nothing behind them takes focus or clicks, and the page
   // itself waits for the loader.

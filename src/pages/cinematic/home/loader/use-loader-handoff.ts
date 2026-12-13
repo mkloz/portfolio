@@ -9,7 +9,7 @@ import type { LoaderHandle } from './loader';
 const HERO_INTRO_DELAY_MS = 40;
 
 interface LoaderHandoffOptions {
-  readonly loader: RefObject<LoaderHandle>;
+  readonly loader: RefObject<LoaderHandle | null>;
   /** Whether the loader shows; it does not under reduced motion. */
   readonly showLoader: boolean;
   /** Where the loader should land, with the hero painted at this point of its intro. */

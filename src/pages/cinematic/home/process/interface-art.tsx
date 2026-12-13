@@ -156,6 +156,7 @@ function Photos({
         alt=""
         className="c"
         loading={tint.loading}
+        fetchPriority="low"
         decoding="async"
         style={style}
       />

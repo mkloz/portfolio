@@ -1,17 +1,18 @@
 // Fails the release gate when what a visitor downloads first grows past its budget.
 // Scripts and stylesheets count gzipped at level 9, as a CDN would serve them; pictures count at their own size,
-// since they are already compressed. Budgets sit about 10% above the sizes measured on 12 Dec 2026 (the pictures:
-// 13 Dec 2026), so ordinary changes pass and a real jump does not.
+// since they are already compressed. Budgets sit about 10% above the sizes measured on 13 Dec 2026, so ordinary
+// changes pass and a real jump does not. The entry script went from 88 KB to 106 KB with React 19, whose runtime
+// is about 22 KB larger gzipped; Vite 8 took the animated version's script from 73 KB to 70 KB.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const DIST = 'dist';
 const BUDGET_KB = {
-  'entry script': 97,
+  'entry script': 117,
   'entry stylesheet': 22,
-  'animated version script': 80,
-  'animated version stylesheet': 13,
+  'animated version script': 77,
+  'animated version stylesheet': 12,
   'animated version pictures': 560
 };
 
