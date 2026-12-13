@@ -2,143 +2,164 @@ export type CinematicAssetRole =
   'hero-portrait' | 'footer-portrait' | 'grain' | 'findafew-card' | 'reel-project' | 'findafew-loader';
 
 export interface CinematicImageAsset {
+  /** The file to load: the AVIF where the browser decodes AVIF, otherwise the fallback. */
   readonly src: string;
+  /** The prototype's dimensions, which the layout's aspect ratios use; the files may be smaller. */
   readonly width: number;
   readonly height: number;
   readonly role: CinematicAssetRole;
   readonly loading: 'eager' | 'lazy';
 }
 
-// Import this module only from the lazy cinematic entry. Values mirror prototype intrinsic dimensions.
+// A 1×1 AVIF. If the browser decodes it, the film loads the AVIF files.
+const AVIF_PROBE =
+  'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAQAAAAEAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAKW1kYXQSAAoIGAAGiAhoNCAyExlHh4Yhh5555oAAAJBAyRxhQr4=';
+let avif = false;
+let settled: Promise<void> | undefined;
+
+/** Decide once whether the film's pictures load as AVIF; call before the film first renders. */
+export const settleImageFormat = (): Promise<void> =>
+  (settled ??= new Promise<void>((resolve) => {
+    const probe = new Image();
+    probe.src = AVIF_PROBE;
+    probe.decode().then(
+      () => {
+        avif = true;
+        resolve();
+      },
+      () => resolve()
+    );
+  }));
+
+interface PictureFiles extends Omit<CinematicImageAsset, 'src'> {
+  readonly avif?: string;
+  readonly fallback: string;
+}
+const picture = ({ avif: avifSrc, fallback, ...asset }: PictureFiles): CinematicImageAsset => ({
+  ...asset,
+  get src() {
+    return avifSrc && avif ? avifSrc : fallback;
+  }
+});
+const reel = (avifSrc: string, fallback: string, width: number, height: number) =>
+  picture({ avif: avifSrc, fallback, width, height, role: 'reel-project', loading: 'lazy' });
+const card = (avifSrc: string, fallback: string, width: number) =>
+  picture({ avif: avifSrc, fallback, width, height: 306, role: 'findafew-card', loading: 'lazy' });
+
+// Import this module only from the lazy cinematic entry. Dimensions mirror the prototype's.
 export const cinematicImages = {
-  heroPortrait: {
-    src: new URL('./images/portrait.jpg', import.meta.url).href,
+  heroPortrait: picture({
+    avif: new URL('./images/portrait.avif', import.meta.url).href,
+    fallback: new URL('./images/portrait.webp', import.meta.url).href,
     width: 480,
     height: 678,
     role: 'hero-portrait',
     loading: 'eager'
-  },
-  footerPortrait: {
-    src: new URL('./images/me-cut.webp', import.meta.url).href,
+  }),
+  footerPortrait: picture({
+    fallback: new URL('./images/me-cut.webp', import.meta.url).href,
     width: 832,
     height: 900,
     role: 'footer-portrait',
     loading: 'lazy'
-  },
-  grain: {
-    src: new URL('./images/grain.png', import.meta.url).href,
+  }),
+  grain: picture({
+    fallback: new URL('./images/grain.webp', import.meta.url).href,
     width: 256,
     height: 256,
     role: 'grain',
     loading: 'eager'
-  },
-  findafewLoader: {
-    src: new URL('./images/ff/findafew.webp', import.meta.url).href,
+  }),
+  findafewLoader: picture({
+    avif: new URL('./images/ff/findafew.avif', import.meta.url).href,
+    fallback: new URL('./images/ff/findafew.webp', import.meta.url).href,
     width: 1440,
     height: 810,
     role: 'findafew-loader',
     loading: 'lazy'
-  },
+  }),
   findafewCards: [
-    {
-      src: new URL('./images/ff-card1.jpg', import.meta.url).href,
-      width: 834,
-      height: 306,
-      role: 'findafew-card',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/ff-card1-c.jpg', import.meta.url).href,
-      width: 834,
-      height: 306,
-      role: 'findafew-card',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/ff-card2.jpg', import.meta.url).href,
-      width: 590,
-      height: 306,
-      role: 'findafew-card',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/ff-card2-c.jpg', import.meta.url).href,
-      width: 590,
-      height: 306,
-      role: 'findafew-card',
-      loading: 'lazy'
-    }
+    card(
+      new URL('./images/ff-card1.avif', import.meta.url).href,
+      new URL('./images/ff-card1.webp', import.meta.url).href,
+      834
+    ),
+    card(
+      new URL('./images/ff-card1-c.avif', import.meta.url).href,
+      new URL('./images/ff-card1-c.webp', import.meta.url).href,
+      834
+    ),
+    card(
+      new URL('./images/ff-card2.avif', import.meta.url).href,
+      new URL('./images/ff-card2.webp', import.meta.url).href,
+      590
+    ),
+    card(
+      new URL('./images/ff-card2-c.avif', import.meta.url).href,
+      new URL('./images/ff-card2-c.webp', import.meta.url).href,
+      590
+    )
   ],
   reel: [
-    {
-      src: new URL('./images/uevent-app.jpg', import.meta.url).href,
-      width: 960,
-      height: 565,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/c-uevent.jpg', import.meta.url).href,
-      width: 960,
-      height: 565,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/webster-app.jpg', import.meta.url).href,
-      width: 960,
-      height: 511,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/c-webster.jpg', import.meta.url).href,
-      width: 960,
-      height: 511,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/chronos-app.jpg', import.meta.url).href,
-      width: 960,
-      height: 566,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/c-chronos.jpg', import.meta.url).href,
-      width: 960,
-      height: 566,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/usof-app.jpg', import.meta.url).href,
-      width: 960,
-      height: 665,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/c-usof.jpg', import.meta.url).href,
-      width: 960,
-      height: 665,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/citywheels-app.jpg', import.meta.url).href,
-      width: 680,
-      height: 472,
-      role: 'reel-project',
-      loading: 'lazy'
-    },
-    {
-      src: new URL('./images/c-citywheels.jpg', import.meta.url).href,
-      width: 680,
-      height: 472,
-      role: 'reel-project',
-      loading: 'lazy'
-    }
+    reel(
+      new URL('./images/uevent-app.avif', import.meta.url).href,
+      new URL('./images/uevent-app.webp', import.meta.url).href,
+      960,
+      565
+    ),
+    reel(
+      new URL('./images/c-uevent.avif', import.meta.url).href,
+      new URL('./images/c-uevent.webp', import.meta.url).href,
+      960,
+      565
+    ),
+    reel(
+      new URL('./images/webster-app.avif', import.meta.url).href,
+      new URL('./images/webster-app.webp', import.meta.url).href,
+      960,
+      511
+    ),
+    reel(
+      new URL('./images/c-webster.avif', import.meta.url).href,
+      new URL('./images/c-webster.webp', import.meta.url).href,
+      960,
+      511
+    ),
+    reel(
+      new URL('./images/chronos-app.avif', import.meta.url).href,
+      new URL('./images/chronos-app.webp', import.meta.url).href,
+      960,
+      566
+    ),
+    reel(
+      new URL('./images/c-chronos.avif', import.meta.url).href,
+      new URL('./images/c-chronos.webp', import.meta.url).href,
+      960,
+      566
+    ),
+    reel(
+      new URL('./images/usof-app.avif', import.meta.url).href,
+      new URL('./images/usof-app.webp', import.meta.url).href,
+      960,
+      665
+    ),
+    reel(
+      new URL('./images/c-usof.avif', import.meta.url).href,
+      new URL('./images/c-usof.webp', import.meta.url).href,
+      960,
+      665
+    ),
+    reel(
+      new URL('./images/citywheels-app.avif', import.meta.url).href,
+      new URL('./images/citywheels-app.webp', import.meta.url).href,
+      680,
+      472
+    ),
+    reel(
+      new URL('./images/c-citywheels.avif', import.meta.url).href,
+      new URL('./images/c-citywheels.webp', import.meta.url).href,
+      680,
+      472
+    )
   ]
 } as const satisfies Record<string, unknown>;

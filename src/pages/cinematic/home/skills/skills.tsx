@@ -184,6 +184,8 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
     let live = true;
     const image = new Image();
     image.decoding = 'async';
+    // It shows only at the end of the film, so the loader's own pictures go first.
+    image.fetchPriority = 'low';
     image.src = cinematicImages.footerPortrait.src;
     image
       .decode()

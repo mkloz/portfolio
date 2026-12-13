@@ -30,13 +30,15 @@
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f2ed" />
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080808" />
-  <link rel="preload" href="/fonts/cabinet-800.woff2" as="font" type="font/woff2" crossorigin />
+  <!-- Only for visitors the simple site will be shown to: phones, tablets and reduced motion. -->
+  <link rel="preload" href="/fonts/cabinet-800.woff2" as="font" type="font/woff2" crossorigin media="not all and (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine), (prefers-reduced-motion: reduce)" />
   <link
     rel="preload"
     href="/editorial/portrait-screenprint-480.webp"
     as="image"
     type="image/webp"
     data-home-only
+    media="not all and (min-width: 1024px) and (min-height: 600px) and (hover: hover) and (pointer: fine), (prefers-reduced-motion: reduce)"
     fetchpriority="high" />
 </head>
 

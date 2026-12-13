@@ -6,7 +6,7 @@ import { deploymentSteps, frontendTestCounts, pipelineCommands, pipelineGates } 
 import { easeInOutCubic, easeOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 
-import { all, attribute, content, opacity, required, style } from './frame-dom';
+import { all, attribute, content, opacity, required, style } from '../frame-dom';
 
 const BACKEND_TESTS = 1166;
 const COUNTER = new Intl.NumberFormat('en-GB');

@@ -10,6 +10,7 @@ import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib
 import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
+import { style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
 
 const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
@@ -97,7 +98,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
     band = useRef<HTMLDivElement>(null);
   const titles = useRef<(HTMLElement | null)[]>([]),
     links = useRef<(HTMLAnchorElement | null)[]>([]);
-  const state = useRef({ current: -1, previous: -1, since: 0, previousSince: 0, until: 0 });
+  const state = useRef({ current: -1, previous: -1, since: 0, previousSince: 0, until: 0, rowsHidden: false });
   const [menu, setMenu] = useState(-1);
   const nodes = useRef<{
     column: HTMLElement | null;
@@ -268,8 +269,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               ? 0
               : 1 - easeInOutCubic(clamp((now - s.previousSince) / 500))
             : 0;
+      const painted = {
+        process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
+        active: now < s.until && !reducedMotion,
+        row: s.current
+      };
+      const shown = wIn * (1 - wOut);
       if (el) {
-        el.style.opacity = String(wIn * (1 - wOut));
+        style(el, 'opacity', String(shown));
         el.inert = wIn <= 0.6 || wOut > 0.5;
         const cached = nodes.current;
         if (!cached)
@@ -278,10 +285,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             active: false,
             row: s.current
           };
+        // While the reel is hidden, its rows keep what they last showed; the frame it shows again repaints them.
+        const hidden = shown === 0;
+        if (hidden && s.rowsHidden) return painted;
+        s.rowsHidden = hidden;
         const { column } = cached;
-        if (column) column.style.transform = `translateY(${(-72 * (f - 1)).toFixed(2)}px)`;
+        if (column) style(column, 'transform', `translateY(${(-72 * (f - 1)).toFixed(2)}px)`);
         cached.chrome.forEach((node) => {
-          node.style.opacity = String(1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3));
+          style(node, 'opacity', String(1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3)));
         });
         cached.rows.forEach((row, i) => {
           const d = i - cursor,
@@ -292,20 +303,29 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           if (image) {
             const dr = reelDrum(d);
             const y = Math.floor(Number((dr.y - 118).toFixed(1)) * 64) / 64;
-            image.style.transform = dr.angle
-              ? `translateY(${y - 332}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg)`
-              : 'none';
-            image.style.zIndex = String(20 - Math.round(ad * 4));
-            image.style.opacity = String(
-              (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) * (1 - segmentProgress(ad, 2.15, 2.9))
+            style(
+              image,
+              'transform',
+              dr.angle
+                ? `translateY(${y - 332}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg)`
+                : 'none'
+            );
+            style(image, 'zIndex', String(20 - Math.round(ad * 4)));
+            style(
+              image,
+              'opacity',
+              String(
+                (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
+                  (1 - segmentProgress(ad, 2.15, 2.9))
+              )
             );
             const blur = Math.max(0, (ad - 1.1) * 5);
-            if (layers[1]) layers[1].style.opacity = String(clamp(blur / 4.5));
-            if (layers[2]) layers[2].style.opacity = String(clamp((blur - 4.5) / 4.5));
-            if (dim) dim.style.opacity = String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3)));
-            image.style.pointerEvents = wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none';
+            if (layers[1]) style(layers[1], 'opacity', String(clamp(blur / 4.5)));
+            if (layers[2]) style(layers[2], 'opacity', String(clamp((blur - 4.5) / 4.5)));
+            if (dim) style(dim, 'opacity', String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3))));
+            style(image, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
             colors.forEach((n) => {
-              n.style.opacity = String(colorFor(i));
+              style(n, 'opacity', String(colorFor(i)));
             });
           }
           const textY = Number(
@@ -314,9 +334,9 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           const baseY =
             Math.floor(Number((450 - (23 + (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) * 64) / 64;
           const deltaY = Math.floor(textY * 64) / 64 - baseY;
-          text.style.transform = deltaY ? `translateY(${deltaY}px)` : 'none';
-          text.style.opacity = String(1 - segmentProgress(ad, 1.4, 2));
-          text.style.pointerEvents = wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none';
+          style(text, 'transform', deltaY ? `translateY(${deltaY}px)` : 'none');
+          style(text, 'opacity', String(1 - segmentProgress(ad, 1.4, 2)));
+          style(text, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
           const lit =
             i === s.current
               ? reducedMotion
@@ -329,12 +349,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 : 0;
           const tc = Math.round(lerp(78, 255, lit)),
             yc = Math.round(lerp(58, 140, lit));
-          if (title) title.style.opacity = String(tc / 255);
-          if (year) year.style.opacity = String(yc / 255);
+          if (title) style(title, 'opacity', String(tc / 255));
+          if (year) style(year, 'opacity', String(yc / 255));
           const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
           words.forEach((word, j) => {
-            word.style.opacity = String(
-              i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q
+            style(
+              word,
+              'opacity',
+              String(i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
             );
           });
           actions.forEach((action, j) => {
@@ -344,18 +366,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                   ? 1
                   : clamp((now - s.since - words.length * 32 - 140 - j * 80) / 420)
                 : q;
-            action.style.opacity = String(shown);
-            action.style.visibility = shown > 0.002 ? 'visible' : 'hidden';
+            style(action, 'opacity', String(shown));
+            style(action, 'visibility', shown > 0.002 ? 'visible' : 'hidden');
             action.inert = shown <= 0.002;
           });
           if (act) act.inert = i !== s.current || wIn <= 0.6 || wOut > 0.5;
         });
       }
-      return {
-        process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
-        active: now < s.until && !reducedMotion,
-        row: s.current
-      };
+      return painted;
     }
   }));
   const openOrSeek = (i: number) => {

@@ -8,8 +8,8 @@ import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 
+import { opacity, style } from '../frame-dom';
 import { Backend, type BackendHandle } from './backend';
-import { opacity, style } from './frame-dom';
 import { inRect, WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
 import { Interface, type InterfaceHandle } from './interface';
 import { Matching, type MatchingHandle } from './matching';

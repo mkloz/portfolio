@@ -9,6 +9,8 @@ import { clamp, easeInOutCubic, easeOutCubic, easeSegment, lerp, segmentProgress
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
+import { style } from '../frame-dom';
+
 export interface HeroIntro {
   /** null holds the intro, while a negative time shows it settled. */
   readonly startedAt: number | null;
@@ -104,9 +106,13 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         nodes.letters.forEach((letter, i) => {
           const dx = (pointer.stage.x - (letterCenters.current[i] ?? 720)) / 150;
           const lift = hover * -8 * Math.exp(-(dx ** 2)) * (pointer.stage.y < 360 ? 1 : 0.45);
-          letter.style.transform = `translateY(${(-112 * easeInOutCubic(clamp(up * 2.2 - i * 0.07)) + lift + (1 - enter(i * 42, 820)) * 112).toFixed(2)}%)`;
+          style(
+            letter,
+            'transform',
+            `translateY(${(-112 * easeInOutCubic(clamp(up * 2.2 - i * 0.07)) + lift + (1 - enter(i * 42, 820)) * 112).toFixed(2)}%)`
+          );
         });
-        nodes.name.style.opacity = up < 1 ? '1' : '0';
+        style(nodes.name, 'opacity', up < 1 ? '1' : '0');
 
         const bio = 1 - easeSegment(t, HOME_TIMELINE.bioOut);
         const handed = intro.handedAt === undefined || now >= intro.handedAt || reducedMotion ? 1 : 0;
@@ -117,8 +123,8 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           const px = isMark ? -pointer.smoothed.x * 9 * hover : 0;
           const py = -16 * (1 - bio) + (isMark ? -pointer.smoothed.y * 5 * hover : 0) + (own ? 0 : (1 - progress) * 22);
           const opacity = Math.round(bio * progress * 1000) / 1000;
-          bit.style.opacity = String(opacity);
-          bit.style.transform = `translate(${px.toFixed(2)}px,${py.toFixed(2)}px)`;
+          style(bit, 'opacity', String(opacity));
+          style(bit, 'transform', `translate(${px.toFixed(2)}px,${py.toFixed(2)}px)`);
           if (index === 0) {
             const inert = opacity <= 0.002;
             if (bit.inert !== inert) bit.inert = inert;
@@ -141,8 +147,12 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           tilt > 0
             ? ` perspective(700px) rotateX(${(-dy * 11 * tilt).toFixed(2)}deg) rotateY(${(dx * 13 * tilt).toFixed(2)}deg)`
             : '';
-        portrait.style.transform = `translate(${x + width / 2}px,${y + height / 2 + Number(((1 - entry) * 34).toFixed(1))}px) scale(${(0.9 + 0.1 * entry).toFixed(3)})${tiltTransform} translate(${-width / 2}px,${-height / 2}px) scale(${width / CARD_START.width},${height / CARD_START.height})`;
-        portrait.style.opacity = String(Math.round(opacity * 1000) / 1000);
+        style(
+          portrait,
+          'transform',
+          `translate(${x + width / 2}px,${y + height / 2 + Number(((1 - entry) * 34).toFixed(1))}px) scale(${(0.9 + 0.1 * entry).toFixed(3)})${tiltTransform} translate(${-width / 2}px,${-height / 2}px) scale(${width / CARD_START.width},${height / CARD_START.height})`
+        );
+        style(portrait, 'opacity', String(Math.round(opacity * 1000) / 1000));
 
         // Fit the intrinsic photo inside the border, then snap its painted box the
         // way the prototype's object-fit image does before the stage is scaled.
@@ -159,23 +169,30 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const top = snap ? Math.round(paintedY) : paintedY;
         const right = snap ? Math.round(paintedX + asset.width * cover) : paintedX + asset.width * cover;
         const bottom = snap ? Math.round(paintedY + asset.height * cover) : paintedY + asset.height * cover;
-        nodes.photoClip.style.transform = `translate(${((clipX - x) * CARD_START.width) / width}px,${((clipY - y) * CARD_START.height) / height}px) scale(${iw / width},${ih / height})`;
+        style(
+          nodes.photoClip,
+          'transform',
+          `translate(${((clipX - x) * CARD_START.width) / width}px,${((clipY - y) * CARD_START.height) / height}px) scale(${iw / width},${ih / height})`
+        );
         const px = ((left - clipX) * CARD_START.width) / iw;
         const py = ((top - clipY) * CARD_START.height) / ih;
         const sx = ((right - left) * CARD_START.width) / (asset.width * iw);
         const sy = ((bottom - top) * CARD_START.height) / (asset.height * ih);
-        nodes.photo.style.transform = `translate(${px}px,${py}px) scale(${sx},${sy})`;
-        nodes.photo.style.opacity = String(Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000);
+        style(nodes.photo, 'transform', `translate(${px}px,${py}px) scale(${sx},${sy})`);
+        style(nodes.photo, 'opacity', String(Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000));
         const edgeOpacity = (0.11 * segmentProgress(t, 0.5, 0.9)).toFixed(3);
         nodes.edges.forEach((edge, i) => {
-          edge.style.opacity = edgeOpacity;
+          style(edge, 'opacity', edgeOpacity);
           if (edgeOpacity !== '0.000') {
-            edge.style.transform =
-              i < 2 ? `scaleY(${CARD_START.height / height})` : `scaleX(${CARD_START.width / width})`;
+            style(
+              edge,
+              'transform',
+              i < 2 ? `scaleY(${CARD_START.height / height})` : `scaleX(${CARD_START.width / width})`
+            );
           }
         });
         // Counter-scale the grid so its 24px pitch remains steady while the window grows.
-        nodes.grid.style.transform = `scale(${CARD_START.width / width},${CARD_START.height / height})`;
+        style(nodes.grid, 'transform', `scale(${CARD_START.width / width},${CARD_START.height / height})`);
 
         const near = pointer.on && Math.hypot(pointer.stage.x - CARD_CENTER.x, pointer.stage.y - CARD_CENTER.y) < 300;
         if (near && tilt > 0.5) {
@@ -185,9 +202,13 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           const halfWidth = CARD_START.width / 2;
           const halfHeight = CARD_START.height / 2;
           const radius = Math.hypot(halfWidth + Math.abs(gx), halfHeight + Math.abs(gy));
-          nodes.glare.style.transform = `translate(${gx}px,${gy}px) scale(${radius / Math.hypot(halfWidth, halfHeight)})`;
+          style(
+            nodes.glare,
+            'transform',
+            `translate(${gx}px,${gy}px) scale(${radius / Math.hypot(halfWidth, halfHeight)})`
+          );
         }
-        nodes.glare.style.opacity = near && tilt > 0.5 ? '1' : '0';
+        style(nodes.glare, 'opacity', near && tilt > 0.5 ? '1' : '0');
       }
     }),
     []

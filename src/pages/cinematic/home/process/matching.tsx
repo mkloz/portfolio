@@ -11,7 +11,7 @@ import { clientToStage } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
-import { attribute, content, opacity, required, resizeCanvas, style } from './frame-dom';
+import { attribute, content, opacity, required, resizeCanvas, style } from '../frame-dom';
 import { WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from './geometry';
 import { drawMatchGrid, type GridPaint, hitPair, type PairHit } from './match-grid';
 

@@ -5,7 +5,7 @@ import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
-import { all, attribute, content, opacity, required, style } from './frame-dom';
+import { all, attribute, content, opacity, required, style } from '../frame-dom';
 import {
   coreTables,
   inRect,

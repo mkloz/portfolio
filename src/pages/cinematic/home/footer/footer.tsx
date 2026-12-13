@@ -9,7 +9,7 @@ import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/e
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
-import { opacity, style } from '../process/frame-dom';
+import { opacity, style } from '../frame-dom';
 
 // Where each "On this page" link lands, in outer scene time (the prototype's GO table).
 const SECTION_TIME = { process: 1.3, work: 9.2, skills: 13.9, top: 0 } as const;

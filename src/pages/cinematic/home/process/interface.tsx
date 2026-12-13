@@ -7,8 +7,8 @@ import { clamp, easeInOutCubic, easeOutCubic, easeSegment, lerp, segmentProgress
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
 
+import { all, attribute, content, opacity, required, style } from '../frame-dom';
 import type { StackPaint } from './backend';
-import { all, attribute, content, opacity, required, style } from './frame-dom';
 import { WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
 import { Icon } from './icons';
 import { InterfaceArtwork } from './interface-art';

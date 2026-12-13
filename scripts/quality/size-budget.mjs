@@ -1,6 +1,7 @@
 // Fails the release gate when what a visitor downloads first grows past its budget.
-// Sizes are gzipped at level 9, as a CDN would serve them; budgets sit about 10% above the sizes measured on
-// 12 Dec 2026, so ordinary changes pass and a real jump does not.
+// Scripts and stylesheets count gzipped at level 9, as a CDN would serve them; pictures count at their own size,
+// since they are already compressed. Budgets sit about 10% above the sizes measured on 12 Dec 2026 (the pictures:
+// 13 Dec 2026), so ordinary changes pass and a real jump does not.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -10,7 +11,8 @@ const BUDGET_KB = {
   'entry script': 97,
   'entry stylesheet': 22,
   'animated version script': 80,
-  'animated version stylesheet': 13
+  'animated version stylesheet': 13,
+  'animated version pictures': 560
 };
 
 const read = (file) => readFileSync(join(DIST, file));
@@ -28,13 +30,21 @@ const files = {
   'animated version stylesheet': animated('.css')
 };
 
+// The animated version's pictures are its AVIF files; browsers without AVIF get the WebP fallbacks instead.
+const pictures = assets.filter((file) => file.endsWith('.avif'));
+const measured = Object.entries(files).map(([label, file]) => [label, file, file ? gzipKb(file) : 0]);
+measured.push([
+  'animated version pictures',
+  pictures.length ? `${pictures.length} AVIF files` : undefined,
+  pictures.reduce((sum, file) => sum + read(file).length / 1024, 0)
+]);
+
 let over = false;
-for (const [label, file] of Object.entries(files)) {
+for (const [label, file, size] of measured) {
   if (!file) {
     console.error(`Size budget: could not find the ${label} in ${DIST}/. Build first.`);
     process.exit(1);
   }
-  const size = gzipKb(file);
   const budget = BUDGET_KB[label];
   const fits = size <= budget;
   over ||= !fits;

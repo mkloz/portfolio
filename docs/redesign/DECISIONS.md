@@ -4,6 +4,19 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 13 Dec 2026: Phase 5 of the polish plan (performance)
+
+| Decision | Reason | Source |
+|---|---|---|
+| The animated version's pictures are AVIF with a WebP fallback. The reel screenshots are 720 px wide, about twice the 342 px they are shown at on a 1440 px window (AVIF quality 65, WebP 85); the Findafew cards keep their size (AVIF 65, WebP 85); the hero portrait keeps its 480 px, since it is shown enlarged, at AVIF 80 and WebP 90; the Findafew loader picture gets an AVIF (65) with its WebP as fallback. The grain stays one WebP (90), because AVIF smears noise, and the footer cut-out is unchanged, because AVIF saves nothing on it. Encoded with Pillow 13, AVIF speed 4. The originals are removed and stay in the git history. | Desktop first load 1,587 KB to 965 KB, pictures 1,219 KB to 616 KB. At three times zoom the AVIF and the original cannot be told apart; the screens match within the usual noise. | Polish plan |
+| The format is chosen once: while the animated code loads, the browser decodes a 1×1 AVIF, and every picture then gives the AVIF or the fallback. | Some pictures are drawn on canvas or set as a CSS background, where `<picture>` cannot choose; one decision covers all of them. | Polish plan |
+| The picture files written to the user's machine carry a C2PA content-credentials manifest saying Claude provided them, about 5.8 KB each (about 85 KB of the first load). They are kept. | Removing provenance labels is the owner's call, not the tool's; the page meets the 1 MB goal with them. | Polish plan |
+| The Cabinet 800 font and screen-print portrait preloads apply only where the simple site starts: the gate's own capability query, negated, or reduced motion. | The animated version downloaded 105 KB it never shows. A desktop visitor who chose the simple version loses only the head start. | Polish plan |
+| Left as they are: Cabinet 400 still loads on desktop (20 KB), because the simple site's stylesheet sets it on `body`; the project summaries (about 1.5 KB gzipped) stay in the entry script for the shell, as the full records already load with their routes; the simple site's stylesheet is not split. | Each would cost the simple site a risky style change or phones an extra request for a small saving. | Polish plan |
+| The loader already waits only for what its first screen shows (its landing picture, the portrait, the grain, the seven row pictures and the fonts). The footer cut-out now loads at low priority. Low priority for the reel's colour shots waits for React 19 (Phase 7), as React 18 does not know the `fetchPriority` prop. | Nothing the first screen needs is held up; the rest takes what bandwidth is left. | Polish plan |
+| The reel and hero write their styles through the shared write cache (`home/frame-dom.ts`, moved from `process/`), so unchanged values are not written again, and the reel skips its rows while it is hidden, repainting them on the first frame it shows. | Script time per frame falls 7 to 32% and style recalculation up to 33% across the film, frame counts stay within 5%, and the screens match, including returning to the reel and hero after they were hidden. | Polish plan |
+| The size budget gains the animated version's pictures (560 KB; 505.6 KB today, including the manifests). The script and stylesheet budgets stay, as those sizes barely moved. Lighthouse on the preview and a frame check on a real mid-range laptop wait for a preview deploy. | The pictures were the bulk of the first load and had no guard. | Polish plan |
+
 ## 13 Dec 2026: Phase 4 of the polish plan (structure)
 
 | Decision | Reason | Source |

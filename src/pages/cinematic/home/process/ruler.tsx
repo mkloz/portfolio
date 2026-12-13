@@ -15,7 +15,7 @@ import {
 import { HOME_TIMELINE, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
-import { all, attribute, content, opacity, required, style } from './frame-dom';
+import { all, attribute, content, opacity, required, style } from '../frame-dom';
 
 const TRACK_TOP = 250;
 const TRACK_LENGTH = 450;

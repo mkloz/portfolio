@@ -8,6 +8,7 @@ import { STAGE_HEIGHT, STAGE_WIDTH } from '@/lib/cinematic/stage';
 import { HOME_OUTER_FOCUS, HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
+import { all, attribute, opacity, required, resizeCanvas, style } from '../frame-dom';
 import { BackendApiLayer } from './backend-api-layer';
 import { drawConnections, measureBackendFonts } from './backend-connections';
 import {
@@ -20,7 +21,6 @@ import {
   TILE_HEIGHT,
   TILE_WIDTH
 } from './backend-geometry';
-import { all, attribute, opacity, required, resizeCanvas, style } from './frame-dom';
 import { WINDOW_CX, WINDOW_CY, WINDOW_WIDTH } from './geometry';
 import { Schema, type SchemaHandle } from './schema';
 
