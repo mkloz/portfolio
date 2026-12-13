@@ -1,23 +1,17 @@
 import '@/assets/cinematic/fonts/runtime.css';
 import './home.css';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
-import { accessibleSkills } from '@/data/cinematic/home-copy';
-import { normalizeHomePointer } from '@/lib/cinematic/cursor-spring';
-import { dampingFactor, easeSegment } from '@/lib/cinematic/easing';
-import { createAnimationScheduler, type FrameDemand } from '@/lib/cinematic/scheduler';
-import { clientToStage } from '@/lib/cinematic/stage';
+import { easeSegment } from '@/lib/cinematic/easing';
+import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import {
-  advanceHomeScroll,
   HOME_SCROLL_END,
   HOME_SCROLL_UNIT,
   homeLogicalTime,
-  homeSceneToScroll,
-  type HomeScrollState,
   homeScrollToScene,
   homeScrollUnits,
   snapReducedHome
@@ -27,16 +21,20 @@ import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
 import { createHomeCursor, type HomeCursor } from './cursor';
 import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry } from './dom';
+import { useFilmLoop } from './film-loop';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
-import { settleLoaderAssets } from './loader/assets';
-import { type LoaderDestination, resolveLoaderDestination } from './loader/destination';
+import { resolveLoaderDestination } from './loader/destination';
 import { Loader, type LoaderHandle } from './loader/loader';
 import { restoreHomeScroll } from './loader/scroll-restore';
+import { useLoaderHandoff } from './loader/use-loader-handoff';
+import { createHomePointer, followHomePointer, type HomePointer, placeHomePointer } from './pointer';
 import { Process, type ProcessHandle } from './process/process';
 import { Reel, type ReelHandle } from './reel/reel';
 import { Skills, type SkillsHandle } from './skills/skills';
+import { SkillsSummary } from './skills-summary';
 import { SkipLinks, type SkipTarget } from './skip-links';
+import { useHomeScroll } from './use-home-scroll';
 import { useProjectOverlay } from './use-project-overlay';
 
 // Scene times the menus and skip links jump to, in outer scene time.
@@ -48,15 +46,6 @@ const SPOT_IN = [0.5, 1] as const;
 const SPOT_OUT = [8.16, 8.66] as const;
 // The hero's own intro plays for this long once the loader hands over.
 const HERO_INTRO_MS = 1600;
-const HERO_INTRO_DELAY_MS = 40;
-const POINTER_FOLLOW = 5;
-
-interface HomePointer {
-  stage: Point;
-  normalized: Point;
-  smoothed: { x: number; y: number };
-  on: boolean;
-}
 
 export function CinematicHome({
   reducedMotion,
@@ -82,49 +71,20 @@ export function CinematicHome({
   const reel = useRef<ReelHandle>(null);
   const skills = useRef<SkillsHandle>(null);
   const footerRef = useRef<FooterHandle>(null);
+  const loader = useRef<LoaderHandle>(null);
   const dot = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   // Made with the film's loop; the project page hides it as it opens.
   const cursor = useRef<HomeCursor | null>(null);
-  const loader = useRef<LoaderHandle>(null);
   const geometry = useRef(initialGeometry);
-  const scroll = useRef<HomeScrollState>({ units: homeScrollUnits(window.scrollY, 0), velocity: 0 });
-  const pointer = useRef<HomePointer>({
-    stage: { x: 720, y: 450 },
-    normalized: { x: 0, y: 0 },
-    smoothed: { x: 0, y: 0 },
-    on: false
-  });
-  const intro = useRef<HeroIntro>(showLoader ? { startedAt: null, handedAt: Infinity } : { startedAt: -1 });
-  const destination = useRef<LoaderDestination | null>(null);
-  const progress = useRef({ loaded: 0, total: 1 });
-  const wake = useRef<(() => void) | undefined>();
-  const scheduler = useRef<ReturnType<typeof createAnimationScheduler> | null>(null);
-  // One shared loop. Created on first use, because a project page's effects run before the home's own.
-  const getScheduler = () =>
-    (scheduler.current ??= createAnimationScheduler(
-      {
-        now: () => performance.now(),
-        requestFrame: (callback) => window.requestAnimationFrame(callback),
-        cancelFrame: (handle) => window.cancelAnimationFrame(handle),
-        setTimer: (callback, delay) => window.setTimeout(callback, delay),
-        clearTimer: (handle) => window.clearTimeout(handle)
-      },
-      { reducedMotion: reduced.current, visible: !document.hidden }
-    ));
-  const reduced = useRef(reducedMotion);
-  useLayoutEffect(() => {
-    reduced.current = reducedMotion;
-  }, [reducedMotion]);
-  // Stable for children whose effects depend on it.
-  const [invalidate] = useState(() => () => wake.current?.());
-
-  // Put the film on a scene at once, drawn, with the scroll spring at rest.
-  const jumpScroll = (outerTime: number) => {
-    window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
-    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
-    drawNow.current();
-  };
+  const pointer = useRef<HomePointer>(createHomePointer());
+  const { schedulerRef, wakeRef, reduced, invalidate, getScheduler } = useFilmLoop(reducedMotion);
+  const {
+    rest: restScroll,
+    advance: advanceScroll,
+    jump: jumpScroll,
+    seek
+  } = useHomeScroll({ invalidate, draw: () => drawNow.current() });
 
   // Called before the film's own effects, so its layout effects run first, as the close flight needs.
   const { overlay, overlayRef, close } = useProjectOverlay({
@@ -153,11 +113,6 @@ export function CinematicHome({
     };
   };
 
-  const seek = (outerTime: number, behavior: ScrollBehavior) => {
-    window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior });
-    invalidate();
-  };
-
   // From the keyboard: go there at once and put focus inside the section, as the skip links do.
   const sectionFocus: Record<FooterSection | 'contact', () => HTMLElement | null | undefined> = {
     top: () => stage.current?.querySelector<HTMLElement>('.cin-hero-nav a'),
@@ -181,26 +136,33 @@ export function CinematicHome({
     return box ? loaderRect(box, 0) : undefined;
   };
 
-  const resolveDestination = () => {
+  // Where the loader lands, with the hero painted at the given point of its intro.
+  const measureDestination = (heroIntro: HeroIntro) => {
     const units = homeScrollUnits(window.scrollY, 0);
     const frame = frameAt({ now: performance.now(), dt: 0, reducedMotion: reduced.current }, units, units);
-    hero.current?.paint(frame, intro.current);
+    hero.current?.paint(frame, heroIntro);
     const boxes = hero.current?.measure();
     const scale = geometry.current.scale;
-    destination.current = resolveLoaderDestination({
+    return resolveLoaderDestination({
       scene: frame.T,
       geometry: geometry.current,
       hero: boxes ? { rect: loaderRect(boxes.portrait, 2 * scale), mark: loaderRect(boxes.mark, 0) } : undefined,
       projectMark: projectMarkRect()
     });
-    return destination.current;
   };
+  const handoff = useLoaderHandoff({
+    loader,
+    showLoader,
+    measure: measureDestination,
+    invalidate,
+    onDone: () => setShowLoader(false)
+  });
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.experience = 'cinematic';
     const releaseScroll = restoreHomeScroll();
-    scroll.current = { units: homeScrollUnits(window.scrollY, 0), velocity: 0 };
+    restScroll();
 
     const measure = () => {
       geometry.current = viewportGeometry();
@@ -211,49 +173,31 @@ export function CinematicHome({
       invalidate();
     };
     measure();
-    const cancelAssets = showLoader
-      ? settleLoaderAssets(resolveDestination(), (loaded, total) => {
-          progress.current = { loaded, total };
-          invalidate();
-        })
-      : undefined;
+    const cancelAssets = handoff.start();
 
     const loop = getScheduler();
     const pointerCursor = (cursor.current = createHomeCursor(dot.current, ring.current));
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
-      const loading =
-        loader.current?.paint({
-          now,
-          width: innerWidth,
-          height: innerHeight,
-          ...progress.current,
-          reducedMotion: rm
-        }) ?? false;
+      const loading = handoff.paint(now, rm);
       // The home film sits still under an open project page.
       if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
-      const targetUnits = homeScrollUnits(window.scrollY, 0);
-      scroll.current = advanceHomeScroll(scroll.current, targetUnits, dt, rm);
-      const frame = frameAt(timing, targetUnits, scroll.current.units);
-      const point = pointer.current;
-      const follow = rm ? 1 : dampingFactor(dt, POINTER_FOLLOW);
-      point.smoothed.x += (point.normalized.x - point.smoothed.x) * follow;
-      point.smoothed.y += (point.normalized.y - point.smoothed.y) * follow;
+      const { target: targetUnits, units } = advanceScroll(dt, rm);
+      const frame = frameAt(timing, targetUnits, units);
+      const pointerMoving = followHomePointer(pointer.current, dt, rm);
       if (spot.current) {
         spot.current.style.opacity = (easeSegment(frame.t, SPOT_IN) * (1 - easeSegment(frame.t, SPOT_OUT))).toFixed(3);
       }
-      hero.current?.paint(frame, intro.current);
+      hero.current?.paint(frame, handoff.heroIntro());
       const reelPaint = reel.current?.paint(frame);
       const processDemand = process.current?.paint(frame, reelPaint?.process);
       const skillsDemand = skills.current?.paint(frame);
       footerRef.current?.paint(frame);
       const ringMoving = pointerCursor.step(dt, rm);
 
-      const started = intro.current.startedAt;
+      const started = handoff.heroIntro().startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
-      const scrolling = scroll.current.units !== targetUnits;
-      const pointerMoving =
-        Math.abs(point.smoothed.x - point.normalized.x) + Math.abs(point.smoothed.y - point.normalized.y) > 0.001;
+      const scrolling = units !== targetUnits;
       const busy = loading || introPlaying || reelPaint?.active || scrolling || pointerMoving || ringMoving;
       return earliest(busy ? 'active' : undefined, processDemand, skillsDemand);
     };
@@ -261,14 +205,11 @@ export function CinematicHome({
       draw({ now: performance.now(), dt: 0, reducedMotion: reduced.current });
     };
     const registration = loop.register(draw, null);
-    wake.current = registration.invalidate;
+    wakeRef.current = registration.invalidate;
 
     const onPointerMove = (event: PointerEvent) => {
       lastClient.current = { x: event.clientX, y: event.clientY };
-      const point = pointer.current;
-      point.stage = clientToStage(geometry.current, { x: event.clientX, y: event.clientY });
-      point.normalized = normalizeHomePointer(point.stage);
-      point.on = true;
+      placeHomePointer(pointer.current, geometry.current, { x: event.clientX, y: event.clientY });
       if (event.pointerType === 'mouse' && matchMedia('(pointer: fine)').matches) {
         const target = event.target instanceof Element ? event.target : null;
         pointerCursor.move(
@@ -294,15 +235,15 @@ export function CinematicHome({
     void document.fonts?.ready.then(() => {
       if (!live) return;
       measure();
-      if (destination.current) resolveDestination();
+      handoff.remeasure();
     });
 
     return () => {
       live = false;
-      wake.current = undefined;
+      wakeRef.current = undefined;
       registration.dispose();
       loop.dispose();
-      scheduler.current = null;
+      schedulerRef.current = null;
       cancelAssets?.();
       releaseScroll();
       window.removeEventListener('scroll', invalidate);
@@ -327,10 +268,6 @@ export function CinematicHome({
     const pageRoot = page.current?.root();
     if (pageRoot) pageRoot.inert = showLoader;
   }, [showLoader, overlay]);
-
-  useEffect(() => {
-    scheduler.current?.setReducedMotion(reducedMotion);
-  }, [reducedMotion]);
 
   const openFeatured = () => navigate(`/projects/${FEATURED_PROJECT.slug}`, { state: { flight: true } });
   const glide: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
@@ -364,19 +301,7 @@ export function CinematicHome({
       </div>
       <div ref={dot} className="cin-cursor-dot" aria-hidden="true" />
       <div ref={ring} className="cin-cursor-ring" aria-hidden="true" />
-      <section ref={summary} className="cin-sr" aria-label="Skills">
-        <h2>Skills</h2>
-        {accessibleSkills.map(({ name, items }) => (
-          <div key={name}>
-            <h3>{name}</h3>
-            <ul>
-              {items.map((entry) => (
-                <li key={entry}>{entry}</li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
+      <SkillsSummary ref={summary} />
       {overlay && (
         <FindafewPage
           ref={page}
@@ -388,12 +313,9 @@ export function CinematicHome({
       {showLoader && (
         <Loader
           ref={loader}
-          destination={() => destination.current ?? resolveDestination()}
+          destination={handoff.destination}
           onLand={(landed, now) => {
-            intro.current = {
-              startedAt: landed.kind === 'hero' ? now + HERO_INTRO_DELAY_MS : -1,
-              handedAt: now
-            };
+            handoff.land(landed, now);
             if (landed.kind === 'footer') skills.current?.holdPortrait(now);
           }}
           onOpening={(landed, scale) =>
@@ -401,9 +323,7 @@ export function CinematicHome({
           }
           onSettle={() => {
             for (const node of [pin.current, page.current?.root()]) scaleFrom(node, null, 1);
-            if (intro.current.startedAt === null) intro.current = { startedAt: -1 };
-            setShowLoader(false);
-            invalidate();
+            handoff.settle();
           }}
         />
       )}

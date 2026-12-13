@@ -1,23 +1,16 @@
 import './project.css';
 
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { forwardRef, Fragment, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
-import { featureLabels, interestWords, projectDetails, projectNumbers } from '@/data/cinematic/findafew';
+import { featureLabels, projectDetails, projectNumbers } from '@/data/cinematic/findafew';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { advanceCursor, projectPointerTarget } from '@/lib/cinematic/cursor-spring';
-import { clamp, easeInOutCubic, lerp, segmentProgress, snapProgress } from '@/lib/cinematic/easing';
-import { type LogoLayout, prepareLogoLayout } from '@/lib/cinematic/logo/plate-layout';
-import { createLogoPlateCache, drawLogo, type PreparedLogoPlates } from '@/lib/cinematic/logo/plate-renderer';
+import { clamp, segmentProgress, snapProgress } from '@/lib/cinematic/easing';
+import type { LogoLayout } from '@/lib/cinematic/logo/plate-layout';
+import { drawLogo, type PreparedLogoPlates } from '@/lib/cinematic/logo/plate-renderer';
 import { logoHandoff } from '@/lib/cinematic/logo/projection';
-import {
-  createDigitRoll,
-  type DigitRoll,
-  digitStripOffset,
-  ODOMETER_DIGITS,
-  projectOdometerProgress
-} from '@/lib/cinematic/odometer';
 import type { createAnimationScheduler, FrameDemand } from '@/lib/cinematic/scheduler';
 import {
   clientToStage,
@@ -31,60 +24,20 @@ import {
 import { advanceProjectProgress } from '@/lib/cinematic/timeline';
 import type { FrameTiming, Point, StageGeometry } from '@/lib/cinematic/types';
 
-import {
-  buildFeatureCells,
-  FEATURE_MEASURE_FONT,
-  type FeatureCells,
-  featureGrowth,
-  paintFeatures,
-  resetFeatureCells
-} from './features';
-import { buildStreets, paintStreets, streetsFade } from './streets';
+import { createDotCursor, DOT_RADIUS, placeDotCursor, stepDotCursor } from './dot-cursor';
+import { type FeatureCells, featureGrowth, paintFeatures, resetFeatureCells } from './features';
+import { createDigitRolls, DEFAULT_NUMBERS, paintNumbers, S2 } from './numbers';
+import { NumbersFigures } from './numbers-figures';
+import { FACT_HEIGHT, FACTS_BASE, LAST_FACT, type Letter, measureLetters, paintOpening } from './opening';
+import { loadPageFonts, pageStreets, plateCache, type PreparedPage, preparedPage, preparePage } from './prepare';
+import { paintStreets, streetsFade } from './streets';
 
 type Scheduler = ReturnType<typeof createAnimationScheduler>;
 const project = projectDetails.findafew;
-// The last fact, Tests, is the figure that grows into the numbers.
-const lastFact = project.facts.length - 1;
-const DISPLAY = "'Cinematic Anton', sans-serif";
-const TEXT = "'Cinematic DM Sans', sans-serif";
-
-// Stage layout of the opening (the prototype's PJM).
-const FACTS_BASE = 800;
-const FACT_HEIGHT = 58;
-const NAME_BASE = 840;
-const BIG_TOP = 648;
-const FIGURE_SIZE = 172;
-// Section 2, in screens of scroll: the Tests figure flies into the numbers, they roll, leave, then the features grow.
-const S2 = { fly: [0.6, 1.45], out: [2.05, 2.42], in: [2.38, 2.6], grow: [2.5, 4.0] } as const;
-const NUMBERS_BASE = 484;
-const NUMBERS_SCALE = 150 / 172;
-const NUMBERS_LEFT = 72;
-const NUMBERS_WIDTH = 1296;
 // Pointer follow rates per second.
 const TILT_FOLLOW = 5;
 const INTRO_MS = 1100;
 const BUSY_AFTER_POINTER_MS = 900;
-// The few dots of the cursor: their follow rates, offsets from the pointer and radii.
-const DOT_RATE = [30, 16, 11, 8];
-const DOT_OFFSET = [
-  [0, 0],
-  [11, -7],
-  [6, 10],
-  [-9, 8]
-] as const;
-const DOT_RADIUS = [3.4, 2.2, 2.6, 1.8];
-const DOT_SPREAD_OVER_LINKS = 1.9;
-
-interface NumbersLayout {
-  readonly x: readonly number[];
-  readonly width: readonly number[];
-  readonly digitWidth: readonly (readonly number[])[];
-}
-const DEFAULT_NUMBERS: NumbersLayout = {
-  x: [72, 404, 736, 1068],
-  width: [300, 300, 300, 300],
-  digitWidth: projectNumbers.map(([value]) => [...value].map(() => 0))
-};
 
 export interface FindafewPageHandle {
   readonly root: () => HTMLDivElement | null;
@@ -114,51 +67,6 @@ const viewportOf = () => {
   );
 };
 
-interface PreparedPage {
-  readonly layout: LogoLayout;
-  readonly features: FeatureCells;
-  readonly numbers: NumbersLayout;
-}
-
-// What the page draws depends only on its fonts and the stage size, so it is worked out on the first
-// visit and kept: opening the page again goes straight to the first frame.
-let streets: ReturnType<typeof buildStreets> | undefined;
-let prepared: PreparedPage | undefined;
-const plateCache = createLogoPlateCache((width, height) => {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas 2D is unavailable');
-  return { image: canvas, context };
-});
-
-/** Lay out the logo words, the feature cells and the number columns from the loaded fonts. */
-function preparePage(measure: (font: string, text: string) => number): PreparedPage {
-  // The numbers: each column as wide as its figure or caption, the same space between them.
-  const figureFont = `400 ${FIGURE_SIZE}px ${DISPLAY}`;
-  const captionWidth = projectNumbers.map(([, caption]) => measure(`400 19px ${TEXT}`, caption));
-  const width = projectNumbers.map(([value], i) =>
-    Math.ceil(Math.max(measure(figureFont, value) * NUMBERS_SCALE, captionWidth[i]))
-  );
-  const gap = (NUMBERS_WIDTH - width.reduce((a, b) => a + b, 0)) / (projectNumbers.length - 1);
-  let x = NUMBERS_LEFT;
-  const xs = width.map((w) => {
-    const at = Math.round(x);
-    x += w + gap;
-    return at;
-  });
-  return {
-    layout: prepareLogoLayout(interestWords, measure),
-    features: buildFeatureCells(featureLabels, (text) => measure(FEATURE_MEASURE_FONT, text)),
-    numbers: {
-      x: xs,
-      width,
-      digitWidth: projectNumbers.map(([value]) => [...value].map((char) => measure(figureFont, char)))
-    }
-  };
-}
-
 const createScene = () => ({
   ready: false,
   geometry: null as StageGeometry | null,
@@ -173,17 +81,11 @@ const createScene = () => ({
   busyUntil: 0,
   proximity: 0,
   plates: null as PreparedLogoPlates | null,
-  streets: (streets ??= buildStreets()),
+  streets: pageStreets(),
   features: null as FeatureCells | null,
-  letters: [] as { element: HTMLElement; center: number; lift: number }[],
-  rolls: projectNumbers.map(([value], figure) =>
-    [...value].flatMap((char, index) => (/\d/.test(char) ? [createDigitRoll(Number(char), index, figure)] : []))
-  ) as DigitRoll[][],
-  cursor: {
-    at: null as Point | null,
-    wide: false,
-    dots: DOT_RATE.map(() => ({ x: -50, y: -50 }))
-  },
+  letters: [] as Letter[],
+  rolls: createDigitRolls(),
+  cursor: createDotCursor(),
   screens: 0
 });
 
@@ -213,7 +115,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
   const dots = useRef<(HTMLElement | null)[]>([]);
   const dotBox = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const [numbers, setNumbers] = useState(() => prepared?.numbers ?? DEFAULT_NUMBERS);
+  const [numbers, setNumbers] = useState(() => preparedPage()?.numbers ?? DEFAULT_NUMBERS);
   const numbersRef = useRef(numbers);
   useLayoutEffect(() => {
     numbersRef.current = numbers;
@@ -249,6 +151,8 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       return measurer.measureText(text).width;
     };
     let layout: LogoLayout | null = null;
+    const opening = { description, links, facts, factsEnd, name };
+    const numberElements = { big, divider, figures, columns, rules, captions };
 
     const readScroll = () => {
       const top = view.scrollTop;
@@ -301,12 +205,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       state.features = page.features;
       resetFeatureCells(page.features);
       setNumbers(page.numbers);
-      if (glyphs.current) {
-        state.letters = [...glyphs.current.children].map((element) => {
-          const letter = element as HTMLElement;
-          return { element: letter, center: 40 + letter.offsetLeft + letter.offsetWidth / 2, lift: 0 };
-        });
-      }
+      if (glyphs.current) state.letters = measureLetters(glyphs.current);
       state.ready = true;
       size();
     };
@@ -347,90 +246,20 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
         proximityMoving = proximity.moving;
       }
 
-      // The right column moves out in place; the name sinks.
-      const out = easeInOutCubic(segmentProgress(handoff, 0, 0.22));
-      for (const element of [description.current, links.current]) {
-        if (!element) continue;
-        element.style.transform = `translateX(${(out * 70).toFixed(1)}px)`;
-        element.style.opacity = String(1 - out);
-        element.style.visibility = out >= 1 ? 'hidden' : 'visible';
-      }
-      facts.current.forEach((row, i) => {
-        if (!row) return;
-        if (i === lastFact) {
-          const term = row.querySelector('dt');
-          const value = row.querySelector('dd');
-          if (term) term.style.opacity = String(1 - segmentProgress(handoff, 0.2, 0.32));
-          if (value) value.style.opacity = String(1 - segmentProgress(handoff, 0.3, 0.36));
-          row.style.borderTopColor = `rgba(255,255,255,${(0.14 * (1 - segmentProgress(handoff, 0.2, 0.4))).toFixed(3)})`;
-          return;
-        }
-        const leave = easeInOutCubic(segmentProgress(handoff, 0.03 + i * 0.05, 0.24 + i * 0.05));
-        row.style.transform = `translateX(${(leave * 70).toFixed(1)}px)`;
-        row.style.opacity = String(1 - leave);
-      });
-      if (factsEnd.current) factsEnd.current.style.opacity = String(1 - segmentProgress(handoff, 0.2, 0.4));
-      if (name.current) {
-        name.current.style.transform = `translateY(${(easeInOutCubic(segmentProgress(handoff, 0, 0.5)) * 310).toFixed(1)}px)`;
-      }
-      // The name's letters lift under the pointer.
-      let lettersMoving = false;
-      const lifter = state.pointer && handoff < 0.04 && !rm ? state.pointer : null;
-      for (const letter of state.letters) {
-        let target = 0;
-        if (lifter) {
-          const dx = lifter.x - letter.center;
-          const dy = lifter.y - (NAME_BASE - 95);
-          target = Math.exp((-dx * dx) / (2 * 64 * 64)) * Math.exp((-dy * dy) / (2 * 170 * 170)) * 16;
-        }
-        letter.lift += (target - letter.lift) * 0.18;
-        if (Math.abs(target - letter.lift) > 0.05) lettersMoving = true;
-        letter.element.style.transform = letter.lift > 0.02 ? `translateY(${(-letter.lift).toFixed(2)}px)` : 'none';
-      }
-
+      // The right column moves out, the name sinks, and its letters lift under the pointer.
+      const lettersMoving = paintOpening(opening, state.letters, handoff, state.pointer, rm);
       // Section 2, first screen: the numbers.
-      const snap = (value: number) => snapProgress(value, rm);
-      const fly = easeInOutCubic(snap(segmentProgress(screens, ...S2.fly)));
-      const leave = easeInOutCubic(snap(segmentProgress(screens, ...S2.out)));
-      const fullyIn = snap(segmentProgress(screens, ...S2.in));
-      const grow = featureGrowth(segmentProgress(screens, ...S2.grow), featureLabels.length, rm);
-      const lift = leave * 220;
-      const layout2 = numbersRef.current;
-      if (big.current) {
-        const from = [96, FACTS_BASE - 12 - (BIG_TOP + FIGURE_SIZE * 0.8), 22 / FIGURE_SIZE];
-        const to = [layout2.x[0] - 1004, NUMBERS_BASE - (BIG_TOP + FIGURE_SIZE * 0.8), NUMBERS_SCALE];
-        const scale = Math.exp(lerp(Math.log(from[2]), Math.log(to[2]), fly));
-        big.current.style.transform = `translate(${lerp(from[0], to[0], fly).toFixed(1)}px,${(lerp(from[1], to[1], fly) - lift).toFixed(1)}px) scale(${scale.toFixed(4)})`;
-        // Reduced motion: the figure takes the fact's place the moment the fact hides, so they never overlap.
-        const shown = rm ? handoff : segmentProgress(screens, 0.6, 0.66);
-        big.current.style.opacity = String(shown * (1 - leave));
-      }
-      if (divider.current) divider.current.style.opacity = String(1 - segmentProgress(screens, 0.6, 1.0));
-      projectNumbers.forEach((_, i) => {
-        const figure = figures.current[i];
-        if (figure) {
-          const roll = projectOdometerProgress(screens, i, rm);
-          figure.style.opacity = String(Math.min(1, roll * 3) * (1 - leave));
-          figure.style.transform = `translateY(${-lift}px) scale(${NUMBERS_SCALE})`;
-          columns.current[i].forEach((column, c) => {
-            const digit = state.rolls[i][c];
-            if (column && digit) column.style.transform = `translateY(${digitStripOffset(digit, roll).toFixed(3)}em)`;
-          });
-        }
-        const rule = rules.current[i];
-        if (rule) {
-          const e = easeInOutCubic(segmentProgress(screens, 1.15 + i * 0.05, 1.45 + i * 0.05));
-          rule.style.opacity = String(e * (1 - leave));
-          rule.style.transform = `translateY(${-lift}px) scaleX(${e.toFixed(3)})`;
-        }
-        const caption = captions.current[i];
-        if (caption) {
-          caption.style.opacity = String(segmentProgress(screens, 1.25 + i * 0.05, 1.5 + i * 0.05) * (1 - leave));
-          caption.style.transform = `translateY(${-lift}px)`;
-        }
+      paintNumbers(numberElements, {
+        screens,
+        handoff,
+        reducedMotion: rm,
+        layout: numbersRef.current,
+        rolls: state.rolls
       });
 
       // Section 2, second screen: the features fill the window, edge to edge.
+      const fullyIn = snapProgress(segmentProgress(screens, ...S2.in), rm);
+      const grow = featureGrowth(segmentProgress(screens, ...S2.grow), featureLabels.length, rm);
       let drifting = false;
       const cells = state.features;
       if (cells && streets && screens >= S2.in[0]) {
@@ -449,21 +278,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       } else if (cells) cells.you = null;
 
       // The few dots of the cursor.
-      let dotsMoving = false;
-      const cursor = state.cursor;
-      if (cursor.at) {
-        const at = cursor.at;
-        cursor.dots.forEach((dot, i) => {
-          const spread = cursor.wide ? DOT_SPREAD_OVER_LINKS : 1;
-          const target = { x: at.x + DOT_OFFSET[i][0] * spread, y: at.y + DOT_OFFSET[i][1] * spread };
-          const next = advanceCursor(dot, target, dt, DOT_RATE[i]);
-          dot.x = next.x;
-          dot.y = next.y;
-          if (Math.abs(target.x - dot.x) + Math.abs(target.y - dot.y) > 0.3) dotsMoving = true;
-          const element = dots.current[i];
-          if (element) element.style.transform = `translate(${dot.x.toFixed(1)}px,${dot.y.toFixed(1)}px)`;
-        });
-      }
+      const dotsMoving = stepDotCursor(state.cursor, dt, dots.current);
 
       const settling =
         state.shown !== state.progress ||
@@ -484,20 +299,18 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
     window.addEventListener('resize', size);
     let live = true;
     // A return visit has everything ready; the first one waits for the fonts it measures with.
-    if (prepared) build(prepared);
+    const ready = preparedPage();
+    if (ready) build(ready);
     else {
       size();
-      void Promise.all([document.fonts?.load(`500 12px ${TEXT}`), document.fonts?.load(`400 40px ${DISPLAY}`)])
-        .catch(() => undefined)
-        .then(() => {
-          if (live) build((prepared ??= preparePage(measure)));
-        });
+      void loadPageFonts().then(() => {
+        if (live) build(preparePage(measure));
+      });
     }
     // The cursor starts where the pointer was when the page opened.
     const start = pointer();
     if (start) {
-      state.cursor.at = start;
-      for (const dot of state.cursor.dots) Object.assign(dot, start);
+      placeDotCursor(state.cursor, start);
       if (dotBox.current) dotBox.current.style.opacity = '1';
     }
     return () => {
@@ -590,7 +403,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
                       facts.current[i] = row;
                     }}
                     style={{ top: FACTS_BASE - (project.facts.length - i) * FACT_HEIGHT }}
-                    data-last={i === lastFact || undefined}>
+                    data-last={i === LAST_FACT || undefined}>
                     <dt>{term}</dt>
                     <dd>{value}</dd>
                   </div>
@@ -604,55 +417,15 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
                 <span>Source code private</span>
               </div>
               <div ref={big} className="cin-pj-big" aria-hidden="true">
-                {project.facts[lastFact][1]}
+                {project.facts[LAST_FACT][1]}
               </div>
-              {projectNumbers.map(([value, caption], i) => (
-                <Fragment key={value}>
-                  {i > 0 && (
-                    <div
-                      ref={(element) => {
-                        figures.current[i] = element;
-                      }}
-                      className="cin-pj-figure"
-                      aria-hidden="true"
-                      style={{ left: numbers.x[i], top: NUMBERS_BASE - FIGURE_SIZE * 0.8 }}>
-                      {[...value].map((char, c) => {
-                        if (!/\d/.test(char)) return <span key={c}>{char}</span>;
-                        const column = [...value].slice(0, c).filter((d) => /\d/.test(d)).length;
-                        return (
-                          <span
-                            key={c}
-                            className="cin-pj-digit"
-                            style={{ width: numbers.digitWidth[i][c] || undefined }}>
-                            <i
-                              ref={(element) => {
-                                columns.current[i][column] = element;
-                              }}>
-                              {ODOMETER_DIGITS.join('\n')}
-                            </i>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div
-                    ref={(element) => {
-                      rules.current[i] = element;
-                    }}
-                    className="cin-pj-rule"
-                    style={{ left: numbers.x[i], top: NUMBERS_BASE + 19, width: numbers.width[i] }}
-                  />
-                  <p
-                    ref={(element) => {
-                      captions.current[i] = element;
-                    }}
-                    className="cin-pj-caption"
-                    aria-hidden="true"
-                    style={{ left: numbers.x[i], top: NUMBERS_BASE + 35 }}>
-                    {caption}
-                  </p>
-                </Fragment>
-              ))}
+              <NumbersFigures
+                layout={numbers}
+                figuresRef={figures}
+                columnsRef={columns}
+                rulesRef={rules}
+                captionsRef={captions}
+              />
               <p className="cin-pj-sr">
                 {projectNumbers.map(([value, caption]) => `${value} ${caption}`).join(', ')}. Features:{' '}
                 {featureLabels.join(', ')}.
