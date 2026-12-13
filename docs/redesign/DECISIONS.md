@@ -9,6 +9,7 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 | Decision | Reason | Source |
 |---|---|---|
 | Every pull request now compares its screens with the base branch's, built in the same CI run: the simple home and two project pages on a phone, the film at 11 scroll positions and the Findafew page at 6. `npm run test:visual -- <base build>` runs it locally. It uses Playwright's own snapshot comparison, so nothing new is installed. Each screen allows a share of changed pixels above its measured noise: 0.05% for the simple pages, 0.2% for the film's quiet screens, and 1 to 6% for the five that keep moving. | The upgrades that follow change the build tools and React itself; this catches a visual change that the tests and types would miss. It passed two equivalent builds and caught a 6 px heading shift and an inverted reel. | Polish plan |
+| Vite 6 to 8.4 and `@vitejs/plugin-react` 4 to 6. Vite now builds with Rolldown and minifies with Oxc: the build takes half a second instead of 2.4, the entry script is 84 KB instead of 88 and the animated version's 70 KB instead of 73, gzipped. The config's imports gained their `.ts` extensions, which a later Vite will require, and `tsconfig.node.json` now type-checks the visual check too. | One upgrade at a time, as planned. Types, lint, 103 unit tests with coverage, 18 end-to-end tests and the visual check against the Vite 6 build all pass; the first load has the same requests and 7 KB less script. | Polish plan |
 
 ## 13 Dec 2026: Phase 6 of the polish plan (accessibility)
 

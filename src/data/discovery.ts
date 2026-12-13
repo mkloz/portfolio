@@ -1,5 +1,5 @@
-import { ME } from './me';
-import { projectSummaries } from './project-summaries';
+import { ME } from './me.ts';
+import { projectSummaries } from './project-summaries.ts';
 
 export const SITE_URL = 'https://www.mkloz.com';
 export const SITE_NAME = 'Mykhailo Kloz';

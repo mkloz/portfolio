@@ -15,9 +15,9 @@ import {
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_URL
-} from './src/data/discovery';
-import { ME } from './src/data/me';
-import { projectSummaries } from './src/data/project-summaries';
+} from './src/data/discovery.ts';
+import { ME } from './src/data/me.ts';
+import { projectSummaries } from './src/data/project-summaries.ts';
 
 const rootDirectory = fileURLToPath(new URL('.', import.meta.url));
 const outputDirectory = path.join(rootDirectory, 'dist');
