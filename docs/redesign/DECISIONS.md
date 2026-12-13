@@ -4,6 +4,12 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 13 Dec 2026: Phase 7 of the polish plan (platform upgrade)
+
+| Decision | Reason | Source |
+|---|---|---|
+| Every pull request now compares its screens with the base branch's, built in the same CI run: the simple home and two project pages on a phone, the film at 11 scroll positions and the Findafew page at 6. `npm run test:visual -- <base build>` runs it locally. It uses Playwright's own snapshot comparison, so nothing new is installed. Each screen allows a share of changed pixels above its measured noise: 0.05% for the simple pages, 0.2% for the film's quiet screens, and 1 to 6% for the five that keep moving. | The upgrades that follow change the build tools and React itself; this catches a visual change that the tests and types would miss. It passed two equivalent builds and caught a 6 px heading shift and an inverted reel. | Polish plan |
+
 ## 13 Dec 2026: Phase 6 of the polish plan (accessibility)
 
 | Decision | Reason | Source |

@@ -30,7 +30,7 @@ jobs:
   build:
     name: Verify and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -56,6 +56,26 @@ jobs:
 
       - name: Run end-to-end tests against the build
         run: npm run test:e2e
+
+      - name: Build the base branch for the visual check
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin ${{ github.event.pull_request.base.sha }}
+          git worktree add --detach ../base ${{ github.event.pull_request.base.sha }}
+          cd ../base && npm ci && npm run build
+
+      - name: Compare the screens with the base branch
+        if: github.event_name == 'pull_request'
+        run: npm run test:visual -- ../base/dist
+
+      - name: Upload visual differences
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: visual-diff-${{ github.sha }}
+          path: temp/visual/results
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload end-to-end traces
         if: failure()

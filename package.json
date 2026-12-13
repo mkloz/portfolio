@@ -24,6 +24,7 @@
     "check:release": "npm run check && npm run audit:security && npm run build && npm run size:check",
     "prepare": "husky",
     "test:e2e": "playwright test --project=e2e",
+    "test:visual": "node scripts/quality/visual-diff.mjs",
     "test:parity": "playwright test --project=parity",
     "test:parity:prototype": "playwright test --project=prototype",
     "test:coverage": "vitest run --coverage",
