@@ -314,7 +314,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                   <span className="size-2.5 rounded-full bg-[#ff583d]" aria-hidden="true" />
                   <span className="size-2.5 rounded-full bg-[#465bff]" aria-hidden="true" />
                   <span className="size-2.5 rounded-full bg-[#ffd400]" aria-hidden="true" />
-                  <span className="ml-3 truncate font-mono text-xs text-foreground/55">
+                  <span className="ml-3 truncate font-mono text-xs text-foreground/75">
                     {project.liveDemo?.replace('https://', '') ?? project.title}
                   </span>
                 </div>

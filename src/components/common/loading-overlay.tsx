@@ -130,7 +130,7 @@ export const LoadingOverlay = ({ initial = false, phase = 'visible' }: { initial
           </span>
         </div>
 
-        <footer className="loading-stage-footer grid min-h-16 grid-cols-3 items-center gap-3 font-mono text-[0.6rem] font-semibold uppercase tracking-[0.11em] text-white/45 md:min-h-20 md:text-xs">
+        <footer className="loading-stage-footer grid min-h-16 grid-cols-3 items-center gap-3 font-mono text-[0.6rem] font-semibold uppercase tracking-[0.11em] text-white/65 md:min-h-20 md:text-xs">
           <span className={progress >= 1 ? 'is-complete' : ''}>Pages</span>
           <span className={`text-center ${progress >= 34 ? 'is-complete' : ''}`}>Images</span>
           <span className={`text-right ${progress >= 72 ? 'is-complete' : ''}`}>Details</span>

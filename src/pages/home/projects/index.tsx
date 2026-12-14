@@ -295,7 +295,7 @@ export const Projects = () => {
                   aria-expanded={active}
                   aria-label={
                     active
-                      ? `View ${project.title} case study${visited ? ', viewed' : ''}`
+                      ? `Explore this build: ${project.title} case study${visited ? ', viewed' : ''}`
                       : `${String(index + 1).padStart(2, '0')} ${project.title}${visited ? ', viewed' : ''}`
                   }
                   className={cn(
@@ -330,7 +330,7 @@ export const Projects = () => {
                   ) : (
                     <>
                       <span className="flex items-center gap-2 lg:flex-col">
-                        <span className="font-mono text-xs">{String(index + 1).padStart(2, '0')}</span>
+                        <span className="font-mono text-xs">{String(index + 1).padStart(2, '0')}</span>{' '}
                         {visited && (
                           <span
                             className="flex size-5 items-center justify-center rounded-full"

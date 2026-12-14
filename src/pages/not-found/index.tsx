@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 
 import { Link } from '@/components/common/link';
 import { projectSummaries } from '@/data/project-summaries';
-import { ExperienceSwitch } from '@/experience/experience-switch';
 
 export const NotFound = () => {
   const navigate = useNavigate();
@@ -45,7 +44,7 @@ export const NotFound = () => {
                 to={`/projects/${project.slug}`}
                 unstyled
                 className="group grid min-h-20 grid-cols-[2rem_1fr_auto] items-center gap-3 border-b border-white/25 last:border-b-0">
-                <span className="font-mono text-xs text-white/45">{String(index + 1).padStart(2, '0')}</span>
+                <span className="font-mono text-xs text-white/65">{String(index + 1).padStart(2, '0')}</span>
                 <span className="text-2xl font-black">{project.title}</span>
                 <ArrowUpRight
                   className="size-5 transition-transform duration-200 group-hover:rotate-45"
@@ -63,7 +62,6 @@ export const NotFound = () => {
           <button onClick={goBack} className="inline-flex min-h-12 items-center gap-2 text-white/65 hover:text-white">
             <ArrowLeft aria-hidden="true" /> Go back
           </button>
-          <ExperienceSwitch className="inline-flex min-h-12 items-center text-white/65 underline-offset-4 hover:text-white hover:underline aria-pressed:underline" />
         </div>
       </div>
     </main>

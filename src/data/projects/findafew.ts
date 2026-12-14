@@ -309,7 +309,7 @@ export const findafewProject: Project = {
   // Counted from both repositories: lines as described on ProjectSummary,
   // feature areas plus backend domain modules, and all commits.
   stats: {
-    linesOfCode: '533k',
+    linesOfCode: '565k',
     commits: '750+',
     features: '50+',
     technologies: '42'

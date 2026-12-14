@@ -39,7 +39,7 @@ export const projectSummaries: ProjectSummary[] = [
       { name: 'Backend', link: 'https://github.com/mkloz/findafew-backend', private: true }
     ],
     year: 2026,
-    linesOfCode: '533k',
+    linesOfCode: '565k',
     category: 'Full-Stack',
     evidenceCategories: ['Full-Stack', 'Frontend', 'Backend', 'Database', 'DevOps', 'Tools']
   },
