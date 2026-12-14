@@ -2,9 +2,6 @@ import { clamp, easeInOutCubic, segmentProgress } from '../easing';
 import { MAX_CANVAS_DPR, STAGE_HEIGHT, STAGE_WIDTH } from '../stage';
 import type { ProjectFrame, StageGeometry } from '../types';
 import {
-  LOGO_CENTER_FONT,
-  LOGO_CENTER_FONT_SIZE,
-  LOGO_CENTER_TEXT,
   LOGO_PLATE_MIN,
   LOGO_PLATE_SIZE,
   LOGO_PLATES,
@@ -16,14 +13,11 @@ import {
   logoRasterFont
 } from './plate-layout';
 import {
-  advanceLogoProximity,
   createLogoProjection,
-  logoCenterTransform,
   logoHandoff,
   logoPerspectiveShade,
   logoPlateTransform,
-  type LogoProjection,
-  type LogoProximity
+  type LogoProjection
 } from './projection';
 
 // Raster plates receive extra sampling headroom even when fitting below a CSS pixel per stage unit.
@@ -43,15 +37,6 @@ const ROW_FALL_SPAN = 0.5;
 const GLYPH_STAGGER = 0.06;
 const GLYPH_DURATION = 0.2;
 const FALL_DISTANCE = 220;
-// The center has its own shorter fall and a proximity-dependent tracking and glow.
-const CENTER_FALL_START = 0.04;
-const CENTER_FALL_END = 0.3;
-const CENTER_COLOR = '#f59e0b';
-const CENTER_BASELINE = LOGO_CENTER_FONT_SIZE * 0.27;
-const CENTER_TRACKING_GAIN = 5;
-const GLOW_THRESHOLD = 0.01;
-const GLOW_BLUR = 9;
-const GLOW_ALPHA = 0.55;
 
 const PLATE_ALPHA = LOGO_PLATES.map(logoPlateAlpha);
 const PLATES_BACK_TO_FRONT = LOGO_PLATES.map(({ depth }, index) => ({ depth, index })).sort(
@@ -210,61 +195,8 @@ function drawFallingGlyphs(
   }
 }
 
-function drawCenter(
-  context: LogoDrawContext,
-  layout: LogoLayout,
-  projection: LogoProjection,
-  scale: number,
-  handoff: number,
-  intro: number,
-  proximity: number
-): void {
-  const fall = segmentProgress(handoff, CENTER_FALL_START, CENTER_FALL_END);
-  if (fall >= 1) return;
-  const [a, b, c, d, e, f] = logoCenterTransform(projection, proximity);
-  const advances = layout.centerAdvances;
-  const tracking = proximity * CENTER_TRACKING_GAIN;
-  const width = advances.reduce((sum, value) => sum + value, 0) + tracking * (advances.length - 1);
-  let x = -width / 2;
-
-  context.font = LOGO_CENTER_FONT;
-  context.globalAlpha = intro * (1 - fall);
-  context.fillStyle = CENTER_COLOR;
-  if (fall === 0) {
-    context.setTransform(scale * a, scale * b, scale * c, scale * d, scale * e, scale * f);
-    if (proximity > GLOW_THRESHOLD) {
-      context.shadowColor = `rgba(245,158,11,${(GLOW_ALPHA * proximity).toFixed(3)})`;
-      context.shadowBlur = GLOW_BLUR * proximity * scale;
-    }
-  }
-
-  for (let i = 0; i < LOGO_CENTER_TEXT.length; i++) {
-    if (fall === 0) {
-      context.fillText(LOGO_CENTER_TEXT[i], x, CENTER_BASELINE);
-    } else {
-      const stageX = e + a * x + c * CENTER_BASELINE;
-      const stageY = f + b * x + d * CENTER_BASELINE;
-      context.fillText(LOGO_CENTER_TEXT[i], stageX, stageY + fall * fall * FALL_DISTANCE);
-    }
-    x += advances[i] + tracking;
-  }
-  if (fall === 0) {
-    context.shadowBlur = 0;
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-  }
-  context.globalAlpha = 1;
-}
-
-/**
- * Draw first on the stage-local mark canvas. Its CSS stage handles the viewport offsets.
- * Use the returned proximity on the next frame and keep ticking while it reports movement.
- */
-export function drawLogo(
-  context: LogoDrawContext,
-  frame: LogoFrame,
-  plates: PreparedLogoPlates,
-  previousProximity = 0
-): LogoProximity {
+/** Draw first on the stage-local mark canvas. Its CSS stage handles the viewport offsets. */
+export function drawLogo(context: LogoDrawContext, frame: LogoFrame, plates: PreparedLogoPlates): void {
   const scale = backingScale(frame.geometry);
   context.setTransform(scale, 0, 0, scale, 0, 0);
   context.clearRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
@@ -272,7 +204,7 @@ export function drawLogo(
   const handoff = logoHandoff(frame.screens, reducedMotion);
   if (handoff >= 1) {
     context.globalAlpha = 1;
-    return { value: reducedMotion ? 0 : previousProximity, moving: false };
+    return;
   }
 
   // Drop residual pointer motion on the first reduced-motion frame.
@@ -281,10 +213,4 @@ export function drawLogo(
   drawPlates(context, plates, projection, scale, handoff, intro);
   if (handoff < MASK_RELEASE) maskTitleOverlap(context, handoff);
   if (handoff > 0) drawFallingGlyphs(context, plates, projection, handoff);
-
-  const proximity = reducedMotion
-    ? { value: 0, moving: false }
-    : advanceLogoProximity(projection, previousProximity, handoff === 0 ? pointer.stage : null);
-  drawCenter(context, plates.layout, projection, scale, handoff, intro, proximity.value);
-  return proximity;
 }

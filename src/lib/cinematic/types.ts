@@ -51,6 +51,8 @@ export interface HomeFrame<HandOff> extends FrameTiming {
     readonly on: boolean;
   };
   readonly handOff: HandOff | null;
+  /** The loader still covers the film: intros that play in time wait for it to land. */
+  readonly covered?: boolean;
 }
 
 export interface ProjectFrame extends FrameTiming {

@@ -86,7 +86,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         const stack = (flatAndStill && settledBackend.current) || backend.current?.paint(frame);
         settledBackend.current = flatAndStill && !stack?.active ? stack : undefined;
         const matchingMoving = matching.current?.paint(frame, stack?.matching ?? 0);
-        ship.current?.paint(t);
+        const shipMoving = ship.current?.paint(frame);
         const shipIn = easeSegment(t, K.shipIn) * (1 - easeSegment(t, K.shipOut));
         const toRow = easeSegment(t, K.toRow);
         const scale = lerp(lerp(1, SHIP_WINDOW_SCALE, shipIn), REEL_IMAGE_HEIGHT / WINDOW_HEIGHT, toRow);
@@ -131,7 +131,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
             shipFlash: Math.sin(Math.PI * segmentProgress(t, 7.33, 7.46))
           });
         }
-        return rulerMoving || matchingMoving || stack?.active ? 'active' : undefined;
+        return rulerMoving || matchingMoving || shipMoving || stack?.active ? 'active' : undefined;
       },
       interfaceElement: () => appWindow.current?.element() ?? null,
       focusTarget: () => summary.current

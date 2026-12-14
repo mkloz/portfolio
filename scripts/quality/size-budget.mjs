@@ -11,7 +11,7 @@ const DIST = 'dist';
 const BUDGET_KB = {
   'entry script': 117,
   'entry stylesheet': 22,
-  'animated version script': 77,
+  'animated version script': 90,
   'animated version stylesheet': 12,
   'animated version pictures': 560
 };

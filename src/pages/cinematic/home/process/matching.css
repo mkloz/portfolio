@@ -39,7 +39,8 @@
   font: 400 40px/1 var(--process-disp);
   font-variant-numeric: tabular-nums;
 }
-[data-experience='cinematic'] .cin-process .mnum span {
+/* The caption only: the number beside it may hold rolling digits of its own. */
+[data-experience='cinematic'] .cin-process .mnum > span {
   position: relative;
   display: block;
   font: 400 12px/1.4 var(--process-text);

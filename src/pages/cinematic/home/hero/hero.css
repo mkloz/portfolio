@@ -54,11 +54,6 @@
   text-decoration: none;
   white-space: pre;
 }
-[data-experience='cinematic'] .cin-hero-nav :is(a, button) span {
-  background: linear-gradient(#fff, #fff) 0 100%/0 1px no-repeat;
-  padding-bottom: 2px;
-  transition: background-size 0.4s cubic-bezier(0.65, 0, 0.35, 1);
-}
 /* The version switch is an option, not a destination: last in the menu and quieter than the links. */
 [data-experience='cinematic'] .cin-hero-nav .cin-switch {
   color: rgb(255 255 255 / 60%);
@@ -66,10 +61,6 @@
 }
 [data-experience='cinematic'] .cin-hero-nav .cin-switch:is(:hover, :focus-visible) {
   color: #fff;
-}
-[data-experience='cinematic'] .cin-hero-nav :is(a, button):hover span,
-[data-experience='cinematic'] .cin-hero-nav :is(a, button):focus-visible span {
-  background-size: 100% 1px;
 }
 [data-experience='cinematic'] .cin-hero-mark {
   left: 640px;
@@ -173,25 +164,7 @@
   transition: opacity 0.3s;
 }
 
-[data-experience='cinematic'] .cin-hero-nav button::after {
-  position: absolute;
-  right: 0;
-  bottom: 11px;
-  left: 0;
-  height: 1px;
-  background: #fff;
-  content: '';
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.4s cubic-bezier(0.65, 0, 0.35, 1);
-}
-[data-experience='cinematic'] .cin-hero-nav button:is(:hover, :focus-visible)::after {
-  transform: scaleX(1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  [data-experience='cinematic'] .cin-hero-nav a span,
-  [data-experience='cinematic'] .cin-hero-nav button::after,
   [data-experience='cinematic'] .cin-hero-glare {
     transition: none;
   }

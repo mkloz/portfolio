@@ -100,7 +100,9 @@ export function findStackHit(
   project: ProjectStack,
   point: Point,
   moduleDepth: number,
-  apiDepth: number
+  apiDepth: number,
+  /** How much of the API sheet is drawn, left to right: 0 before it comes in. */
+  apiReveal: number
 ): StackHit | null {
   const hitsModule = (module: StackModule, depth: number) =>
     containsQuad(
@@ -114,10 +116,15 @@ export function findStackHit(
       ),
       point
     );
-  const api = modules.find((module) => moduleHasApi(module) && hitsModule(module, apiDepth));
+  const apiWidth = WINDOW_WIDTH * apiReveal;
+  const api =
+    apiWidth > 0 &&
+    modules.find(
+      (module) => moduleHasApi(module) && module.centerX + TILE_WIDTH / 2 <= apiWidth && hitsModule(module, apiDepth)
+    );
   if (api) return { kind: 'api', module: api };
-  // Empty parts of a nearer sheet occlude hits on the sheet below.
-  if (containsQuad(quadCorners(project, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, apiDepth), point)) return null;
+  // Empty parts of a nearer sheet occlude hits on the sheet below, once that sheet is there.
+  if (apiWidth > 0 && containsQuad(quadCorners(project, 0, 0, apiWidth, WINDOW_HEIGHT, apiDepth), point)) return null;
   const module = modules.find((module) => hitsModule(module, moduleDepth));
   if (module) return { kind: 'module', module };
   if (containsQuad(quadCorners(project, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, moduleDepth), point)) return null;

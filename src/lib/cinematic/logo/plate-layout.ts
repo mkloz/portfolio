@@ -54,17 +54,15 @@ export const LOGO_PLATE_MIN = 16;
 export const LOGO_PLATE_MAX = 104;
 export const LOGO_PLATE_SIZE = LOGO_PLATE_MAX - LOGO_PLATE_MIN;
 export const LOGO_NODE = { x: 52, y: 68 } as const;
-export const LOGO_CENTER_TEXT = 'you';
-export const LOGO_CENTER_FONT_SIZE = LOGO_FONT_SIZE * LOGO_SCALE * 5;
+/** A word like the others, set where the plates meet. */
+export const LOGO_YOU = 'you';
 
 const FONT_FAMILY = `"${cinematicFontFamilies.text}"`;
 export const LOGO_WORD_FONT = `500 ${LOGO_FONT_SIZE * LOGO_SCALE}px ${FONT_FAMILY}`;
-export const LOGO_CENTER_FONT = `600 ${LOGO_CENTER_FONT_SIZE.toFixed(2)}px ${FONT_FAMILY}`;
 
-// Text stays inside the rounded square, clear of the seams and the center word.
+// Text stays inside the rounded square and clear of the seams.
 const PLATE_CORNER_RADIUS = 8;
 const SEAM_CLEARANCE = 1.4;
-const NODE_CLEARANCE = 11.6;
 const SAMPLE_STEP = 0.08;
 const MIN_WORD_GAP = 0.5;
 // Keep the reference's initial word and bounded search order when filling each span.
@@ -90,7 +88,6 @@ export interface LogoLayout {
   readonly rows: readonly number[];
   readonly words: readonly LogoWord[];
   readonly glyphs: readonly LogoGlyph[];
-  readonly centerAdvances: readonly number[];
 }
 
 /** Return the text advance in pixels for the supplied canvas font descriptor. */
@@ -148,10 +145,7 @@ function usableSpans(polygon: Polygon, baseline: number): [number, number][] {
       insidePlate(x, top) &&
       insidePlate(x, baseline) &&
       insidePolygon(polygon, x, centerY) &&
-      polygon.every(
-        (point, i) => edgeDistance(x, centerY, point, polygon[(i + 1) % polygon.length]) > SEAM_CLEARANCE
-      ) &&
-      Math.hypot(x - LOGO_NODE.x, centerY - LOGO_NODE.y) > NODE_CLEARANCE;
+      polygon.every((point, i) => edgeDistance(x, centerY, point, polygon[(i + 1) % polygon.length]) > SEAM_CLEARANCE);
     if (fits) {
       start ??= x;
     } else if (start !== undefined) {
@@ -164,10 +158,31 @@ function usableSpans(polygon: Polygon, baseline: number): [number, number][] {
   return spans;
 }
 
-function addWords(vocabulary: MeasuredWord[], rows: readonly number[], words: LogoWord[]): void {
+/** The span nearest where the plates meet that has room for a word of this width. */
+function nearestSpan(rows: readonly number[], width: number) {
+  let nearest: { plate: number; row: number; start: number } | null = null;
+  let best = Infinity;
+  LOGO_PLATES.forEach(({ polygon }, plate) => {
+    rows.forEach((y, row) => {
+      for (const [start, end] of usableSpans(polygon, y)) {
+        if (end - start < width) continue;
+        const x = clamp(LOGO_NODE.x, start + width / 2, end - width / 2);
+        const distance = Math.hypot(x - LOGO_NODE.x, y - LOGO_NODE.y);
+        if (distance < best) {
+          best = distance;
+          nearest = { plate, row, start };
+        }
+      }
+    });
+  });
+  return nearest as { plate: number; row: number; start: number } | null;
+}
+
+function addWords(vocabulary: MeasuredWord[], rows: readonly number[], words: LogoWord[], you?: MeasuredWord): void {
   const minWordWidth = vocabulary.reduce((min, word) => Math.min(min, word.width), Infinity);
   if (minWordWidth > LOGO_PLATE_SIZE) return;
   let cursor = FIRST_WORD;
+  const home = you ? nearestSpan(rows, you.width) : null;
 
   function takeWord(room: number): MeasuredWord | undefined {
     for (let offset = 0; offset < MAX_WORD_CANDIDATES; offset++) {
@@ -187,8 +202,10 @@ function addWords(vocabulary: MeasuredWord[], rows: readonly number[], words: Lo
     rows.forEach((y, row) => {
       for (const [start, end] of usableSpans(polygon, y)) {
         const length = end - start;
-        const fitted: MeasuredWord[] = [];
-        let used = 0;
+        // "you" opens the span nearest where the plates meet, in the same type as the rest.
+        const fitted: MeasuredWord[] =
+          you && home && home.plate === plate && home.row === row && home.start === start ? [you] : [];
+        let used = fitted.length ? fitted[0].width : 0;
 
         while (length - used - (fitted.length ? MIN_WORD_GAP : 0) >= minWordWidth) {
           const gap = fitted.length ? MIN_WORD_GAP : 0;
@@ -231,7 +248,8 @@ export function prepareLogoLayout(interestWords: readonly string[], measureText:
   for (let y = LOGO_PLATE_MIN + LOGO_ROW_HEIGHT * 0.95; y < LOGO_PLATE_MAX; y += LOGO_ROW_HEIGHT) rows.push(y);
 
   const words: LogoWord[] = [];
-  addWords(vocabulary, rows, words);
+  const you = { text: LOGO_YOU, width: measure(LOGO_YOU) };
+  addWords(vocabulary, rows, words, Number.isFinite(you.width) && you.width > 0 ? you : undefined);
 
   const glyphs: LogoGlyph[] = [];
   for (const word of words) {
@@ -243,6 +261,5 @@ export function prepareLogoLayout(interestWords: readonly string[], measureText:
   }
   glyphs.sort((a, b) => a.row - b.row || a.x - b.x);
 
-  const centerAdvances = Array.from(LOGO_CENTER_TEXT, (glyph) => measureText(LOGO_CENTER_FONT, glyph));
-  return { rows, words, glyphs, centerAdvances };
+  return { rows, words, glyphs };
 }

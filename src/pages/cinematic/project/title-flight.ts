@@ -40,6 +40,10 @@ export function flyTitle(
 ): () => void {
   const nameBox = name.getBoundingClientRect();
   const style = getComputedStyle(name);
+  // The page draws its name inside the scaled stage; the copy flies outside it, so it takes the stage's scale into
+  // its type. Without it, the copy is smaller than both words wherever the stage is scaled, and snaps on landing.
+  const stage = name.offsetWidth > 0 ? nameBox.width / name.offsetWidth : 1;
+  const scaled = (value: string) => (value.endsWith('px') ? `${parseFloat(value) * stage}px` : value);
   const clone = document.createElement('div');
   clone.className = 'cin-pj-flight';
   clone.setAttribute('aria-hidden', 'true');
@@ -47,9 +51,9 @@ export function flyTitle(
   Object.assign(clone.style, {
     left: `${nameBox.left}px`,
     top: `${nameBox.top}px`,
-    fontSize: style.fontSize,
-    lineHeight: style.lineHeight,
-    letterSpacing: style.letterSpacing
+    fontSize: scaled(style.fontSize),
+    lineHeight: scaled(style.lineHeight),
+    letterSpacing: scaled(style.letterSpacing)
   });
   document.body.appendChild(clone);
   const square = clone.querySelector('i');

@@ -21,7 +21,7 @@ import {
   TILE_HEIGHT,
   TILE_WIDTH
 } from './backend-geometry';
-import { WINDOW_CX, WINDOW_CY, WINDOW_WIDTH } from './geometry';
+import { MATCH_HEADING_X, MATCH_HEADING_Y, MATCH_ZOOM_END, WINDOW_CX, WINDOW_CY, WINDOW_WIDTH } from './geometry';
 import { Schema, type SchemaHandle } from './schema';
 
 const MODULE_DEPTH = 300;
@@ -30,6 +30,9 @@ const INTERFACE_DEPTH = 900;
 const INTERFACE_ENTRY_DEPTH = 520;
 const LAYER_LABEL_X = 318;
 const FOCUS_MODULES = ['chat', 'plans', 'group-proposals'] as const;
+/** The module card's text inset, as in backend.css. */
+const TILE_PADDING_X = 12;
+const TILE_PADDING_Y = 10;
 const layers = [
   ['Data', '127 tables'],
   ['Modules', '28 + core'],
@@ -49,6 +52,7 @@ function getDom(stack: HTMLDivElement, labels: HTMLDivElement, canvas: HTMLCanva
     api: required<HTMLDivElement>(stack, '.proc-pApi'),
     moduleTiles: all<HTMLDivElement>(stack, '.mod'),
     matchTile: required<HTMLDivElement>(stack, '.mod.hl'),
+    matchName: required<HTMLDivElement>(labels, '.proc-mname'),
     clip: required<SVGRectElement>(stack, '.proc-api-clip'),
     fronts: all<HTMLDivElement>(stack, '.slab.sf'),
     sides: all<HTMLDivElement>(stack, '.slab.ss'),
@@ -83,7 +87,15 @@ export const Backend = forwardRef<
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dom = useRef<ReturnType<typeof getDom> | null>(null);
   const clipId = useId();
-  const state = useRef({ density: 1, canvasOn: false, labelHover: -1, weights: layers.map(() => 1) });
+  const state = useRef({
+    density: 1,
+    canvasOn: false,
+    labelHover: -1,
+    weights: layers.map(() => 1),
+    pointerX: NaN,
+    pointerY: NaN,
+    engaged: false
+  });
 
   useLayoutEffect(() => {
     const data = schemaPlane.current?.element();
@@ -117,6 +129,8 @@ export const Backend = forwardRef<
         const moduleProgress = easeSegment(t, K.mods);
         const apiProgress = easeSegment(t, K.api);
         const matching = Math.min(easeSegment(t, K.matchIn), 1 - easeSegment(t, K.matchOut));
+        // The camera lands on the matching card in the first part of the zoom and holds while the panel fades in.
+        const zoom = segmentProgress(matching, 0, MATCH_ZOOM_END);
         const matchingModule = moduleByName.matching;
         const moduleDepth = lerp(0, MODULE_DEPTH, moduleProgress) * (1 - flattened);
         const apiDepth = lerp(moduleDepth, API_DEPTH * (1 - flattened), apiProgress);
@@ -125,16 +139,16 @@ export const Backend = forwardRef<
         const scale = lerp(1, lerp(0.48, 0.44, uiDrop), tilted);
         const parallax = reducedMotion
           ? 0
-          : segmentProgress(t, 0.95, 1.1) * (1 - segmentProgress(t, 8, 8.12)) * (1 - matching);
+          : segmentProgress(t, 0.95, 1.1) * (1 - segmentProgress(t, 8, 8.12)) * (1 - zoom);
         const camera: StackCamera = {
-          y: lerp(0, lerp(50, 110, uiDrop), tilted) * (1 - matching),
-          scale: Math.exp(lerp(Math.log(scale), Math.log(WINDOW_WIDTH / TILE_WIDTH), matching)),
-          pitch: 60 * tilted * (1 - matching) - pointer.smoothed.y * 2.4 * parallax,
+          y: lerp(0, lerp(50, 110, uiDrop), tilted) * (1 - zoom),
+          scale: Math.exp(lerp(Math.log(scale), Math.log(WINDOW_WIDTH / TILE_WIDTH), zoom)),
+          pitch: 60 * tilted * (1 - zoom) - pointer.smoothed.y * 2.4 * parallax,
           yaw: pointer.smoothed.x * 3.4 * parallax,
-          roll: -34 * tilted * (1 - matching),
-          targetX: lerp(WINDOW_CX, matchingModule.centerX, matching),
-          targetY: lerp(WINDOW_CY, matchingModule.centerY, matching),
-          targetZ: moduleDepth * matching
+          roll: -34 * tilted * (1 - zoom),
+          targetX: lerp(WINDOW_CX, matchingModule.centerX, zoom),
+          targetY: lerp(WINDOW_CY, matchingModule.centerY, zoom),
+          targetZ: moduleDepth * zoom
         };
         const project = makeStackProjection(camera);
         style(
@@ -157,7 +171,7 @@ export const Backend = forwardRef<
         );
 
         const remain = 1 - segmentProgress(t, 4.98, 5.1);
-        const aroundMatching = 1 - segmentProgress(matching, 0.08, 0.5);
+        const aroundMatching = 1 - segmentProgress(zoom, 0.08, 0.5);
         const weights = current.weights;
         let damping = false;
         weights.forEach((weight, i) => {
@@ -235,9 +249,10 @@ export const Backend = forwardRef<
               (modules[i] === matchingModule ? 1 : aroundMatching)
           )
         );
-        const matchingHighlight = segmentProgress(t, ...K.hlMatch) * (1 - matching);
-        const upper = Math.round(lerp(38, 6, matching));
-        const lower = Math.round(lerp(15, 6, matching));
+        // The glow goes before the card grows, or the zoom would blow it up into a haze.
+        const matchingHighlight = segmentProgress(t, ...K.hlMatch) * (1 - segmentProgress(zoom, 0, 0.4));
+        const upper = Math.round(lerp(38, 6, zoom));
+        const lower = Math.round(lerp(15, 6, zoom));
         style(
           view.matchTile,
           'background',
@@ -258,14 +273,42 @@ export const Backend = forwardRef<
         style(
           view.matchTile,
           'borderColor',
-          'rgba(255,255,255,' + (1 - segmentProgress(matching, 0.25, 0.75)).toFixed(3) + ')'
+          'rgba(255,255,255,' + (1 - segmentProgress(zoom, 0.25, 0.75)).toFixed(3) + ')'
         );
-        style(
-          view.matchTile,
-          'color',
-          'rgba(255,255,255,' + (1 - segmentProgress(matching, 0.04, 0.3)).toFixed(3) + ')'
-        );
-        style(view.matchTile, 'borderRadius', lerp(8, 2, matching).toFixed(2) + 'px');
+        // Once the zoom starts, the card's name is drawn above the stack instead: it keeps to the card's corner
+        // at a readable size and stays on as the panel's heading.
+        style(view.matchTile, 'color', zoom > 0 ? 'rgba(255,255,255,0)' : 'rgba(255,255,255,1)');
+        opacity(view.matchName, zoom > 0 ? 1 : 0);
+        if (zoom > 0) {
+          const left = matchingModule.centerX - TILE_WIDTH / 2;
+          const top = matchingModule.centerY - TILE_HEIGHT / 2;
+          const [cx, cy] = project(left, top, moduleDepth);
+          const [rx, ry] = project(left + TILE_WIDTH, top, moduleDepth);
+          const [bx, by] = project(left, top + TILE_HEIGHT, moduleDepth);
+          const across = [(rx - cx) / TILE_WIDTH, (ry - cy) / TILE_WIDTH];
+          const down = [(bx - cx) / TILE_HEIGHT, (by - cy) / TILE_HEIGHT];
+          const spread = Math.hypot(across[0], across[1]);
+          const size = Math.min(1, 1 / spread);
+          const offsetX = lerp(TILE_PADDING_X, MATCH_HEADING_X / spread, zoom);
+          const offsetY = lerp(TILE_PADDING_Y, MATCH_HEADING_Y / spread, zoom);
+          style(
+            view.matchName,
+            'transform',
+            'matrix(' +
+              [
+                across[0] * size,
+                across[1] * size,
+                down[0] * size,
+                down[1] * size,
+                cx + across[0] * offsetX + down[0] * offsetY,
+                cy + across[1] * offsetX + down[1] * offsetY
+              ]
+                .map((value) => value.toFixed(4))
+                .join(',') +
+              ')'
+          );
+        }
+        style(view.matchTile, 'borderRadius', lerp(8, 2, zoom).toFixed(2) + 'px');
         style(
           view.matchTile,
           'boxShadow',
@@ -275,7 +318,8 @@ export const Backend = forwardRef<
             (0.55 * matchingHighlight).toFixed(2) +
             ')'
         );
-        attribute(view.clip, 'width', (WINDOW_WIDTH * easeSegment(t, [K.api[0] + 0.05, K.api[1]])).toFixed(1));
+        const apiReveal = easeSegment(t, [K.api[0] + 0.05, K.api[1]]);
+        attribute(view.clip, 'width', (WINDOW_WIDTH * apiReveal).toFixed(1));
 
         let focus: ModuleFocus | null = null;
         if (T >= HOME_OUTER_FOCUS[0] && T < HOME_OUTER_FOCUS[1]) {
@@ -283,14 +327,23 @@ export const Backend = forwardRef<
           const index = Math.min(FOCUS_MODULES.length - 1, Math.floor(progress));
           focus = { module: moduleByName[FOCUS_MODULES[index]], progress: progress - index };
         }
+        // A pointer moved over the stack takes over from the guided tour; one resting where the scroll left it
+        // does not, so a visitor who only scrolls still sees the tour.
+        const interactive = tilted > 0.9 && matching < 0.05 && pointer.on;
+        const moved =
+          !Number.isNaN(current.pointerX) &&
+          (pointer.stage.x !== current.pointerX || pointer.stage.y !== current.pointerY);
+        current.pointerX = pointer.stage.x;
+        current.pointerY = pointer.stage.y;
+        current.engaged = interactive && (current.engaged || moved);
         const hit =
-          tilted > 0.9 && matching < 0.05 && pointer.on && !focus && current.labelHover < 0
-            ? findStackHit(project, pointer.stage, moduleDepth, apiDepth)
+          interactive && (!focus || current.engaged) && current.labelHover < 0
+            ? findStackHit(project, pointer.stage, moduleDepth, apiDepth, apiProgress > 0.5 ? apiReveal : 0)
             : null;
         if (hit?.kind === 'api' || hit?.kind === 'module') {
           focus = { module: hit.module, progress: 0.8, hover: true, api: hit.kind === 'api' };
-        }
-        const depthVisibility = tilted * (1 - matching);
+        } else if (hit) focus = null;
+        const depthVisibility = tilted * (1 - zoom);
         const hasConnections = depthVisibility > 0.01;
         if (view.context && (hasConnections || current.canvasOn)) {
           current.canvasOn = hasConnections;
@@ -313,7 +366,7 @@ export const Backend = forwardRef<
             project
           });
         }
-        const labelVisibility = (1 - segmentProgress(t, 4.86, 4.98)) * (1 - segmentProgress(matching, 0, 0.16));
+        const labelVisibility = (1 - segmentProgress(t, 4.86, 4.98)) * (1 - segmentProgress(zoom, 0, 0.16));
         const labelStrengths = [
           segmentProgress(tilted, 0.4, 1) * visibility[0],
           visibility[1],
@@ -398,6 +451,7 @@ export const Backend = forwardRef<
             <circle key={name} r={2.6} fill="#fff" opacity={0} />
           ))}
         </svg>
+        <div className="proc-mname">{moduleByName.matching.name}</div>
         {layers.map(([name, count], index) => (
           <div
             className="lay"

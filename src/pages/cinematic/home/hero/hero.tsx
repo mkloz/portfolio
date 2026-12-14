@@ -3,6 +3,7 @@ import './hero.css';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { RollText } from '@/components/motion/roll-text';
 import { hero } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
@@ -235,6 +236,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
             return (
               <a
                 key={label}
+                aria-label={label + ' ↗'}
                 href={scene ? '#projects' : href}
                 target={opensNewTab ? '_blank' : undefined}
                 rel={opensNewTab ? 'noopener' : undefined}
@@ -247,7 +249,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
                       }
                     : undefined
                 }>
-                <span>{label} ↗</span>
+                <RollText text={label + ' ↗'} hover />
               </a>
             );
           })}

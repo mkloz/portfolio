@@ -204,7 +204,6 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
           const entrance = easeOutCubic(q);
           opacity(node, segmentProgress(q, 0, 0.3));
           style(node, 'clipPath', q >= 1 ? 'none' : 'inset(-3px ' + ((1 - entrance) * 100).toFixed(1) + '% -3px -3px)');
-          style(node, 'transform', 'translateY(' + ((1 - entrance) * 5).toFixed(2) + 'px)');
         });
         const fills = segmentProgress(t, ...K.fills);
         view.fills.forEach((node, i) => opacity(node, clamp(fills * 1.5 - (i / view.fills.length) * 0.5)));

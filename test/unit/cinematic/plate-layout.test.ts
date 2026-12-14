@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { interestWords } from '@/data/cinematic/findafew';
 import {
-  LOGO_CENTER_FONT,
   LOGO_NODE,
   LOGO_PLATE_MAX,
   LOGO_PLATE_MIN,
@@ -34,8 +33,18 @@ describe('Findafew plate layout', () => {
       expect(x).toBeGreaterThanOrEqual(LOGO_PLATE_MIN);
       expect(x + text.length).toBeLessThan(LOGO_PLATE_MAX + 0.01);
       expect(y).toBe(layout.rows[row]);
-      expect(Math.hypot(x - LOGO_NODE.x, y - 1.78 * 0.36 - LOGO_NODE.y)).toBeGreaterThan(11.6);
     }
+  });
+
+  it('sets "you" once, as a word like the others, in the row nearest where the plates meet', () => {
+    const layout = prepareLogoLayout(interestWords, measure);
+    const you = layout.words.filter(({ text }) => text === 'you');
+    expect(you).toHaveLength(1);
+    const nearest = Math.min(...layout.rows.map((y) => Math.abs(y - LOGO_NODE.y)));
+    expect(Math.abs(you[0].y - LOGO_NODE.y)).toBeLessThanOrEqual(nearest + 1.78 * 3);
+    expect(
+      layout.glyphs.filter(({ glyph, row }) => row === you[0].row && 'you'.includes(glyph)).length
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it('keeps advance for spaces and lays out astral characters as single glyphs', () => {
@@ -52,21 +61,17 @@ describe('Findafew plate layout', () => {
       [2, '🚲']
     ]);
     expect(measureText.mock.calls.filter(([font, text]) => font === LOGO_WORD_FONT && text === ' ')).toHaveLength(1);
-    expect(measureText.mock.calls.filter(([font]) => font === LOGO_CENTER_FONT)).toEqual([
-      [LOGO_CENTER_FONT, 'y'],
-      [LOGO_CENTER_FONT, 'o'],
-      [LOGO_CENTER_FONT, 'u']
-    ]);
+    expect(new Set(measureText.mock.calls.map(([font]) => font))).toEqual(new Set([LOGO_WORD_FONT]));
   });
 
-  it('keeps the center metrics with empty, too wide or unmeasurable vocabulary', () => {
+  it('sets no words with empty, too wide or unmeasurable vocabulary', () => {
     const empty = prepareLogoLayout([], measure);
     const wide = prepareLogoLayout(['', 'a', 'x'.repeat(500)], measure);
     const invalid = prepareLogoLayout(['none', 'zero'], (font, text) =>
       font === LOGO_WORD_FONT ? (text === 'none' ? Number.NaN : 0) : measure(font, text)
     );
 
-    expect(empty).toEqual({ rows: expect.any(Array), words: [], glyphs: [], centerAdvances: [5.3, 5.3, 5.3] });
+    expect(empty).toEqual({ rows: expect.any(Array), words: [], glyphs: [] });
     expect(wide).toEqual(empty);
     expect(invalid).toEqual(empty);
   });

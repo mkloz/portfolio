@@ -3,14 +3,21 @@ import './ship.css';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { deploymentSteps, frontendTestCounts, pipelineCommands, pipelineGates } from '@/data/cinematic/home-process';
-import { easeInOutCubic, easeOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { clamp, easeInOutCubic, easeOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
+import type { HomeFrame } from '@/lib/cinematic/types';
 
-import { all, attribute, content, opacity, required, style } from '../frame-dom';
+import { all, attribute, opacity, required, style } from '../frame-dom';
+import { createOdometer } from '../odometer';
 
 const BACKEND_TESTS = 1166;
 const COUNTER = new Intl.NumberFormat('en-GB');
 const LINK_SAMPLES = 128;
+/**
+ * The fastest a connection draws, in seconds for its whole length. A connection's share of the scroll is short,
+ * so a single wheel step would otherwise snap it from nothing to done.
+ */
+const LINK_DRAW_SECONDS = 0.6;
 
 const gates = pipelineGates.map(([name, duration], i) => {
   const y = 210 + i * 42;
@@ -22,18 +29,42 @@ const frontGates = frontendTestCounts.map(([name, count, start, finish], i) => {
   return { name, count, y, center: y + 17, start, finish };
 });
 
-function curvedLink(fromX: number, fromY: number, toX: number, toY: number, start: number, finish: number) {
+// The cards in the order they are rendered, which is the order they come in.
+const BACKEND_TRIGGER = 0;
+const FRONTEND_TRIGGER = 1;
+const gateCard = (i: number) => 2 + i;
+const DEPLOY_CARD = 2 + gates.length;
+const frontCard = (i: number) => DEPLOY_CARD + 1 + i;
+const CLOUD_CARD = DEPLOY_CARD + 1 + frontGates.length;
+/** The app window is already on screen when the pipeline comes in. */
+const WINDOW = -1;
+
+function curvedLink(
+  [fromX, fromY, fromCard]: readonly [number, number, number],
+  [toX, toY, toCard]: readonly [number, number, number],
+  start: number,
+  finish: number
+) {
   const center = (fromX + toX) / 2;
-  return { path: 'M' + fromX + ' ' + fromY + 'C' + [center, fromY, center, toY, toX, toY].join(' '), start, finish };
+  const path = 'M' + fromX + ' ' + fromY + 'C' + [center, fromY, center, toY, toX, toY].join(' ');
+  return { path, start, finish, ends: [fromCard, toCard] as const };
 }
 
 const links = [
-  ...gates.map(({ center }) => curvedLink(228, 297, 290, center, K.ship0 + 0.02, K.ship0 + 0.12)),
-  ...gates.map(({ center, finish }) => curvedLink(530, center, 592, 362, finish, finish + 0.05)),
-  curvedLink(842, 362, 985, 412, 7.28, 7.34),
-  ...frontGates.map(({ center }) => curvedLink(228, 643, 290, center, K.ship0 + 0.04, K.ship0 + 0.12)),
-  ...frontGates.map(({ center, finish }) => curvedLink(530, center, 592, 641, finish, finish + 0.05)),
-  curvedLink(842, 641, 985, 500, 7.05, 7.11)
+  ...gates.map(({ center }, i) =>
+    curvedLink([228, 297, BACKEND_TRIGGER], [290, center, gateCard(i)], K.ship0 + 0.02, K.ship0 + 0.12)
+  ),
+  ...gates.map(({ center, finish }, i) =>
+    curvedLink([530, center, gateCard(i)], [592, 362, DEPLOY_CARD], finish, finish + 0.05)
+  ),
+  curvedLink([842, 362, DEPLOY_CARD], [985, 412, WINDOW], 7.28, 7.34),
+  ...frontGates.map(({ center }, i) =>
+    curvedLink([228, 643, FRONTEND_TRIGGER], [290, center, frontCard(i)], K.ship0 + 0.04, K.ship0 + 0.12)
+  ),
+  ...frontGates.map(({ center, finish }, i) =>
+    curvedLink([530, center, frontCard(i)], [592, 641, CLOUD_CARD], finish, finish + 0.05)
+  ),
+  curvedLink([842, 641, CLOUD_CARD], [985, 500, WINDOW], 7.05, 7.11)
 ];
 
 function Status() {
@@ -104,6 +135,8 @@ function cacheShip(root: HTMLDivElement) {
   return {
     svg,
     cards,
+    /** How far each card has come in this frame; a connection shows no more than its fainter end. */
+    reveal: cards.map(() => 0),
     triggerCards,
     gateCards,
     frontCards,
@@ -116,14 +149,17 @@ function cacheShip(root: HTMLDivElement) {
     deployStatus: statusNodes(deployment),
     deploySteps: all<HTMLDivElement>(deployment, '.step').map(statusNodes),
     frontStatus: frontCards.map(statusNodes),
-    frontCounters: frontCards.map((node) => required<HTMLDivElement>(node, '.num')),
+    frontCounters: frontCards.map((node) => createOdometer(required<HTMLDivElement>(node, '.num'))),
+    counterDigits: createOdometer(required<HTMLDivElement>(root, '.proc-tnum')),
+    bases: all<SVGPathElement>(svg, '.pipeline-base path'),
     paths: all<SVGPathElement>(svg, '.pipeline-flow path'),
     dots: all<SVGCircleElement>(svg, '.pipeline-dots circle')
   };
 }
 
 export interface ShipHandle {
-  paint(t: number): void;
+  /** Paints the pipeline; true while a connection is still catching up with the scroll. */
+  paint(frame: HomeFrame<unknown>): boolean;
 }
 
 const border = (t: number) => (t > 0 && t < 1 ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.12)');
@@ -132,6 +168,7 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
   const root = useRef<HTMLDivElement>(null);
   const dom = useRef<ReturnType<typeof cacheShip> | null>(null);
   const curves = useRef<DOMPoint[][]>([]);
+  const drawn = useRef(links.map(() => 0));
   useLayoutEffect(() => {
     if (!root.current) return;
     dom.current = cacheShip(root.current);
@@ -145,12 +182,13 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
   useImperativeHandle(
     ref,
     () => ({
-      paint(t) {
+      paint({ t, dt, reducedMotion }) {
         const view = dom.current;
-        if (!view) return;
+        if (!view) return false;
         const panel = 1 - segmentProgress(t, ...K.panelOut);
         view.cards.forEach((card, i) => {
           const input = segmentProgress(t, 6.16 + i * 0.01, 6.26 + i * 0.01);
+          view.reveal[i] = input;
           opacity(card, input * panel);
           style(card, 'pointerEvents', input * panel > 0.6 ? 'auto' : 'none');
           style(card, 'transform', 'translateY(' + ((1 - easeOutCubic(input)) * 12).toFixed(1) + 'px)');
@@ -159,7 +197,16 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
         opacity(view.counter, counter);
         opacity(view.caption, counter);
         opacity(view.svg, easeInOutCubic(segmentProgress(t, ...K.shipIn)) * panel);
-        if (t < K.shipIn[0] || panel === 0) return;
+        const shown = t >= K.shipIn[0] && panel > 0;
+        // Out of sight the connections take their place at once; in sight they draw at most this fast.
+        const step = shown && !reducedMotion ? dt / LINK_DRAW_SECONDS : 1;
+        let drawing = false;
+        links.forEach(({ start, finish }, i) => {
+          const target = segmentProgress(t, start, finish);
+          drawn.current[i] += clamp(target - drawn.current[i], -step, step);
+          if (drawn.current[i] !== target) drawing = true;
+        });
+        if (!shown) return false;
         const triggered =
           segmentProgress(t, K.ship0, K.ship0 + 0.04) * (1 - segmentProgress(t, K.ship0 + 0.12, K.ship0 + 0.22));
         view.triggerCards.forEach((card) =>
@@ -183,18 +230,22 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
         frontGates.forEach(({ start, finish, count }, i) => {
           const progress = segmentProgress(t, start, finish);
           paintStatus(view.frontStatus[i], progress);
-          content(view.frontCounters[i], COUNTER.format(Math.round(count * progress)));
+          view.frontCounters[i].set(COUNTER.format(Math.round(count * progress)));
           style(view.frontCards[i], 'borderColor', border(progress));
           frontend += count * progress;
         });
         style(view.cloud, 'borderColor', border(segmentProgress(t, 6.95, 7.05)));
-        content(view.counter, COUNTER.format(Math.round(BACKEND_TESTS * backend + frontend)));
-        links.forEach(({ start, finish }, i) => {
-          const progress = easeInOutCubic(segmentProgress(t, start, finish));
+        view.counterDigits.set(COUNTER.format(Math.round(BACKEND_TESTS * backend + frontend)));
+        links.forEach(({ ends }, i) => {
+          const progress = easeInOutCubic(drawn.current[i]);
+          const [from, to] = ends;
+          const reveal = Math.min(view.reveal[from], to === WINDOW ? 1 : view.reveal[to]).toFixed(3);
+          attribute(view.bases[i], 'opacity', reveal);
+          attribute(view.paths[i], 'opacity', reveal);
           attribute(view.paths[i], 'stroke-dashoffset', (1 - progress).toFixed(3));
           const dot = view.dots[i];
           const moving = progress > 0 && progress < 1;
-          attribute(dot, 'opacity', moving ? 1 : 0);
+          attribute(dot, 'opacity', moving ? reveal : 0);
           if (!moving) return;
           const position = progress * LINK_SAMPLES;
           const sample = Math.floor(position);
@@ -202,6 +253,7 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
           attribute(dot, 'cx', lerp(before.x, after.x, position - sample).toFixed(1));
           attribute(dot, 'cy', lerp(before.y, after.y, position - sample).toFixed(1));
         });
+        return drawing;
       }
     }),
     []
@@ -210,9 +262,9 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
   return (
     <div className="proc-ship" ref={root} aria-hidden="true">
       <svg className="pipeline-connectors" width={1440} height={900} viewBox="0 0 1440 900">
-        <g fill="none" stroke="#2a2a2a" strokeWidth={1.2}>
+        <g className="pipeline-base" fill="none" stroke="#2a2a2a" strokeWidth={1.2}>
           {links.map(({ path }) => (
-            <path key={path} d={path} />
+            <path key={path} d={path} opacity={0} />
           ))}
         </g>
         <g className="pipeline-flow" fill="none" stroke="#fff" strokeWidth={1.4}>

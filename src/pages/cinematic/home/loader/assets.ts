@@ -1,7 +1,7 @@
 import { cinematicImages } from '@/assets/cinematic/images';
 
 import type { LoaderDestination } from './destination';
-import { loaderRowAssets } from './destination';
+import { loaderRowPictures } from './destination';
 
 /** Count only cinematic loader assets. An unsuccessful request settles like the reference. */
 export function settleLoaderAssets(
@@ -12,7 +12,7 @@ export function settleLoaderAssets(
     destination.image.src,
     cinematicImages.heroPortrait.src,
     cinematicImages.grain.src,
-    ...loaderRowAssets.map(({ src }) => src)
+    ...loaderRowPictures.map(({ src }) => src)
   ]);
   let active = true;
   let loaded = 0;

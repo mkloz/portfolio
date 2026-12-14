@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { RollText } from '@/components/motion/roll-text';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { githubBase, projectRows, projectSlugs } from '@/data/cinematic/home-reel';
 import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
@@ -35,6 +36,8 @@ export interface ReelPaint {
   readonly process: ProcessReelFrame;
   readonly active: boolean;
   readonly row: number;
+  /** How far the last project's picture has turned to colour: the bridge's drop takes it over from there. */
+  readonly lastColor: number;
 }
 export interface ReelHandle {
   paint(frame: HomeFrame<unknown>): ReelPaint;
@@ -51,6 +54,7 @@ interface ReelProps {
 }
 // The row whose project has an animated page: its title flies, its band opens the page.
 const FEATURED = FEATURED_PROJECT.reelRow;
+const LAST = projectRows.length - 1;
 const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 function Github() {
   return (
@@ -99,7 +103,15 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
     band = useRef<HTMLDivElement>(null);
   const titles = useRef<(HTMLElement | null)[]>([]),
     links = useRef<(HTMLAnchorElement | null)[]>([]);
-  const state = useRef({ current: -1, previous: -1, since: 0, previousSince: 0, until: 0, rowsHidden: false });
+  const state = useRef({
+    named: -2,
+    current: -1,
+    previous: -1,
+    since: 0,
+    previousSince: 0,
+    until: 0,
+    rowsHidden: false
+  });
   const [menu, setMenu] = useState(-1);
   const nodes = useRef<{
     column: HTMLElement | null;
@@ -273,7 +285,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       const painted = {
         process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
         active: now < s.until && !reducedMotion,
-        row: s.current
+        row: s.current,
+        lastColor: colorFor(LAST)
       };
       const shown = wIn * (1 - wOut);
       if (el) {
@@ -284,13 +297,22 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           return {
             process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
             active: false,
-            row: s.current
+            row: s.current,
+            lastColor: colorFor(LAST)
           };
         // While the reel is hidden, its rows keep what they last showed; the frame it shows again repaints them.
         const hidden = shown === 0;
         if (hidden && s.rowsHidden) return painted;
         s.rowsHidden = hidden;
         const { column } = cached;
+        // The cursor names what a click on a picture does: bring that project up. The one already up has nothing
+        // to add.
+        if (s.named !== s.current) {
+          s.named = s.current;
+          cached.rows.forEach(({ image }, i) => {
+            if (image) image.dataset.cursor = i === s.current ? '' : 'View';
+          });
+        }
         if (column) style(column, 'transform', `translateY(${(-72 * (f - 1)).toFixed(2)}px)`);
         cached.chrome.forEach((node) => {
           style(node, 'opacity', String(1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3)));
@@ -312,11 +334,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 : 'none'
             );
             style(image, 'zIndex', String(20 - Math.round(ad * 4)));
+            // As the reel leaves, the last picture becomes the bridge's drop, which takes its place exactly.
+            const dropped = i === LAST && t >= K.dropGather[0];
             style(
               image,
               'opacity',
               String(
-                (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
+                (dropped ? 0 : 1) *
+                  (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
                   (1 - segmentProgress(ad, 2.15, 2.9))
               )
             );
@@ -324,7 +349,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             if (layers[1]) style(layers[1], 'opacity', String(clamp(blur / 4.5)));
             if (layers[2]) style(layers[2], 'opacity', String(clamp((blur - 4.5) / 4.5)));
             if (dim) style(dim, 'opacity', String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3))));
-            style(image, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
+            style(image, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 && !dropped ? 'auto' : 'none');
             colors.forEach((n) => {
               style(n, 'opacity', String(colorFor(i)));
             });
@@ -336,10 +361,16 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             Math.floor(Number((450 - (23 + (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) * 64) / 64;
           const deltaY = Math.floor(textY * 64) / 64 - baseY;
           style(text, 'transform', deltaY ? `translateY(${deltaY}px)` : 'none');
-          style(text, 'opacity', String(1 - segmentProgress(ad, 1.4, 2)));
+          // The last project's text clears early as the reel leaves, so the drop its picture becomes is alone.
+          const clearing = i === LAST ? 1 - segmentProgress(t, K.dropGather[0], K.dropGather[0] + 0.2) : 1;
+          style(text, 'opacity', String((1 - segmentProgress(ad, 1.4, 2)) * clearing));
           style(text, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
-          const lit =
-            i === s.current
+          // The first project's text is whole from the moment the reel brings it in: no fade-up of its title and
+          // no word-by-word reveal. It still dims like the others once another project takes over.
+          const settled = i === FEATURED && (i === s.current || (wIn <= 0.6 && near === FEATURED));
+          const lit = settled
+            ? 1
+            : i === s.current
               ? reducedMotion
                 ? 1
                 : easeInOutCubic(clamp((now - s.since) / 420))
@@ -357,12 +388,13 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             style(
               word,
               'opacity',
-              String(i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
+              String(settled ? 1 : i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
             );
           });
           actions.forEach((action, j) => {
-            const shown =
-              i === s.current
+            const shown = settled
+              ? 1
+              : i === s.current
                 ? reducedMotion
                   ? 1
                   : clamp((now - s.since - words.length * 32 - 140 - j * 80) / 420)
@@ -370,6 +402,12 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             style(action, 'opacity', String(shown));
             style(action, 'visibility', shown > 0.002 ? 'visible' : 'hidden');
             action.inert = shown <= 0.002;
+            // The first project's link, once fully shown, asks to be opened: the build was not the whole of it.
+            if (i === FEATURED && j === 0) {
+              const inviting = i === s.current && shown >= 1;
+              if (action.classList.contains('is-inviting') !== inviting)
+                action.classList.toggle('is-inviting', inviting);
+            }
           });
           if (act) act.inert = i !== s.current || wIn <= 0.6 || wOut > 0.5;
         });
@@ -446,18 +484,19 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             </p>
             <div className="wact">
               <a
-                className="wview"
+                className={i === FEATURED ? 'wview wview-featured' : 'wview'}
                 ref={(node) => {
                   links.current[i] = node;
                 }}
                 href={`/projects/${projectSlugs[i]}`}
+                aria-label={i === FEATURED ? 'Open the full project' : 'View project'}
                 onClick={(e) => {
                   if (i === FEATURED && plain(e)) {
                     e.preventDefault();
                     onOpenFindafew();
                   }
                 }}>
-                <span>View project</span>
+                <RollText text={i === FEATURED ? 'Open the full project' : 'View project'} hover />
                 <Arrow />
               </a>
               <div className="wicons">
@@ -495,9 +534,17 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                       if (node) node.inert = menu !== i;
                     }}>
                     {row[5].map((repo) => (
-                      <a href={githubBase + repo} target="_blank" rel="noopener noreferrer" key={repo}>
+                      <a
+                        href={githubBase + repo}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        key={repo}
+                        aria-label={repo.endsWith('frontend') ? 'Frontend repository' : 'Backend repository'}>
                         <Github />
-                        <span>{repo.endsWith('frontend') ? 'Frontend repository' : 'Backend repository'}</span>
+                        <RollText
+                          text={repo.endsWith('frontend') ? 'Frontend repository' : 'Backend repository'}
+                          hover
+                        />
                       </a>
                     ))}
                   </div>

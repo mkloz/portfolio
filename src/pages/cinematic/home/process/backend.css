@@ -165,6 +165,15 @@
   color: #727272;
   font-size: 11px;
 }
+[data-experience='cinematic'] .cin-process .proc-mname {
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  font: 700 13px/1.25 var(--process-text);
+  color: #fff;
+  white-space: nowrap;
+  opacity: 0;
+}
 [data-experience='cinematic'] .cin-process .proc-tip {
   left: 0;
   top: 0;
@@ -221,6 +230,9 @@
   transition:
     filter 0.3s,
     box-shadow 0.3s;
+}
+[data-experience='cinematic'] .cin-process .schema-relation path {
+  transition: stroke 0.3s;
 }
 [data-experience='cinematic'] .cin-process .mod:hover {
   border-color: rgba(255, 255, 255, 0.8);

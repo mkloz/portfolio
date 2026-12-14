@@ -23,6 +23,11 @@ import {
 
 type CoreTable = (typeof schema.tables)[number];
 
+// The data scene ends on the hover state over its busiest table, so every visitor sees its relations light up
+// before the view pulls back; a pointer over another table takes over.
+const FOCUS_TABLE = 'User';
+const FOCUS_RING = '0 0 0 1px rgba(255,255,255,.6), 0 14px 30px rgba(0,0,0,.6)';
+
 const nodes = schema.nodes.map(([name, , , rows, isCore, fieldCount], index) => ({
   name,
   rows,
@@ -192,10 +197,12 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
         const y = pointer.stage.y - WINDOW_TOP - 1;
         const local = { x: WINDOW_CX + (x - WINDOW_CX) / scale, y: WINDOW_CY + (y - WINDOW_CY) / scale };
         const hit = pointer.on && !tilted && inRect([0, 0, WINDOW_WIDTH, WINDOW_HEIGHT], { x, y });
-        const nearbyCore =
+        const pointedCore =
           hit && t > 2 && t < 2.32
             ? schema.tables.find((table) => inRect([table.x, table.y, table.w, table.h - SCHEMA_TABLE_TRIM], local))?.n
             : undefined;
+        const shownCore = !pointedCore && t >= K.edges[1] && t < K.zoom[0] ? FOCUS_TABLE : undefined;
+        const nearbyCore = pointedCore ?? shownCore;
         const lit = new Set<string>(nearbyCore ? [nearbyCore] : []);
         edges.forEach(({ a, b }, i) => {
           if (nearbyCore === a) lit.add(b);
@@ -215,6 +222,7 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
           opacity(title, segmentProgress(q, 0.3, 0.55));
           rows.forEach((row, j) => opacity(row, segmentProgress(q, 0.4 + j * 0.1, 0.55 + j * 0.1)));
           style(element, 'filter', !nearbyCore || lit.has(schema.tables[i].n) ? 'none' : 'brightness(.4)');
+          style(element, 'boxShadow', shownCore === schema.tables[i].n ? FOCUS_RING : '');
         });
         style(data.world, 'transform', 'scale(' + scale.toFixed(4) + ')');
         opacity(data.map, segmentProgress(t, K.zoom[0] + 0.04, K.zoom[1]));
@@ -225,10 +233,22 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
                 ({ isCore, rect }) => isCore && inRect([rect[0], rect[1], rect[2], rect[3] + SCHEMA_TABLE_TRIM], local)
               ))
             : undefined;
-        opacity(data.tip, table ? 1 : 0);
+        const focus = !table && shownCore ? coreTables.get(shownCore) : undefined;
+        opacity(data.tip, table || focus ? 1 : 0);
         if (table) {
           content(data.tip, table.name + ', ' + table.fieldCount + ' columns');
           style(data.tip, 'transform', 'translate(' + Math.min(x + 14, WINDOW_WIDTH - 260) + 'px,' + (y + 14) + 'px)');
+        } else if (focus) {
+          // The tip sits where a pointer at the table's middle would put it.
+          const columns = nodes.find(({ name }) => name === focus.n)?.fieldCount;
+          const cx = focus.x + focus.w / 2;
+          const cy = focus.y + (focus.h - SCHEMA_TABLE_TRIM) / 2;
+          content(data.tip, focus.n + ', ' + columns + ' columns');
+          style(
+            data.tip,
+            'transform',
+            'translate(' + Math.min(cx + 14, WINDOW_WIDTH - 260) + 'px,' + (cy + 14) + 'px)'
+          );
         }
       }
     }),

@@ -13,6 +13,14 @@ const failures = async (page: Page) => {
     .map(({ id, impact, nodes }) => `${impact} ${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`);
 };
 
+// Axe counts only visible text, so let any letter roll finish before reading a name against its letters.
+const lettersStill = (page: Page) =>
+  page.waitForFunction(() =>
+    [...document.querySelectorAll('.roll-ch')].every((letter) =>
+      letter.getAnimations().every((animation) => animation.playState !== 'running')
+    )
+  );
+
 const settle = async (page: Page) => {
   await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });
   await expect(page.locator('.cin-loader')).toHaveCount(0, { timeout: SETTLE_MS });
@@ -42,10 +50,12 @@ test.describe('the animated version', () => {
   test('home, at the top and at the footer', async ({ page }) => {
     await page.goto('/');
     await settle(page);
+    await lettersStill(page);
     expect(await failures(page)).toEqual([]);
     await page.getByRole('button', { name: 'Skip to contact' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.cin-foot-talk a')).toBeFocused({ timeout: 5_000 });
+    await lettersStill(page);
     expect(await failures(page)).toEqual([]);
   });
 

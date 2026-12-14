@@ -1,5 +1,6 @@
 import { forwardRef, Fragment, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from '@/data/cinematic/home-skills';
 import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
 
@@ -181,6 +182,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
                 ref={index === 0 ? first : undefined}
                 aria-controls={`${id}-usage`}
                 aria-expanded={detail?.skill === skill && detail.expanded}
+                aria-label={skill}
                 onClick={() => expand(skill)}
                 onPointerEnter={() => expand(skill)}
                 onPointerLeave={deferLeave}
@@ -194,7 +196,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
                     expand(skill);
                   }
                 }}>
-                {skill}
+                <RollText text={skill} hover />
               </button>
             </Fragment>
           ))}
@@ -214,8 +216,14 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
             {projects.map((project, index) => {
               const [name, href] = skillProjects[project];
               return (
-                <a key={project} ref={index === 0 ? usageLink : undefined} href={href} target="_blank" rel="noreferrer">
-                  {name} ↗
+                <a
+                  key={project}
+                  ref={index === 0 ? usageLink : undefined}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={name + ' ↗'}>
+                  <RollText text={name + ' ↗'} hover />
                 </a>
               );
             })}

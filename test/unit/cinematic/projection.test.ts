@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { advanceCursor, projectPointerTarget } from '@/lib/cinematic/cursor-spring';
-import {
-  advanceLogoProximity,
-  createLogoProjection,
-  logoCenterTransform,
-  logoHandoff,
-  logoPlateTransform
-} from '@/lib/cinematic/logo/projection';
+import { createLogoProjection, logoHandoff, logoPlateTransform } from '@/lib/cinematic/logo/projection';
 
 describe('Findafew projection', () => {
   it('projects opposing corners and preserves a different perspective for front and back plates', () => {
@@ -50,18 +44,10 @@ describe('Findafew projection', () => {
     expect(front.transform[3]).toBeCloseTo(1 / 1.1, 12);
   });
 
-  it('lets normalized tilt and raw pointer proximity advance on their respective ticks', () => {
+  it('tilts the plates with the smoothed pointer', () => {
     const raw = { x: 235.82581041451618, y: 375.8969956414693 };
     const neutral = { x: 0, y: 0 };
     const resting = createLogoProjection(0, neutral);
-    const first = advanceLogoProximity(resting, 0, raw);
-    const next = advanceLogoProximity(resting, first.value, raw);
-    expect(first).toEqual({ value: 0.14, moving: true });
-    expect(next.value).toBeCloseTo(0.2604, 12);
-    expect(logoCenterTransform(resting, next.value)).not.toEqual(logoCenterTransform(resting, 0));
-    expect(advanceLogoProximity(resting, 0.9, null).value).toBe(0.774);
-    expect(advanceLogoProximity(resting, 0.001, null).moving).toBe(false);
-
     const pointer = projectPointerTarget(raw, false);
     const smoothed = advanceCursor(neutral, pointer, 0.05, 5);
     expect(createLogoProjection(0, smoothed).project(16, 16, 1.2)).not.toEqual(resting.project(16, 16, 1.2));

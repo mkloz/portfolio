@@ -17,7 +17,9 @@ import {
   snapReducedHome
 } from '@/lib/cinematic/timeline';
 
-// MAP knots copied from the approved prototype. Exact values matter at discrete phase boundaries.
+// MAP knots copied from the approved prototype, with the bridge from the projects to the skills inserted after
+// 12.25: 2.8 scroll units and 1.4 of scene time, everything after it moved on by both. Exact values matter at
+// discrete phase boundaries.
 const referenceKnots = [
   [0, 0],
   [1.3, 1],
@@ -33,14 +35,15 @@ const referenceKnots = [
   [17.2, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
-  [24.1, 13.7],
-  [25.3, 14.3],
-  [28.3, 15.75],
-  [28.9, 16]
+  [24, 13.65],
+  [26.9, 15.1],
+  [28.1, 15.7],
+  [31.1, 17.15],
+  [31.7, 17.4]
 ] as const;
 
 describe('home timeline', () => {
-  it('maps all 18 knots and their inverses exactly', () => {
+  it('maps all 19 knots and their inverses exactly', () => {
     expect(HOME_SCROLL_MAP).toEqual(referenceKnots);
 
     for (const [scroll, time] of referenceKnots) {
@@ -63,12 +66,12 @@ describe('home timeline', () => {
     }
 
     expect(homeScrollToScene(-1)).toBe(0);
-    expect(homeScrollToScene(40)).toBe(16);
+    expect(homeScrollToScene(40)).toBe(17.4);
     expect(homeSceneToScroll(-1)).toBe(0);
-    expect(homeSceneToScroll(99.1)).toBe(28.9);
+    expect(homeSceneToScroll(99.1)).toBe(31.7);
     expect(homeScrollUnits(75, 120)).toBe(0);
     expect(homeScrollUnits(10_320, 120)).toBe(10.2);
-    expect(homeScrollUnits(42_120, 120)).toBe(28.9);
+    expect(homeScrollUnits(42_120, 120)).toBe(31.7);
   });
 
   it('holds the logical clock during the outer focus window and preserves warp arithmetic at its edges', () => {
@@ -102,12 +105,13 @@ describe('home timeline', () => {
     expect(easeSegment(homeLogicalTime(9.44), HOME_TIMELINE.list[0])).toBe(0.499999999999993);
     expect('cap' in HOME_TIMELINE).toBe(false);
     expect(easeSegment(homeLogicalTime(16), [99, 99.1])).toBe(0);
-    expect(segmentProgress(homeLogicalTime(16), ...HOME_TIMELINE.wm)).toBe(1);
+    expect(segmentProgress(homeLogicalTime(17.4), ...HOME_TIMELINE.wm)).toBe(1);
   });
 
   it('selects the earlier reduced-motion key with the source tolerance and then applies the warp', () => {
     const expected = [
-      0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 13.9, 15.95
+      0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 13.25, 15.3,
+      17.35
     ];
     expect(HOME_REDUCED_KEYS).toEqual(expected);
     for (let i = 1; i < expected.length; i++) {
@@ -115,7 +119,7 @@ describe('home timeline', () => {
       expect(snapReducedHome(expected[i] - 0.00099)).toBe(expected[i]);
       expect(snapReducedHome(expected[i])).toBe(expected[i]);
     }
-    expect(snapReducedHome(16)).toBe(15.95);
+    expect(snapReducedHome(17.4)).toBe(17.35);
     expect(homeLogicalTime(snapReducedHome(3.8))).toBe(3.55);
   });
 });

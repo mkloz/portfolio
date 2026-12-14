@@ -68,12 +68,6 @@ html[data-experience='cinematic'][data-project-open] {
   background: none;
 }
 
-.cin-pj-header :is(button, a) span {
-  padding-bottom: 2px;
-  background: linear-gradient(#fff, #fff) 0 100% / 0 1px no-repeat;
-  transition: background-size 0.4s cubic-bezier(0.65, 0, 0.35, 1);
-}
-
 /* The version switch: last in the menu and quieter than the links. */
 .cin-pj-header .cin-switch {
   color: rgb(255 255 255 / 60%);
@@ -82,10 +76,6 @@ html[data-experience='cinematic'][data-project-open] {
 
 .cin-pj-header .cin-switch:is(:hover, :focus-visible) {
   color: #fff;
-}
-
-.cin-pj-header :is(button, a):is(:hover, :focus-visible) span {
-  background-size: 100% 1px;
 }
 
 .cin-pj-header :focus-visible {
@@ -268,12 +258,7 @@ html[data-experience='cinematic'][data-project-open] {
   text-decoration: none;
 }
 
-.cin-pj-links a:is(:hover, :focus-visible) {
-  border-bottom-width: 2px;
-  outline: none;
-}
-
-.cin-pj-links span {
+.cin-pj-links > span {
   color: #8d8d8d;
   font-size: 15px;
   font-weight: 400;

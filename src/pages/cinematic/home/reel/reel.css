@@ -49,7 +49,7 @@
   letter-spacing: 0.01em;
   color: #fff;
 }
-[data-experience='cinematic'] .cin-reel .reel-label span {
+[data-experience='cinematic'] .cin-reel .reel-label > span {
   position: relative;
   display: block;
   font: 400 12px/1.5 var(--reel-text);
@@ -175,15 +175,52 @@
 [data-experience='cinematic'] .cin-reel .wview:focus-visible svg {
   transform: translateX(4px);
 }
-[data-experience='cinematic'] .cin-reel .wview span {
-  position: relative;
-  background: linear-gradient(#fff, #fff) 0 100%/0 1px no-repeat;
-  padding-bottom: 3px;
-  transition: background-size 0.35s cubic-bezier(0.65, 0, 0.35, 1);
+/* The first project opens into a page of its own, beyond the build just shown: its link is a pill that, once
+   it appears, pulses twice. */
+[data-experience='cinematic'] .cin-reel .wview-featured {
+  padding: 0 16px;
 }
-[data-experience='cinematic'] .cin-reel .wview:hover span,
-[data-experience='cinematic'] .cin-reel .wview:focus-visible span {
-  background-size: 100% 1px;
+[data-experience='cinematic'] .cin-reel .wview-featured::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 999px;
+  pointer-events: none;
+  transition:
+    border-color 0.35s,
+    background-color 0.35s;
+}
+[data-experience='cinematic'] .cin-reel .wview-featured:hover::before,
+[data-experience='cinematic'] .cin-reel .wview-featured:focus-visible::before,
+[data-experience='cinematic'] .cin-reel .wt.chov .wview-featured::before {
+  border-color: #fff;
+  background-color: rgb(255 255 255 / 6%);
+}
+[data-experience='cinematic'] .cin-reel .wview-featured.is-inviting::before {
+  animation: reel-invite 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s 2;
+}
+[data-experience='cinematic'] .cin-reel .wview-featured.is-inviting svg {
+  animation: reel-nudge 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.25s 2;
+}
+@keyframes reel-invite {
+  0% {
+    border-color: #fff;
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 40%);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 10px rgb(255 255 255 / 0%);
+  }
+}
+@keyframes reel-nudge {
+  0%,
+  100% {
+    transform: none;
+  }
+  40% {
+    transform: translateX(5px);
+  }
 }
 [data-experience='cinematic'] .cin-reel .wicons {
   position: relative;
@@ -316,8 +353,9 @@
 [data-experience='cinematic'] .cin-reel .wimg {
   cursor: pointer;
 }
-[data-experience='cinematic'] .cin-reel .wt.chov .wview span {
-  background-size: 100% 1px;
+/* Pointing anywhere on the first project's text rolls its link, as pointing at the link does. */
+[data-experience='cinematic'] .cin-reel .wt.chov .wview .roll[data-roll-hover] .roll-ch {
+  transform: translateY(calc(-1 * (1lh + 0.3em)));
 }
 [data-experience='cinematic'] .cin-reel .wt.chov .wview svg {
   transform: translateX(4px);

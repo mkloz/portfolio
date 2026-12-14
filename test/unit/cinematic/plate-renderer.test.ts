@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 
-import { LOGO_CENTER_FONT, LOGO_SCALE, LOGO_WORD_FONT, prepareLogoLayout } from '@/lib/cinematic/logo/plate-layout';
+import { LOGO_SCALE, LOGO_WORD_FONT, prepareLogoLayout } from '@/lib/cinematic/logo/plate-layout';
 import {
   createLogoPlateCache,
   drawLogo,
@@ -85,11 +85,11 @@ describe('Findafew canvas renderer', () => {
     expect(factory).toHaveBeenCalledTimes(16);
   });
 
-  it('draws the raster rows back-to-front, masks title overlap and tracks amber proximity', () => {
+  it('draws the raster rows back-to-front and masks title overlap, with no word drawn apart', () => {
     const { cache, gradient, recorder, fills, glyphs, layout } = setup();
     const plates = cache.prepare(layout, geometry);
     const pointer = { stage: { x: 235.82581041451618, y: 375.8969956414693 }, smoothed: { x: 0, y: 0 } };
-    const proximity = drawLogo(recorder, { ...baseFrame, pointer }, plates);
+    drawLogo(recorder, { ...baseFrame, pointer }, plates);
     const bands = recorder.drawImage.mock.calls;
     expect(bands).toHaveLength(layout.rows.length * 4);
     expect(bands.filter((_, i) => i % layout.rows.length === 0).map(([image]) => plates.images.indexOf(image))).toEqual(
@@ -108,11 +108,7 @@ describe('Findafew canvas renderer', () => {
     expect(fills).toEqual(['destination-out']);
     expect(recorder.createLinearGradient).toHaveBeenCalledWith(0, 603, 0, 703);
     expect(gradient.addColorStop).toHaveBeenLastCalledWith(1, 'rgba(0,0,0,0.860)');
-    expect(glyphs.map(([char, , , font, color]) => [char, font, color])).toEqual(
-      Array.from('you', (char) => [char, LOGO_CENTER_FONT, '#f59e0b'])
-    );
-    expect(glyphs[0][6]).toBeCloseTo(1.26, 12);
-    expect(proximity).toEqual({ value: 0.14, moving: true });
+    expect(glyphs).toEqual([]);
     expect(recorder.shadowBlur).toBe(0);
     expect(recorder.globalAlpha).toBe(1);
     expect(recorder.globalCompositeOperation).toBe('source-over');
@@ -125,36 +121,25 @@ describe('Findafew canvas renderer', () => {
     drawLogo(recorder, { ...baseFrame, intro: 0.25 }, plates);
     expect(recorder.drawImage.mock.calls.length).toBeGreaterThan(0);
     expect(recorder.drawImage.mock.calls.length).toBeLessThan(layout.rows.length * 4);
-    expect(glyphs[0][5]).toBeCloseTo(0.0625, 12);
 
     glyphs.length = 0;
     recorder.drawImage.mockClear();
-    const proximity = drawLogo(recorder, { ...baseFrame, screens: 0.55 }, plates, 0.14);
-    expect(proximity.value).toBeCloseTo(0.1204, 12);
+    drawLogo(recorder, { ...baseFrame, screens: 0.55 }, plates);
     expect(recorder.drawImage.mock.calls.length).toBeGreaterThan(0);
-    expect(glyphs.some(([, , , font]) => font === LOGO_WORD_FONT)).toBe(true);
-    expect(
-      glyphs
-        .slice(-3)
-        .map(([char]) => char)
-        .join('')
-    ).toBe('you');
-    expect(glyphs.at(-1)?.[5]).toBeCloseTo(0.1923076923076923, 12);
+    expect(glyphs.length).toBeGreaterThan(0);
+    expect(glyphs.every(([, , , font]) => font === LOGO_WORD_FONT)).toBe(true);
 
     glyphs.length = 0;
     fills.length = 0;
     recorder.drawImage.mockClear();
-    expect(drawLogo(recorder, { ...baseFrame, screens: 1.3 }, plates, proximity.value)).toEqual({
-      value: proximity.value,
-      moving: false
-    });
+    drawLogo(recorder, { ...baseFrame, screens: 1.3 }, plates);
     expect(recorder.clearRect).toHaveBeenLastCalledWith(0, 0, 1440, 900);
     expect(recorder.drawImage).not.toHaveBeenCalled();
     expect(glyphs).toEqual([]);
     expect(fills).toEqual([]);
   });
 
-  it('drops existing pointer tilt and center proximity immediately when reduced motion turns on', () => {
+  it('drops existing pointer tilt immediately when reduced motion turns on', () => {
     const { cache, recorder, glyphs, layout } = setup();
     const plates = cache.prepare(layout, geometry);
     const reduced = { ...baseFrame, reducedMotion: true };
@@ -162,19 +147,12 @@ describe('Findafew canvas renderer', () => {
     const neutralTransforms = recorder.setTransform.mock.calls.slice();
     const neutralGlyphs = glyphs.slice();
     const pointer = { stage: { x: 238, y: 376 }, smoothed: { x: -0.5, y: -0.25 } };
-    const near = drawLogo(recorder, { ...baseFrame, pointer }, plates);
-    expect(near.value).toBeGreaterThan(0);
-    expect(near.moving).toBe(true);
+    drawLogo(recorder, { ...baseFrame, pointer }, plates);
 
     recorder.setTransform.mockClear();
     glyphs.length = 0;
-    expect(drawLogo(recorder, { ...reduced, pointer }, plates, near.value)).toEqual({ value: 0, moving: false });
+    drawLogo(recorder, { ...reduced, pointer }, plates);
     expect(recorder.setTransform.mock.calls).toEqual(neutralTransforms);
     expect(glyphs).toEqual(neutralGlyphs);
-
-    expect(drawLogo(recorder, { ...reduced, screens: 0.81, pointer }, plates, near.value)).toEqual({
-      value: 0,
-      moving: false
-    });
   });
 });

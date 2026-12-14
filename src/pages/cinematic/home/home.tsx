@@ -1,4 +1,5 @@
 import '@/assets/cinematic/fonts/runtime.css';
+import '../letter-roll.css';
 import './home.css';
 
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -19,12 +20,13 @@ import {
 import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 
 import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
+import { Bridge, type BridgeHandle } from './bridge/bridge';
 import { createHomeCursor, type HomeCursor } from './cursor';
 import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry } from './dom';
 import { useFilmLoop } from './film-loop';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
-import { resolveLoaderDestination } from './loader/destination';
+import { resolveLoaderDestination, restingHomeScroll } from './loader/destination';
 import { Loader, type LoaderHandle } from './loader/loader';
 import { restoreHomeScroll } from './loader/scroll-restore';
 import { useLoaderHandoff } from './loader/use-loader-handoff';
@@ -40,8 +42,8 @@ import { useProjectOverlay } from './use-project-overlay';
 
 // Scene times the menus and skip links jump to, in outer scene time.
 const PROJECTS_T = 9.2;
-const SKILLS_T = 13.9;
-const CONTACT_T = 15.95;
+const SKILLS_T = 15.3;
+const CONTACT_T = 17.35;
 // The spotlight comes up after the hero and fades as the reel arrives (warped time).
 const SPOT_IN = [0.5, 1] as const;
 const SPOT_OUT = [8.16, 8.66] as const;
@@ -71,6 +73,7 @@ export function CinematicHome({
   const process = useRef<ProcessHandle>(null);
   const reel = useRef<ReelHandle>(null);
   const skills = useRef<SkillsHandle>(null);
+  const bridge = useRef<BridgeHandle>(null);
   const footerRef = useRef<FooterHandle>(null);
   const loader = useRef<LoaderHandle>(null);
   const dot = useRef<HTMLDivElement>(null);
@@ -99,7 +102,7 @@ export function CinematicHome({
     onClosed: invalidate
   });
 
-  const frameAt = (timing: FrameTiming, targetUnits: number, units: number): HomeFrame<null> => {
+  const frameAt = (timing: FrameTiming, targetUnits: number, units: number, covered = false): HomeFrame<null> => {
     const outer = homeScrollToScene(units);
     const T = timing.reducedMotion ? snapReducedHome(outer) : outer;
     return {
@@ -110,7 +113,8 @@ export function CinematicHome({
       t: homeLogicalTime(T),
       geometry: geometry.current,
       pointer: pointer.current,
-      handOff: null
+      handOff: null,
+      covered
     };
   };
 
@@ -171,7 +175,7 @@ export function CinematicHome({
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.experience = 'cinematic';
-    const releaseScroll = restoreHomeScroll();
+    const releaseScroll = restoreHomeScroll(undefined, restingHomeScroll);
     restSpring();
 
     const measure = () => {
@@ -186,14 +190,18 @@ export function CinematicHome({
     const cancelAssets = startLoader();
 
     const loop = sharedLoop();
-    const pointerCursor = (cursor.current = createHomeCursor(dot.current, ring.current));
+    const pointerCursor = (cursor.current = createHomeCursor(dot.current, ring.current, {
+      inFilm: (element) => !!element && !!pin.current?.contains(element),
+      // The Findafew band opens its page; a skill under the pointer grows the ring.
+      answers: (x, y, target) => (reel.current?.bandAt(x, y, target) ? 'Open' : !!skills.current?.hovering())
+    }));
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
       const loading = paintLoader(now, rm);
       // The home film sits still under an open project page.
       if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
       const { target: targetUnits, units } = advanceSpring(dt, rm);
-      const frame = frameAt(timing, targetUnits, units);
+      const frame = frameAt(timing, targetUnits, units, introNow().handedAt === Infinity);
       const pointerMoving = followHomePointer(pointer.current, dt, rm);
       if (spot.current) {
         spot.current.style.opacity = (easeSegment(frame.t, SPOT_IN) * (1 - easeSegment(frame.t, SPOT_OUT))).toFixed(3);
@@ -201,6 +209,7 @@ export function CinematicHome({
       hero.current?.paint(frame, introNow());
       const reelPaint = reel.current?.paint(frame);
       const processDemand = process.current?.paint(frame, reelPaint?.process);
+      bridge.current?.paint(frame, reelPaint?.lastColor);
       const skillsDemand = skills.current?.paint(frame);
       footerRef.current?.paint(frame);
       const ringMoving = pointerCursor.step(dt, rm);
@@ -220,14 +229,16 @@ export function CinematicHome({
     const onPointerMove = (event: PointerEvent) => {
       lastClient.current = { x: event.clientX, y: event.clientY };
       placeHomePointer(pointer.current, geometry.current, { x: event.clientX, y: event.clientY });
-      if (event.pointerType === 'mouse' && matchMedia('(pointer: fine)').matches) {
-        const target = event.target instanceof Element ? event.target : null;
-        pointerCursor.move(
-          event,
-          !!target && !!pin.current?.contains(target),
-          () => !!reel.current?.bandAt(event.clientX, event.clientY, event.target) || !!skills.current?.hovering()
-        );
-      }
+      if (event.pointerType === 'mouse' && matchMedia('(pointer: fine)').matches) pointerCursor.move(event);
+      invalidate();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      pointerCursor.press(reduced.current);
+      invalidate();
+    };
+    const onPointerUp = () => {
+      pointerCursor.release();
       invalidate();
     };
     const onPointerLeave = () => {
@@ -239,6 +250,9 @@ export function CinematicHome({
     window.addEventListener('scroll', invalidate, { passive: true });
     window.addEventListener('resize', measure);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    window.addEventListener('pointercancel', onPointerUp, { passive: true });
     root.addEventListener('pointerleave', onPointerLeave);
     document.addEventListener('visibilitychange', onVisibility);
     let live = true;
@@ -259,6 +273,10 @@ export function CinematicHome({
       window.removeEventListener('scroll', invalidate);
       window.removeEventListener('resize', measure);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      pointerCursor.dispose();
       root.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       delete root.dataset.experience;
@@ -307,11 +325,14 @@ export function CinematicHome({
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
           />
         </div>
+        <Bridge ref={bridge} onOpenFindafew={openFeatured} />
         <Skills ref={skills} onSeek={(T) => seek(T, 'auto')} invalidate={invalidate} />
         <div className="cin-home-grain" style={{ backgroundImage: `url(${cinematicImages.grain.src})` }} />
       </div>
       <div ref={dot} className="cin-cursor-dot" aria-hidden="true" />
-      <div ref={ring} className="cin-cursor-ring" aria-hidden="true" />
+      <div ref={ring} className="cin-cursor-ring" aria-hidden="true">
+        <span className="cin-cursor-label" />
+      </div>
       <SkillsSummary ref={summary} />
       {overlay && (
         <FindafewPage
@@ -324,6 +345,7 @@ export function CinematicHome({
       {showLoader && (
         <Loader
           ref={loader}
+          offerSwitch={project === null}
           destination={handoff.destination}
           onLand={(landed, now) => {
             handoff.land(landed, now);

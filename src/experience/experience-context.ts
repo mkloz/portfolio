@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 
 interface ExperienceSwitchState {
-  label: 'Simple version' | 'Animated version';
+  label: 'View without motion' | 'View with motion';
   onSwitch: () => void;
   pressed?: boolean;
 }

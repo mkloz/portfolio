@@ -1,9 +1,9 @@
 import { clamp, dampingFactor, lerp } from './easing';
 
-export const HOME_SCENE_END = 16;
+export const HOME_SCENE_END = 17.4;
 // One scroll unit is 1,000 CSS pixels along the pin, independent of viewport size.
 export const HOME_SCROLL_UNIT = 1000;
-export const HOME_SCROLL_END = 28.9;
+export const HOME_SCROLL_END = 31.7;
 
 // The logical timeline holds at the first value while the outer scene clock traverses this range.
 export const HOME_WARP = [3.55, 3.85] as const;
@@ -57,12 +57,23 @@ export const HOME_TIMELINE = {
   ],
   reelExit: [11.25, 11.95],
   reelOut: [11.62, 11.95],
-  thIn: [11.86, 13.4],
-  desc: [14.42, 15],
-  fall: [14.02, 14.5],
-  brk: [14.2, 14.38],
-  gather: [14.24, 15],
-  wm: [15.02, 15.42]
+  // The bridge from the projects to the skills. The last project's picture gathers into a white drop as the reel
+  // rolls away, the drop falls to the middle and splashes into a mark that spins, becomes a square while the
+  // projects pass above and below it, grows into a white screen for the title, then shuts like an old screen.
+  // Everything after it is 1.4 later than before the bridge was added.
+  dropGather: [11.25, 11.58],
+  dropFall: [11.58, 11.8],
+  bridgeIn: [11.88, 12.02],
+  bridgeMorph: [12.08, 12.28],
+  bridgeStrip: [11.96, 12.72],
+  bridgeGrow: [12.6, 12.9],
+  bridgeClose: [13.06, 13.3],
+  thIn: [13.26, 14.8],
+  desc: [15.82, 16.4],
+  fall: [15.42, 15.9],
+  brk: [15.6, 15.78],
+  gather: [15.64, 16.4],
+  wm: [16.42, 16.82]
 } as const;
 
 export const HOME_ACTS = [
@@ -74,7 +85,7 @@ export const HOME_ACTS = [
 ] as const;
 
 export const HOME_REDUCED_KEYS = [
-  0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 13.9, 15.95
+  0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 13.25, 15.3, 17.35
 ] as const;
 // The source accepts a key when outer time is at most one thousandth short of it.
 const REDUCED_KEY_TOLERANCE = 0.001;
@@ -95,9 +106,10 @@ export const HOME_SCROLL_MAP = [
   [17.2, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
-  [24.1, 13.7],
-  [25.3, 14.3],
-  [28.3, 15.75],
+  [24, 13.65],
+  [26.9, 15.1],
+  [28.1, 15.7],
+  [31.1, 17.15],
   [HOME_SCROLL_END, HOME_SCENE_END]
 ] as const;
 

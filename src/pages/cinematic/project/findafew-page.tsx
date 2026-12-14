@@ -3,9 +3,9 @@ import './project.css';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { forwardRef, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { featureLabels, projectDetails, projectNumbers } from '@/data/cinematic/findafew';
 import { footer } from '@/data/cinematic/home-copy';
-import { ExperienceSwitch } from '@/experience/experience-switch';
 import { advanceCursor, projectPointerTarget } from '@/lib/cinematic/cursor-spring';
 import { clamp, segmentProgress, snapProgress } from '@/lib/cinematic/easing';
 import type { LogoLayout } from '@/lib/cinematic/logo/plate-layout';
@@ -79,7 +79,6 @@ const createScene = () => ({
   tilt: { x: 0, y: 0 },
   introAt: 0,
   busyUntil: 0,
-  proximity: 0,
   plates: null as PreparedLogoPlates | null,
   streets: pageStreets(),
   features: null as FeatureCells | null,
@@ -236,18 +235,14 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
         paintStreets(streets, state.streets, rm ? null : state.pointer, streetsFade(handoff, screens));
       }
 
-      // The mark: four plates of interests, tilting with the pointer, "you" at the node.
+      // The mark: four plates of interests, tilting with the pointer.
       const markContext = markCanvas.current?.getContext('2d');
-      let proximityMoving = false;
       if (markContext) {
-        const proximity = drawLogo(
+        drawLogo(
           markContext,
           { screens, intro, reducedMotion: rm, geometry, pointer: { stage: state.pointer, smoothed: state.tilt } },
-          state.plates,
-          state.proximity
+          state.plates
         );
-        state.proximity = proximity.value;
-        proximityMoving = proximity.moving;
       }
 
       // The right column moves out, the name sinks, and its letters lift under the pointer.
@@ -290,7 +285,7 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
         intro < 1 ||
         Math.abs(tiltTarget.x - state.tilt.x) > 0.002 ||
         Math.abs(tiltTarget.y - state.tilt.y) > 0.002;
-      if (settling || proximityMoving || lettersMoving || dotsMoving || drifting) return 'active';
+      if (settling || lettersMoving || dotsMoving || drifting) return 'active';
     };
 
     const registration = loop.register(paint, null);
@@ -362,19 +357,18 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       <div className="cin-pj-inner">
         <div ref={header} className="cin-pj-header" data-up="false">
           <button type="button" aria-label="Mykhailo Kloz, back to all projects" onClick={onClose}>
-            <span>Mykhailo Kloz</span>
+            <RollText text="Mykhailo Kloz" hover />
           </button>
           <nav aria-label={project.name}>
-            <button ref={back} type="button" onClick={onClose}>
-              <span>All projects</span>
+            <button ref={back} type="button" aria-label="All projects" onClick={onClose}>
+              <RollText text="All projects" hover />
             </button>
-            <a href={project.live} target="_blank" rel="noreferrer">
-              <span>Live product</span> ↗
+            <a href={project.live} target="_blank" rel="noreferrer" aria-label="Live product ↗">
+              <RollText text="Live product ↗" hover />
             </a>
-            <a href={`mailto:${footer.email}`} title={footer.email}>
-              <span>Get in touch</span> ↗
+            <a href={`mailto:${footer.email}`} title={footer.email} aria-label="Get in touch ↗">
+              <RollText text="Get in touch ↗" hover />
             </a>
-            <ExperienceSwitch className="cin-switch" />
           </nav>
         </div>
         <section ref={section} className="cin-pj-section">
@@ -413,8 +407,8 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
               </dl>
               <div ref={factsEnd} className="cin-pj-facts-end" aria-hidden="true" />
               <div ref={links} className="cin-pj-links">
-                <a href={project.live} target="_blank" rel="noreferrer">
-                  Visit the live product ↗
+                <a href={project.live} target="_blank" rel="noreferrer" aria-label="Visit the live product ↗">
+                  <RollText text="Visit the live product ↗" hover />
                 </a>
                 <span>Source code private</span>
               </div>

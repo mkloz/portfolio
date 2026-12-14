@@ -1,0 +1,115 @@
+[data-experience='cinematic'] .cin-bridge {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-bridge-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  transform-origin: 0 0;
+}
+[data-experience='cinematic'] .cin-bridge-strip {
+  position: absolute;
+  left: 0;
+  display: flex;
+  gap: 10px;
+  opacity: 0;
+  /* The film lets the pointer through; the pictures take it. */
+  pointer-events: auto;
+}
+/* Each picture is a link to its project: grey as it passes, back in colour under the pointer. */
+[data-experience='cinematic'] .cin-bridge-picture {
+  display: block;
+  flex: none;
+  height: 100%;
+}
+[data-experience='cinematic'] .cin-bridge-strip img {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) brightness(0.85);
+  transition: filter 0.4s;
+}
+[data-experience='cinematic'] .cin-bridge-picture:is(:hover, :focus-visible) img {
+  filter: none;
+}
+/* The last project's picture as it gathers into a drop: the reel's picture, in the reel's look, then white. */
+[data-experience='cinematic'] .cin-bridge-drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  background: #111;
+  transform-origin: 50% 50%;
+}
+[data-experience='cinematic'] :is(.cin-bridge-drop-picture, .cin-bridge-drop :is(img, i)) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+[data-experience='cinematic'] .cin-bridge-drop img {
+  object-fit: cover;
+  object-position: 50% 0;
+}
+[data-experience='cinematic'] .cin-bridge-drop-color {
+  filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-bridge-drop-vignette {
+  background: radial-gradient(ellipse 75% 80% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42));
+}
+[data-experience='cinematic'] .cin-bridge-drop-white {
+  background: #fff;
+  opacity: 0;
+}
+/* The streak above the falling drop, and the rings it sends out as it lands. */
+[data-experience='cinematic'] .cin-bridge-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), #fff);
+  opacity: 0;
+  visibility: hidden;
+}
+[data-experience='cinematic'] .cin-bridge-ripple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  opacity: 0;
+  visibility: hidden;
+}
+/* The mark and the screen: two bars of a plus that become one square, then the white screen. */
+[data-experience='cinematic'] .cin-bridge-bar {
+  position: absolute;
+  left: -50px;
+  top: -50px;
+  width: 100px;
+  height: 100px;
+  background: #fff;
+  transform-origin: 50% 50%;
+}
+[data-experience='cinematic'] .cin-bridge-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  opacity: 0;
+  visibility: hidden;
+  color: #000;
+  font:
+    400 1em/1 'Cinematic Anton',
+    sans-serif;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}

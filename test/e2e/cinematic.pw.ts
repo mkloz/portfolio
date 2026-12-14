@@ -100,23 +100,36 @@ test('the hero menu link to the projects keeps keyboard focus', async ({ page })
   await expect(rowLink(page)).toBeFocused({ timeout: 5_000 });
 });
 
-test('the version switch keeps the page both ways and is remembered', async ({ page }) => {
+test('the version switch sits on the home only, keeps the page both ways and is remembered', async ({ page }) => {
   const errors = watchErrors(page);
+  // A project page keeps the home film inert underneath it, so count only the switches a visitor can reach.
+  const reachable = (label: string) =>
+    page.evaluate(
+      (text) =>
+        [...document.querySelectorAll('button')].filter(
+          (button) => button.textContent?.trim() === text && !button.closest('[inert]')
+        ).length,
+      label
+    );
   await page.goto('/projects/findafew');
   await settle(page);
+  expect(await reachable('View without motion')).toBe(0);
 
-  await projectPage(page).getByRole('button', { name: 'Simple version' }).click();
+  await page.goto('/');
+  await settle(page);
+  await page.getByRole('button', { name: 'View without motion' }).first().click();
   await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
-  await expect(page).toHaveURL(/\/projects\/findafew$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Findafew/i);
+  await expect(page).toHaveURL(/\/$/);
 
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Findafew/i);
   await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
+  await page.goto('/projects/uevent');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/UEvent/i);
+  expect(await reachable('View with motion')).toBe(0);
 
-  await page.getByRole('button', { name: 'Animated version' }).first().click();
+  await page.goto('/');
+  await page.getByRole('button', { name: 'View with motion' }).first().click();
   await settle(page);
-  await expect(projectPage(page)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -152,7 +165,7 @@ test.describe('a desktop that asks for reduced motion', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Full-stack developer.', level: 1 })).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
-    await page.getByRole('button', { name: 'Animated version' }).first().click();
+    await page.getByRole('button', { name: 'View with motion' }).first().click();
     await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });
   });
 });

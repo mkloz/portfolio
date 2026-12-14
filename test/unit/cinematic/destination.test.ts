@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { createViewport, fitStage } from '@/lib/cinematic/stage';
-import { focusedLoaderReelTarget, resolveLoaderDestination } from '@/pages/cinematic/home/loader/destination';
+import { HOME_SCROLL_UNIT, HOME_TIMELINE, homeExternalTime, homeSceneToScroll } from '@/lib/cinematic/timeline';
+import {
+  focusedLoaderReelTarget,
+  resolveLoaderDestination,
+  restingHomeScroll
+} from '@/pages/cinematic/home/loader/destination';
 
 const geometry = fitStage(createViewport(1920, 1080));
 const elementRect = { x: 710, y: 790, width: 113, height: 139, radius: 2.4 };
@@ -41,12 +46,12 @@ describe('loader destinations', () => {
       rect: { x: 960, y: 540, width: 180, radius: 4.8 }
     });
     expect(skills.rect.height).toBeCloseTo(220.8);
-    expect(resolveLoaderDestination({ scene: 15.299, geometry }).kind).toBe('skills');
-    expect(resolveLoaderDestination({ scene: 15.3, geometry }).kind).toBe('footer');
+    expect(resolveLoaderDestination({ scene: 16.699, geometry }).kind).toBe('skills');
+    expect(resolveLoaderDestination({ scene: 16.7, geometry }).kind).toBe('footer');
   });
 
   it('uses the footer cutout dimensions and center at the bottom of the stage', () => {
-    expect(resolveLoaderDestination({ scene: 15.95, geometry, footerPortrait: { width: 550, height: 590 } })).toEqual({
+    expect(resolveLoaderDestination({ scene: 17.35, geometry, footerPortrait: { width: 550, height: 590 } })).toEqual({
       kind: 'footer',
       rect: { x: 960, y: 726, width: 660, height: 708, radius: 0 },
       image: cinematicImages.footerPortrait
@@ -54,10 +59,27 @@ describe('loader destinations', () => {
   });
 
   it('lets a direct project mark take precedence over every restored home scene', () => {
-    expect(resolveLoaderDestination({ scene: 15.95, geometry, projectMark: elementRect })).toEqual({
+    expect(resolveLoaderDestination({ scene: 17.35, geometry, projectMark: elementRect })).toEqual({
       kind: 'findafew',
       rect: { ...elementRect, radius: 8 },
       image: cinematicImages.findafewLoader
     });
+  });
+});
+
+describe('restoring the home scroll', () => {
+  const scrollAt = (logical: number) => homeSceneToScroll(homeExternalTime(logical)) * HOME_SCROLL_UNIT;
+  const lastProject = Math.round(scrollAt(HOME_TIMELINE.dropGather[0]));
+  const skills = Math.round(homeSceneToScroll(15.3) * HOME_SCROLL_UNIT);
+
+  it('keeps every place outside the bridge from the projects to the skills', () => {
+    for (const y of [0, 2400, 13400, 19000, lastProject, 24100, 27300, 31600]) expect(restingHomeScroll(y)).toBe(y);
+  });
+
+  it('moves a place inside the bridge to the section on the nearer side of the white screen', () => {
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.dropFall[0]))).toBe(lastProject);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeStrip[0] + 0.2))).toBe(lastProject);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeGrow[0]))).toBe(skills);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeClose[1] - 0.01))).toBe(skills);
   });
 });

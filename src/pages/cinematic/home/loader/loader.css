@@ -150,6 +150,4 @@
 }
 [data-experience='cinematic'] .cin-loader-leave button:is(:hover, :focus-visible) {
   color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }

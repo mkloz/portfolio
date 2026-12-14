@@ -7,6 +7,11 @@ export const WINDOW_LEFT = 200;
 export const WINDOW_TOP = 150;
 export const WINDOW_CX = WINDOW_WIDTH / 2;
 export const WINDOW_CY = WINDOW_HEIGHT / 2;
+/** The share of the matching zoom that moves the camera; the panel fades in over the settled card after it. */
+export const MATCH_ZOOM_END = 0.86;
+/** Where the matching card's name comes to rest on the panel, as its heading. */
+export const MATCH_HEADING_X = 34;
+export const MATCH_HEADING_Y = 18;
 export const SCHEMA_SCALE = 0.25;
 export const SCHEMA_TABLE_TRIM = 20;
 export const SCHEMA_CARD_WIDTH = 212;

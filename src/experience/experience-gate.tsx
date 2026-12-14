@@ -106,7 +106,7 @@ export const ExperienceGate = ({
     if (!CinematicRoot) return null;
 
     return (
-      <ExperienceSwitchContext.Provider value={{ label: 'Simple version', onSwitch: () => choose('classic') }}>
+      <ExperienceSwitchContext.Provider value={{ label: 'View without motion', onSwitch: () => choose('classic') }}>
         <CinematicBoundary
           onError={(error) => {
             console.error('The Cinematic version failed; showing the Classic one.', error);
@@ -127,7 +127,7 @@ export const ExperienceGate = ({
 
   const control = eligible &&
     cinematic && {
-      label: 'Animated version' as const,
+      label: 'View with motion' as const,
       pressed: route ? undefined : preferred === 'cinematic',
       onSwitch: switchToCinematic
     };

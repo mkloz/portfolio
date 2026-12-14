@@ -1,6 +1,13 @@
 import type { CinematicImageAsset } from '@/assets/cinematic/images';
 import { cinematicImages } from '@/assets/cinematic/images';
-import { HOME_TIMELINE, homeLogicalTime } from '@/lib/cinematic/timeline';
+import {
+  HOME_SCROLL_UNIT,
+  HOME_TIMELINE,
+  homeExternalTime,
+  homeLogicalTime,
+  homeSceneToScroll,
+  homeScrollToScene
+} from '@/lib/cinematic/timeline';
 import type { StageGeometry } from '@/lib/cinematic/types';
 
 export type LoaderDestinationKind = 'hero' | 'process' | 'reel' | 'skills' | 'footer' | 'findafew';
@@ -38,15 +45,56 @@ export interface LoaderDestinationInputs {
   readonly projectMark?: LoaderRect;
 }
 
-export const loaderRowAssets = [
-  cinematicImages.reel[0],
-  cinematicImages.findafewCards[2],
-  cinematicImages.reel[2],
-  cinematicImages.reel[4],
-  cinematicImages.findafewCards[0],
-  cinematicImages.reel[6],
-  cinematicImages.reel[8]
+/** A picture on one of the loader's side cards: its file, its size, and the point its crop sits around. */
+export interface LoaderPicture {
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  /** From 0 to 1, across and down: the cards are taller than most of these pictures, so only a part shows. */
+  readonly focus: readonly [number, number];
+}
+const picture = (path: string, width: number, height: number, x: number, y = 0.22): LoaderPicture => ({
+  src: `/project-media/${path}-480.webp`,
+  width,
+  height,
+  focus: [x, y]
+});
+/**
+ * Two of each project's best pictures, each shown once, cropped to read as tall cards: a phone screen, a photo or
+ * a whole headline rather than half a sentence. The six left of the middle card, then the six right of it.
+ */
+export const loaderRowPictures = [
+  picture('citywheels/categories', 480, 212, 0.85),
+  picture('uevent/map', 480, 226, 0.3),
+  picture('webster/import-image', 480, 228, 0.5),
+  picture('findafew/showcase-your-group', 480, 270, 0.2),
+  picture('chronos/dashboard', 480, 228, 0.3),
+  picture('usof/demo-mobile-preview', 480, 787, 0.5, 0.2),
+  picture('findafew/showcase-on-the-day', 480, 270, 0.3),
+  picture('uevent/demo-mobile-preview', 467, 823, 0.5, 0.45),
+  picture('webster/webster-dark', 480, 255, 0.55),
+  picture('citywheels/hero', 480, 268, 0.75),
+  picture('chronos/chronos-dark', 480, 283, 0.75),
+  picture('usof/dark-mode', 480, 227, 0.3)
 ] as const;
+const SIDE = loaderRowPictures.length / 2;
+/** The picture on the side card n places from the middle one: negative to the left, positive to the right. */
+export const loaderRowPicture = (n: number): LoaderPicture => loaderRowPictures[n < 0 ? n + SIDE : n + SIDE - 1];
+
+/** Outer time where the skills rest, as the page's Skills link leaves them. */
+const SKILLS_REST = 15.3;
+
+/**
+ * A reload in the middle of the bridge from the projects to the skills lands on a section on either side of it
+ * rather than on half a transition: back on the last project while the drop falls and the projects pass, on the
+ * skills once the screen has turned white. Any other place is kept.
+ */
+export function restingHomeScroll(scrollTop: number): number {
+  const t = homeLogicalTime(homeScrollToScene(scrollTop / HOME_SCROLL_UNIT));
+  if (t <= HOME_TIMELINE.dropGather[0] || t >= HOME_TIMELINE.bridgeClose[1]) return scrollTop;
+  const rest = t < HOME_TIMELINE.bridgeGrow[0] ? homeExternalTime(HOME_TIMELINE.dropGather[0]) : SKILLS_REST;
+  return Math.round(homeSceneToScroll(rest) * HOME_SCROLL_UNIT);
+}
 
 /** Read only after the scene has committed, never in a scheduled paint. */
 export function loaderRectOf(element: Element, radius = 0): LoaderRect {

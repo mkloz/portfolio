@@ -39,7 +39,7 @@ import { SkillBand, type SkillBandHandle } from './skill-band';
 // Until the display face loads, the atlas is drawn in the prototype's fallback.
 const FALLBACK_FONT = "400 96px Impact, 'Arial Narrow', sans-serif";
 // Outer scene time the keyboard jumps to when a group is focused out of view (the prototype's GO.skills).
-const KEYBOARD_SEEK_T = 13.9;
+const KEYBOARD_SEEK_T = 15.3;
 // Every letter has landed by then; from there the portrait is drawn from a cache.
 const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
 // The loader hands over with the photo fully shown, then lets it draw back slowly.

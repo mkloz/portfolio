@@ -6,8 +6,9 @@ import type { CinematicImageAsset } from '@/assets/cinematic/images';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
 
+import { type Cloth, createCloth } from '../cloth';
 import type { LoaderDestination } from './destination';
-import { loaderRowAssets } from './destination';
+import { loaderRowPicture } from './destination';
 
 export interface LoaderFrame {
   readonly now: number;
@@ -26,6 +27,8 @@ export interface LoaderHandle {
 }
 
 export interface LoaderProps {
+  /** Offer the switch to the version without motion: only while loading the home page. */
+  offerSwitch: boolean;
   /** Return the latest destination cached by the route after seeking and measuring outside RAF. */
   destination: () => LoaderDestination;
   onLand: (destination: LoaderDestination, now: number) => void;
@@ -114,7 +117,7 @@ function setTop(card: CardElements, state: LoaderState, destination: LoaderDesti
 /** Apply the source crop in client space, canceling the slit scale before sampling the image. */
 function placeCard(
   card: CardElements,
-  asset: CinematicImageAsset,
+  asset: { readonly width: number; readonly height: number; readonly focus?: readonly [number, number] },
   { x, y, width, height }: { x: number; y: number; width: number; height: number },
   opening: number,
   center: boolean,
@@ -136,8 +139,9 @@ function placeCard(
   const undo = center
     ? `translateY(${((1 - inverse) * CARD_HEIGHT) / 2}px) scaleY(${inverse})`
     : `translateX(${((1 - inverse) * CARD_WIDTH) / 2}px) scaleX(${inverse})`;
-  const left = ((w - iw) * CARD_WIDTH) / (2 * w);
-  const top = ((h - ih) * (cut ? 1 : 0.22) * CARD_HEIGHT) / h;
+  const [across, down] = asset.focus ?? [0.5, cut ? 1 : 0.22];
+  const left = ((w - iw) * across * CARD_WIDTH) / w;
+  const top = ((h - ih) * down * CARD_HEIGHT) / h;
   card.image.style.transform = `${undo} translate(${left}px,${top}px) scale(${iw / w},${ih / h})`;
 }
 
@@ -171,19 +175,26 @@ function openWindow(
 }
 
 export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
-  { destination, onLand, onOpening, onSettle },
+  { offerSwitch, destination, onLand, onOpening, onSettle },
   ref
 ) {
   const root = useRef<HTMLDivElement>(null);
   const elements = useRef<LoaderElements | null>(null);
   const state = useRef<LoaderState>({ progress: 0, lock: true, done: false });
   const leave = useRef<HTMLDivElement>(null);
+  /** Each card bends like cloth as it moves, across and up and down, and remembers where it was. */
+  const drapes = useRef<{ across: Cloth; down: Cloth; at: { x: number; y: number; now: number } | null }[]>([]);
 
   useLayoutEffect(() => {
     const rootElement = root.current;
     if (!rootElement) return;
     const current = state.current;
     elements.current = cacheElements(rootElement);
+    drapes.current = (elements.current?.cards ?? []).map((_, index) => ({
+      across: createCloth(rootElement, `cin-loader-cloth-${index}-x`, 'horizontal', 0.14),
+      down: createCloth(rootElement, `cin-loader-cloth-${index}-y`, 'vertical', 0.14),
+      at: null
+    }));
     const stopScroll = (event: Event) => {
       if (current.lock) event.preventDefault();
     };
@@ -197,6 +208,11 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
     window.addEventListener('touchmove', stopScroll, { passive: false });
     return () => {
       elements.current = null;
+      for (const { across, down } of drapes.current) {
+        across.dispose();
+        down.dispose();
+      }
+      drapes.current = [];
       window.removeEventListener('keydown', stopScrollKey);
       window.removeEventListener('wheel', stopScroll);
       window.removeEventListener('touchmove', stopScroll);
@@ -276,7 +292,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
           const y = lerp(rowY, ay, follow);
           const width = lerp(cw, aw, follow);
           const height = lerp(ch, ah, follow);
-          const asset = n ? loaderRowAssets[index % loaderRowAssets.length] : current.asset;
+          const asset = n ? loaderRowPicture(n) : current.asset;
           if (!asset) return;
           let opacity = 1;
           if (n) {
@@ -296,6 +312,19 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
               edge.style.transform =
                 edgeIndex < 2 ? `scaleY(${CARD_HEIGHT / height})` : `scaleX(${CARD_WIDTH / width})`;
             });
+          }
+          // The cards bend with their motion as they gather and fly.
+          const drape = drapes.current[index];
+          if (drape) {
+            const seconds = drape.at ? Math.min(0.05, (frame.now - drape.at.now) / 1000) : 0;
+            const across = seconds > 0 && drape.at ? (x - drape.at.x) / seconds / Math.max(1, width) : 0;
+            const down = seconds > 0 && drape.at ? (y - drape.at.y) / seconds / Math.max(1, height) : 0;
+            drape.at = { x, y, now: frame.now };
+            const straight = frame.reducedMotion;
+            drape.across.step(straight ? 0 : across, seconds, straight);
+            drape.down.step(straight ? 0 : down, seconds, straight);
+            const filters = [drape.across.filter, drape.down.filter].filter((value) => value !== 'none');
+            card.outer.style.filter = filters.length ? filters.join(' ') : '';
           }
           placeCard(
             card,
@@ -348,7 +377,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         <div className={`cin-loader-corner cin-loader-${corner}`} key={corner} />
       ))}
       <div className="cin-loader-line" />
-      {ROW_INDICES.map((n, index) => (
+      {ROW_INDICES.map((n) => (
         <div className="cin-loader-card" style={{ zIndex: 50 - Math.abs(n) }} key={n}>
           <div className="cin-loader-clip">
             {n === 0 && (
@@ -359,7 +388,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
                 ))}
               </>
             )}
-            <img alt="" src={n ? loaderRowAssets[index % loaderRowAssets.length].src : undefined} />
+            <img alt="" src={n ? loaderRowPicture(n).src : undefined} />
           </div>
         </div>
       ))}
@@ -367,7 +396,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         <span>MK</span>
       </div>
       <div className="cin-loader-leave" ref={leave}>
-        <ExperienceSwitch />
+        {offerSwitch && <ExperienceSwitch />}
       </div>
       <p className="sr-only" role="status">
         Loading the portfolio

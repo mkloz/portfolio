@@ -3,6 +3,7 @@ import './matching.css';
 import type { PointerEvent } from 'react';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { matchingCopy } from '@/data/cinematic/home-copy';
 import { matchingFormula } from '@/data/cinematic/home-process';
 import { clamp, segmentProgress } from '@/lib/cinematic/easing';
@@ -12,7 +13,8 @@ import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
 import { attribute, content, opacity, required, resizeCanvas, style } from '../frame-dom';
-import { WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from './geometry';
+import { createOdometer } from '../odometer';
+import { MATCH_ZOOM_END, WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from './geometry';
 import { drawMatchGrid, type GridPaint, hitPair, type PairHit } from './match-grid';
 
 const REPLAY_DURATION = 1700;
@@ -28,8 +30,8 @@ function cacheMatching(root: HTMLDivElement) {
   return {
     canvas,
     context: canvas.getContext('2d'),
-    pairs: required<HTMLElement>(root, '.pair-count'),
-    group: required<HTMLElement>(root, '.group-count'),
+    pairs: createOdometer(required<HTMLElement>(root, '.pair-count')),
+    group: createOdometer(required<HTMLElement>(root, '.group-count')),
     formula: required<HTMLDivElement>(root, '.proc-mformula'),
     result: required<HTMLDivElement>(root, '.proc-few'),
     resultText: required<HTMLDivElement>(root, '.proc-match-text'),
@@ -92,7 +94,8 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         const current = state.current;
         if (!element || !view) return false;
         current.geometry = frame.geometry;
-        const visible = segmentProgress(cameraProgress, 0.8, 1);
+        // The panel shows only once the card has landed where the panel lies, so it never covers a card in motion.
+        const visible = segmentProgress(cameraProgress, MATCH_ZOOM_END, 1);
         opacity(element, visible);
         element.inert = visible <= 0.5;
         style(element, 'pointerEvents', visible > 0.5 ? 'auto' : 'none');
@@ -116,8 +119,8 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           current.simulation ??= simulateMatch(current.seed);
           if (view.context) {
             current.layout = drawMatchGrid(view.context, current.density, current.simulation, progress, current.hover);
-            content(view.pairs, numberFormat.format(current.layout.shown));
-            content(view.group, String(current.layout.groupSize));
+            view.pairs.set(numberFormat.format(current.layout.shown));
+            view.group.set(String(current.layout.groupSize));
           }
           const formulaLength = Math.round(matchingFormula.length * segmentProgress(progress, 0.02, 0.3));
           content(view.formula, matchingFormula.slice(0, formulaLength));
@@ -192,6 +195,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
       <button
         className="proc-again"
         type="button"
+        aria-label={matchingCopy.replay}
         tabIndex={-1}
         onBlur={() => {
           state.current.keepReplayFocus = false;
@@ -213,7 +217,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           current.dirty = true;
           invalidate();
         }}>
-        {matchingCopy.replay}
+        <RollText text={matchingCopy.replay} hover />
       </button>
     </div>
   );

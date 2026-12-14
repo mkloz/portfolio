@@ -79,16 +79,16 @@
   font: inherit;
   text-transform: inherit;
   cursor: pointer;
-  text-decoration: underline;
-  text-decoration-color: transparent;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-  transition: text-decoration-color 0.2s;
+  /* An underline that the split letters cannot carry, drawn under the whole name. */
+  background: linear-gradient(#0b0b0b, #0b0b0b) 0 calc(100% - 1px) / 100% 2px no-repeat;
+  background-color: transparent;
+  background-size: 0 2px;
+  transition: background-size 0.25s;
 }
 
 [data-experience='cinematic'] .cin-skill-list button[aria-expanded='true'],
 [data-experience='cinematic'] .cin-skill-list button:focus-visible {
-  text-decoration-color: #0b0b0b;
+  background-size: 100% 2px;
 }
 
 [data-experience='cinematic'] .cin-skill-separator {
@@ -134,13 +134,6 @@
     sans-serif;
   text-decoration: none;
   white-space: nowrap;
-}
-
-[data-experience='cinematic'] .cin-skill-projects a:hover,
-[data-experience='cinematic'] .cin-skill-projects a:focus-visible {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
 }
 
 [data-experience='cinematic'] .cin-skills-sr {

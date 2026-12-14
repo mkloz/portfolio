@@ -20,15 +20,19 @@ import { createSeededRandom } from '@/lib/cinematic/random';
 import type { Point } from '@/lib/cinematic/types';
 
 // The second screen of section 2: one cell holds the feature count and new cells grow from it until
-// every feature has its own. The pointer is a cell too, and the cells touching it light up.
+// every feature has its own, the newest lit so the eye finds it. The pointer is a cell too, and the cells touching
+// it light up.
 const FEATURE_SEED = 5;
 const RELAXATION_STEPS = 80;
 const MIDDLE = { x: 720, y: 450 } as const;
 // Features go round the middle by angle, so related ones sit together; the horizontal axis is squeezed.
 const ANGLE_SQUEEZE = 0.62;
-const AMBER = '#f59e0b';
 const YOU_FOLLOW = 12;
 const LIGHT_FOLLOW = 8;
+/** How fast the newest feature's light moves on to the next one. */
+const FRESH_FOLLOW = 7;
+/** Findafew's teal, as red, green and blue. */
+const TEAL = '20,184,166';
 const TEXT_FONT = "'Cinematic DM Sans', sans-serif";
 const COUNT_FONT = "'Cinematic Anton', sans-serif";
 
@@ -49,6 +53,8 @@ export interface FeatureCells {
   readonly options: readonly PolygonTextOption[][];
   readonly fits: (PolygonTextFit | undefined)[];
   readonly light: Float32Array;
+  /** How lit each feature is as the newest one, 0 to 1. */
+  readonly fresh: Float32Array;
   you: Point | null;
 }
 
@@ -105,6 +111,7 @@ export function buildFeatureCells(labels: readonly string[], measure: (text: str
     options: labels.map((label) => measurePolygonText(label, measure)),
     fits: labels.map(() => undefined),
     light: new Float32Array(labels.length),
+    fresh: new Float32Array(labels.length),
     you: null
   };
 }
@@ -132,6 +139,7 @@ export function featureBirth(grow: number, features: number) {
 export function resetFeatureCells(cells: FeatureCells) {
   cells.you = null;
   cells.light.fill(0);
+  cells.fresh.fill(0);
 }
 
 export interface FeatureFrame {
@@ -199,6 +207,18 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
   const polygons = getPowerCells(sites, bounds, weights);
   const near = youIndex >= 0 ? findPowerCellNeighbors(polygons, youIndex) : new Set<number>();
 
+  // The newest feature is lit until the next one arrives; once all are in, none is.
+  const newest = cells.featureOf[fraction > 0 ? whole + 1 : whole] ?? -1;
+  const settling = rm ? 1 : Math.min(1, dt * FRESH_FOLLOW);
+  for (let feature = 0; feature < features; feature++) {
+    const target = frame.grow < 1 && feature === newest ? 1 : 0;
+    cells.fresh[feature] += (target - cells.fresh[feature]) * settling;
+  }
+  const freshOf = (index: number) => {
+    const seed = seedOf[index];
+    return seed > 0 ? cells.fresh[cells.featureOf[seed]] : 0;
+  };
+
   // Walls, thin; where three meet, a small square, as in the logo.
   context.lineWidth = 1 / frame.scale;
   polygons.forEach((polygon, index) => {
@@ -206,10 +226,15 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
     context.beginPath();
     polygon.forEach((p, k) => (k ? context.lineTo(p.x, p.y) : context.moveTo(p.x, p.y)));
     context.closePath();
+    const fresh = index === youIndex ? 0 : freshOf(index);
     if (index === youIndex) {
       context.fillStyle = 'rgba(245,158,11,.06)';
       context.fill();
       context.strokeStyle = 'rgba(245,158,11,.55)';
+    } else if (fresh > 0.01) {
+      context.fillStyle = `rgba(${TEAL},${(0.12 * fresh).toFixed(3)})`;
+      context.fill();
+      context.strokeStyle = `rgba(${TEAL},${(0.17 + 0.6 * fresh).toFixed(3)})`;
     } else context.strokeStyle = 'rgba(255,255,255,.17)';
     context.stroke();
   });
@@ -224,13 +249,8 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
     const room = getPolygonTextRoom(polygon);
     if (!room) return;
     const { x: cx, y: cy } = room.center;
-    if (index === youIndex) {
-      context.textAlign = 'center';
-      context.fillStyle = AMBER;
-      context.font = `500 15px ${TEXT_FONT}`;
-      context.fillText('you', cx, cy);
-      return;
-    }
+    // The pointer's own cell holds no name.
+    if (index === youIndex) return;
     const seed = seedOf[index];
     const arrival = seed === whole + 1 ? easeInOutCubic(fraction) : 1;
     if (seed === 0) {
@@ -250,7 +270,7 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
     cells.fits[feature] = fit;
     const target = anyYou ? (near.has(index) ? 1 : 0) : 0.5;
     cells.light[feature] += (target - cells.light[feature]) * (rm ? 1 : Math.min(1, dt * LIGHT_FOLLOW));
-    const light = cells.light[feature];
+    const light = Math.max(cells.light[feature], cells.fresh[feature]);
     const size = fit.fontSize * (1 + 0.05 * Math.max(0, light - 0.5) * 2);
     const option = cells.options[feature][fit.optionIndex];
     const grey = Math.round(lerp(110, 255, light));

@@ -19,7 +19,8 @@ const MOVING: Record<string, number> = {
   'project-3.2': 0.015,
   'project-4.5': 0.015
 };
-const HOME_SCROLL = [0, 600, 1500, 3000, 6000, 9000, 12000, 17200, 21000, 24000, 27000];
+// 22600 and 23300 are the bridge from the projects to the skills; after it, the skills and the footer.
+const HOME_SCROLL = [0, 600, 1500, 3000, 6000, 9000, 12000, 17200, 21000, 22600, 23300, 26800, 29800];
 const PROJECT_SCREENS = [0, 0.8, 1.7, 2.25, 3.2, 4.5];
 const SETTLE_MS = 7_000;
 const STEP_MS = 1_800;

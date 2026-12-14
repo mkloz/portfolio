@@ -1,6 +1,6 @@
 import { easeSegment, segmentProgress } from '../easing';
 import type { Point } from '../types';
-import { LOGO_NODE, LOGO_PLATE_MAX, LOGO_PLATE_MIN, LOGO_PLATE_SIZE, LOGO_SCALE } from './plate-layout';
+import { LOGO_PLATE_MAX, LOGO_PLATE_MIN, LOGO_PLATE_SIZE, LOGO_SCALE } from './plate-layout';
 
 // The source rotates local coordinates about (60, 60), then places the mark on the stage.
 const PIVOT = 60;
@@ -14,14 +14,6 @@ const PITCH_AT_REST = 0.025;
 const YAW_POINTER_RANGE = 0.17;
 const PITCH_POINTER_RANGE = -0.12;
 const TILT_FLATTEN_END = 0.14;
-
-// Proximity is measured around a point in front of the plates, in stage pixels.
-const PROXIMITY_DEPTH = 9;
-const PROXIMITY_RADIUS = 120;
-const PROXIMITY_FOLLOW = 0.14;
-const PROXIMITY_SETTLED = 0.002;
-const CENTER_DEPTH = 3;
-const CENTER_DEPTH_GAIN = 5;
 
 export interface LogoProjectedPoint extends Point {
   readonly perspective: number;
@@ -94,41 +86,4 @@ export function logoPlateTransform(
 
 export function logoPerspectiveShade(perspective: number): number {
   return 0.6 + 0.4 * perspective;
-}
-
-export interface LogoProximity {
-  readonly value: number;
-  readonly moving: boolean;
-}
-
-export function advanceLogoProximity(
-  projection: LogoProjection,
-  previous: number,
-  pointer: Point | null
-): LogoProximity {
-  let target = 0;
-  if (pointer) {
-    const node = projection.project(LOGO_NODE.x, LOGO_NODE.y, PROXIMITY_DEPTH * projection.tilt);
-    const dx = pointer.x - node.x;
-    const dy = pointer.y - node.y;
-    target = Math.exp(-(dx * dx + dy * dy) / (2 * PROXIMITY_RADIUS * PROXIMITY_RADIUS));
-  }
-  const value = previous + (target - previous) * PROXIMITY_FOLLOW;
-  return { value, moving: Math.abs(target - value) > PROXIMITY_SETTLED };
-}
-
-/** An affine approximation of the center plane, without the canvas backing scale. */
-export function logoCenterTransform(projection: LogoProjection, proximity: number): LogoTransform {
-  const depth = (CENTER_DEPTH + CENTER_DEPTH_GAIN * proximity) * projection.tilt;
-  const center = projection.project(LOGO_NODE.x, LOGO_NODE.y, depth);
-  const nextX = projection.project(LOGO_NODE.x + 1, LOGO_NODE.y, depth);
-  const nextY = projection.project(LOGO_NODE.x, LOGO_NODE.y + 1, depth);
-  return [
-    (nextX.x - center.x) / LOGO_SCALE,
-    (nextX.y - center.y) / LOGO_SCALE,
-    (nextY.x - center.x) / LOGO_SCALE,
-    (nextY.y - center.y) / LOGO_SCALE,
-    center.x,
-    center.y
-  ];
 }

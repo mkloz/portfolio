@@ -118,11 +118,11 @@ describe('experience gate', () => {
     const { load, router } = await start({ path: '/projects/findafew/?ref=gate#feature' });
     const originalLocation = router.state.location;
     expect(container.textContent).toContain('findafew animated');
-    expect(button()?.textContent).toBe('Simple version');
+    expect(button()?.textContent).toBe('View without motion');
     expect(load).toHaveBeenCalledTimes(1);
     await selectExperience();
     expect(shell()).toBe('classic');
-    expect(button()?.textContent).toBe('Animated version');
+    expect(button()?.textContent).toBe('View with motion');
     expect(window.localStorage.getItem(storageKey)).toBe('classic');
     expect(router.state.location).toBe(originalLocation);
     await selectExperience();
@@ -262,7 +262,7 @@ describe('experience gate', () => {
     const reload = vi.fn(() => expect(window.localStorage.getItem(storageKey)).toBe('cinematic'));
     const { router } = await start({ load, reload });
     expect(shell()).toBe('classic');
-    expect(button()?.textContent).toBe('Animated version');
+    expect(button()?.textContent).toBe('View with motion');
     expect(window.localStorage.getItem(storageKey)).toBeNull();
     expect(report).toHaveBeenCalledExactlyOnceWith('Could not load the Cinematic version.', failure);
 
@@ -290,7 +290,7 @@ describe('experience gate', () => {
     };
     await start({ load: vi.fn<CinematicEntry['load']>(async () => ({ default: Broken })) });
     expect(shell()).toBe('classic');
-    expect(button()?.textContent).toBe('Animated version');
+    expect(button()?.textContent).toBe('View with motion');
     expect(report).toHaveBeenCalledWith('The Cinematic version failed; showing the Classic one.', failure);
   });
 

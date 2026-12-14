@@ -1,0 +1,29 @@
+/* The letter roll on the animated version's links and buttons, and the same step on the bridge's title. */
+[data-experience='cinematic'] .roll {
+  position: relative;
+  display: inline-block;
+  /* Room above and below the line for ascenders and descenders, taken back so the layout stays the same. */
+  padding: 0.15em 0;
+  margin: -0.15em 0;
+  white-space: pre;
+  /* Clip the letters' copies above and below the line, not at its ends. */
+  clip-path: inset(0 -0.1em);
+}
+[data-experience='cinematic'] .roll-ch {
+  position: relative;
+  display: inline-block;
+  white-space: pre;
+}
+/* The hover roll: each letter steps up out of its line and the copy below takes its place, one after another. */
+[data-experience='cinematic'] .roll[data-roll-hover] .roll-ch {
+  text-shadow: 0 calc(1lh + 0.3em) 0 currentColor;
+  transition: transform 0.55s cubic-bezier(0.76, 0, 0.24, 1) calc(var(--i, 0) * 16ms);
+}
+[data-experience='cinematic'] :is(a, button):is(:hover, :focus-visible) .roll[data-roll-hover] .roll-ch {
+  transform: translateY(calc(-1 * calc(1lh + 0.3em)));
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-experience='cinematic'] .roll[data-roll-hover] .roll-ch {
+    transition: none;
+  }
+}

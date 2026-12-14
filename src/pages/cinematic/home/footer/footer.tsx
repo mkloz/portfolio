@@ -3,6 +3,7 @@ import './footer.css';
 import type { MouseEvent, PointerEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/easing';
@@ -13,7 +14,7 @@ import { opacity, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 
 // Where each "On this page" link lands, in outer scene time (the prototype's GO table).
-const SECTION_TIME = { process: 1.3, work: 9.2, skills: 13.9, top: 0 } as const;
+const SECTION_TIME = { process: 1.3, work: 9.2, skills: 15.3, top: 0 } as const;
 export type FooterSection = keyof typeof SECTION_TIME;
 const COPIED_MS = 1800;
 const clock = new Intl.DateTimeFormat('en-GB', {
@@ -112,8 +113,8 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
   return (
     <footer id={READING_IDS.footer} ref={root} className="cin-foot">
       <h2 ref={item(0)} className="cin-foot-talk">
-        <a ref={talk} href={`mailto:${footer.email}`} title={`Email ${footer.email}`}>
-          {footer.heading}
+        <a ref={talk} href={`mailto:${footer.email}`} title={`Email ${footer.email}`} aria-label={footer.heading}>
+          <RollText text={footer.heading} hover />
           <i aria-hidden="true">↗</i>
         </a>
       </h2>
@@ -124,23 +125,27 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
             type="button"
             className="cin-foot-mail"
             data-copied={copied}
+            data-cursor={copied ? 'Copied' : 'Copy'}
             title="Copy the email address"
+            aria-label={footer.email}
             onClick={() => void copyEmail()}>
-            <span className="cin-foot-value">{footer.email}</span>
+            <span className="cin-foot-value">
+              <RollText text={footer.email} hover />
+            </span>
             <span className="cin-foot-copied" aria-live="polite">
               {copied ? 'Copied to the clipboard' : ''}
             </span>
           </button>
-          <a className="cin-foot-value" href={footer.phoneHref}>
-            {footer.phone}
+          <a className="cin-foot-value" href={footer.phoneHref} aria-label={footer.phone}>
+            <RollText text={footer.phone} hover />
           </a>
           <span className="cin-foot-value">{footer.location}</span>
         </div>
         <div className="cin-foot-group">
           <span className="cin-foot-label">Elsewhere</span>
           {footer.elsewhere.map(([label, href]) => (
-            <a key={href} className="cin-foot-value" href={href} target="_blank" rel="noreferrer">
-              {label}
+            <a key={href} className="cin-foot-value" href={href} target="_blank" rel="noreferrer" aria-label={label}>
+              <RollText text={label} hover />
             </a>
           ))}
         </div>
@@ -167,8 +172,13 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
       <nav ref={item(2)} className="cin-foot-nav" aria-label="Sections">
         <span className="cin-foot-label">On this page</span>
         {footer.navigation.map(([label, section]) => (
-          <a key={section} className="cin-foot-value" href="#" onClick={(event) => go(event, section)}>
-            {label}
+          <a
+            key={section}
+            className="cin-foot-value"
+            href="#"
+            aria-label={label}
+            onClick={(event) => go(event, section)}>
+            <RollText text={label} hover />
           </a>
         ))}
       </nav>

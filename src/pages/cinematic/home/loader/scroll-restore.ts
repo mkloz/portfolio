@@ -1,5 +1,11 @@
-/** Restore the prototype's saved home scroll. Recognized route fragments take precedence. */
-export function restoreHomeScroll(fragmentScrollTop?: number): () => void {
+/**
+ * Restore the prototype's saved home scroll. Recognized route fragments take precedence. A saved place may be
+ * moved to where the page rests near it.
+ */
+export function restoreHomeScroll(
+  fragmentScrollTop?: number,
+  rest: (scrollTop: number) => number = (y) => y
+): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let previous: ScrollRestoration | undefined;
   let saved = fragmentScrollTop;
@@ -8,7 +14,7 @@ export function restoreHomeScroll(fragmentScrollTop?: number): () => void {
     history.scrollRestoration = 'manual';
     if (saved === undefined) {
       const stored = sessionStorage.getItem('mk-y');
-      if (stored !== null) saved = Number(stored);
+      if (stored !== null) saved = rest(Number(stored));
     }
   } catch {
     // Explicit fragment navigation remains available when browser storage is blocked.
