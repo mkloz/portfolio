@@ -113,8 +113,6 @@ html[data-experience='cinematic'] body {
 .cin-cursor-ring,
 .cin-cursor-burst {
   display: none;
-  /* Inverts what is under it, so it stays visible on white too. */
-  mix-blend-mode: difference;
   position: fixed;
   left: 0;
   top: 0;
@@ -122,6 +120,12 @@ html[data-experience='cinematic'] body {
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
+}
+
+/* Where the film has white and big pictures, the pointer inverts what is under it, so it stays visible on white too.
+   Blending makes the browser draw the whole page into an image of its own each frame, so it is on only there. */
+:is(.cin-cursor-dot, .cin-cursor-ring, .cin-cursor-burst).is-invert {
+  mix-blend-mode: difference;
 }
 
 .cin-cursor-dot {

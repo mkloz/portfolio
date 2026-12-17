@@ -88,7 +88,7 @@
   opacity: 0;
   visibility: hidden;
 }
-/* The mark and the screen: two bars of a plus that become one square, then the white screen. */
+/* The mark and the card: two bars of a plus that become one square, then the card that holds the title. */
 [data-experience='cinematic'] .cin-bridge-bar {
   position: absolute;
   left: -50px;

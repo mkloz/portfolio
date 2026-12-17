@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type AnimationDriver, createAnimationScheduler } from '@/lib/cinematic/scheduler';
+import { type AnimationDriver, createAnimationScheduler, driftDemand } from '@/lib/cinematic/scheduler';
 import type { FrameTiming } from '@/lib/cinematic/types';
 
 function fakeClock() {
@@ -264,5 +264,23 @@ describe('cinematic animation scheduler', () => {
     expect(clock.frames.size).toBe(1);
     current.dispose();
     expect(clock.frames.size).toBe(0);
+  });
+
+  it('draws a drift that nothing else moves on every other refresh of a 60 Hz screen', () => {
+    const clock = fakeClock();
+    const scheduler = createAnimationScheduler(clock.driver);
+    const drawn: number[] = [];
+    scheduler.register(({ now }) => {
+      drawn.push(now);
+      return driftDemand(now);
+    }, undefined);
+    // Frames land on the screen's refreshes; the drift's wake falls between two of them.
+    const refresh = 1000 / 60;
+    for (let i = 1; i <= 8; i++) {
+      const at = i * refresh;
+      clock.advanceTo(at);
+      if (clock.frames.size) clock.drawAt(at);
+    }
+    expect(drawn.map((at) => Math.round(at / refresh))).toEqual([1, 3, 5, 7]);
   });
 });

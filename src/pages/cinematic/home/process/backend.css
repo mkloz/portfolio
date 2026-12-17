@@ -214,6 +214,10 @@
   pointer-events: none;
 }
 
+/* The plane takes no pointer; its tables do while the schema lies flat. */
+[data-experience='cinematic'] .cin-process .proc-pData.is-live .tb {
+  pointer-events: auto;
+}
 [data-experience='cinematic'] .cin-process .tb:hover {
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.6),

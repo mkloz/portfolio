@@ -90,3 +90,32 @@ export const loaderRect = (box: DOMRect, radius: number): LoaderRect => ({
   height: box.height,
   radius
 });
+
+/**
+ * Run tasks one at a time while the page is idle, starting after a delay. Each task is one piece of work the film
+ * would otherwise do on the frame that first needs it. Returns a cancel.
+ */
+export function whenIdle(tasks: readonly (() => void)[], delay: number): () => void {
+  const queue = [...tasks];
+  let cancelled = false;
+  let timer = 0;
+  let idle = 0;
+  const next = () => {
+    const task = queue.shift();
+    if (cancelled || !task) return;
+    const run = () => {
+      if (cancelled) return;
+      task();
+      next();
+    };
+    // Safari has no idle callbacks; a short timer is the nearest it has.
+    if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(run, { timeout: 2000 });
+    else timer = window.setTimeout(run, 50);
+  };
+  timer = window.setTimeout(next, delay);
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timer);
+    if (idle) cancelIdleCallback(idle);
+  };
+}

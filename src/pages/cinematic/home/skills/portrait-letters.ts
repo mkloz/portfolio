@@ -27,6 +27,8 @@ export interface PortraitLetters {
   readonly size: Float32Array;
   readonly alpha: Float32Array;
   readonly delay: Float32Array;
+  /** The letters' indices in the order they set off, and so land: by delay, earliest first. */
+  readonly order: Uint16Array;
   readonly spread: Float32Array;
   readonly ribbon: Uint8Array;
   readonly distance: Float32Array;
@@ -48,6 +50,7 @@ export function createPortraitLetters(ribbons: readonly Ribbon[]): PortraitLette
     size: new Float32Array(count),
     alpha: new Float32Array(count),
     delay: new Float32Array(count),
+    order: new Uint16Array(count),
     spread: new Float32Array(count),
     ribbon: new Uint8Array(count),
     distance: new Float32Array(count)
@@ -73,6 +76,8 @@ export function createPortraitLetters(ribbons: readonly Ribbon[]): PortraitLette
     letters.spread[index] = (random() - 0.5) * RIBBON_WIDTH * 0.62;
     random(); // Preserve the prototype sequence after the retired per-letter twist.
   });
+
+  letters.order.set(litCells.map((_, index) => index).sort((a, b) => letters.delay[a] - letters.delay[b] || a - b));
 
   // Allocate origins by on-screen ribbon length and pair by angle to limit crossing trajectories.
   let visibleLength = 0;

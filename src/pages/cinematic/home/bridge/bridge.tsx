@@ -4,10 +4,8 @@ import type { MouseEvent } from 'react';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
-import { RollText } from '@/components/motion/roll-text';
 import { projectRows } from '@/data/cinematic/home-reel';
 import { clamp, easeInOutCubic, easeOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
-import { stepIn, stepOut, stepSettle } from '@/lib/cinematic/letter-roll';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
@@ -15,14 +13,24 @@ import { opacity, style } from '../frame-dom';
 
 // The bridge from the projects to the skills. As the reel rolls away, the last project's picture gathers into a
 // white drop, which falls to the middle and splashes into a spinning plus. The plus draws its arms in to a small
-// square while the projects pass above and below it, each way. The square grows into a white screen that holds
-// the next section's title, and the screen shuts to a line and a point, like an old television.
+// square while the projects pass above and below it, each way. The square grows into a soft white card in the
+// middle of the dark screen and reveals the next section's title, there all along in black on black. The card shuts
+// to a line and a point, like an old television.
 
 const TITLE = 'Skills';
-/** In stage units: the title's size on the white screen. */
-const TITLE_SIZE = 220;
-/** How far the white has grown, from the small square to the whole screen, when the title starts to step in. */
-const TITLE_AT = 0.5;
+/** In stage units: the title's size on the card. */
+const TITLE_SIZE = 170;
+/** How far the square has grown while the title darkens in. Smaller, the square is narrower than a letter's stroke,
+ * and a full-black title would cut it into slivers. */
+const TITLE_IN = [0.2, 0.5] as const;
+/** How far the card has shut, by then a line too thin to show any of the title, when the title goes. The ribbons
+ * come in behind it after that, where black letters would show. */
+const TITLE_GONE = 0.62;
+/** In stage units: the card the square grows into. It leaves the screen around it dark, so the moment is a light in
+ * the film rather than a flash of the whole screen. */
+const TITLE_CARD = { width: 900, height: 560 };
+/** The card's grey once grown (the plus and the small square are white): softer than white on the dark film. */
+const CARD_GREY = 232;
 /** In stage units: the plus's arm span and thickness. The square it becomes is as wide as an arm is thick. */
 const ARM = 104;
 const BAR = 22;
@@ -208,7 +216,6 @@ export interface BridgeHandle {
 
 function cacheBridge(root: HTMLDivElement) {
   const title = root.querySelector<HTMLElement>('.cin-bridge-title');
-  const roll = title?.querySelector<HTMLElement>('.roll');
   const across = root.querySelector<HTMLElement>('.cin-bridge-bar.across');
   const down = root.querySelector<HTMLElement>('.cin-bridge-bar.down');
   const stage = root.querySelector<HTMLElement>('.cin-bridge-stage');
@@ -219,13 +226,11 @@ function cacheBridge(root: HTMLDivElement) {
   const trail = root.querySelector<HTMLElement>('.cin-bridge-trail');
   const ripples = Array.from(root.querySelectorAll<HTMLElement>('.cin-bridge-ripple'));
   const films = Array.from(root.querySelectorAll<HTMLElement>('.cin-bridge-strip'));
-  if (!title || !roll || !across || !down || !stage || !drop || !picture || !color || !white || !trail) return null;
+  if (!title || !across || !down || !stage || !drop || !picture || !color || !white || !trail) return null;
   if (films.length !== 2 || ripples.length !== RIPPLES.length) return null;
   return {
     root,
     title,
-    roll,
-    letters: Array.from(roll.querySelectorAll<HTMLElement>('.roll-ch')),
     across,
     down,
     stage,
@@ -260,7 +265,7 @@ interface BridgeProps {
 export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ onOpenFindafew }, ref) {
   const root = useRef<HTMLDivElement>(null);
   const dom = useRef<ReturnType<typeof cacheBridge>>(null);
-  const state = useRef({ titled: false, transform: '', loading: false });
+  const state = useRef({ transform: '', loading: false });
 
   useLayoutEffect(() => {
     if (root.current) dom.current = cacheBridge(root.current);
@@ -270,7 +275,7 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
   }, []);
 
   useImperativeHandle(ref, () => ({
-    paint({ t, geometry, reducedMotion, covered }, lastColor = 0) {
+    paint({ t, geometry }, lastColor = 0) {
       const view = dom.current;
       if (!view) return;
       const current = state.current;
@@ -282,29 +287,11 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
         for (const picture of view.pictures) picture.src = picture.dataset.src ?? '';
       }
 
-      // The title steps in, a letter at a time, as the white starts to grow, so it shows as the white reaches it
-      // (black on black until then). It steps out as the screen shuts or as the page scrolls back.
+      // The title is there all along, still, in black on the black screen: unseen until the white square grows under
+      // it, so the square reveals it rather than bringing it in, and hides it again as the card shuts.
       const grow = segmentProgress(t, ...K.bridgeGrow);
       const close = segmentProgress(t, ...K.bridgeClose);
-      const titled = !covered && visible && grow >= TITLE_AT && close < 0.12;
-      if (titled !== current.titled) {
-        current.titled = titled;
-        if (reducedMotion) {
-          stepSettle(view.letters);
-          opacity(view.title, titled ? 1 : 0);
-        } else if (titled) {
-          opacity(view.title, 1);
-          stepIn(view.letters, { stagger: 45, duration: 760 });
-        } else {
-          const leaving = stepOut(view.letters);
-          void Promise.all(leaving.map((animation) => animation.finished)).then(
-            () => {
-              if (!state.current.titled) opacity(view.title, 0);
-            },
-            () => undefined
-          );
-        }
-      }
+      opacity(view.title, visible && close < TITLE_GONE ? segmentProgress(grow, ...TITLE_IN) : 0);
       if (!visible) return;
 
       const { scale, clientRect, viewport } = geometry;
@@ -377,14 +364,18 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
       const grown = easeInOutCubic(grow);
       const angle = (t - K.bridgeIn[0]) * SPIN * (1 - grown);
       const square = BAR * scale;
-      // Turned, the square must reach past the corners to cover the screen.
-      const cover = Math.hypot(viewport.width, viewport.height) * 1.02;
+      const shade = Math.round(lerp(255, CARD_GREY, grown));
+      const fill = `rgb(${shade},${shade},${shade})`;
+      style(view.across, 'backgroundColor', fill);
+      style(view.down, 'backgroundColor', fill);
       if (grow > 0) {
-        const size = Math.exp(lerp(Math.log(square), Math.log(cover), grown));
+        // The square grows at an even rate of scale to the card, turning square to it as it goes.
+        const cardWidth = Math.exp(lerp(Math.log(square), Math.log(TITLE_CARD.width * scale), grown));
+        const cardHeight = Math.exp(lerp(Math.log(square), Math.log(TITLE_CARD.height * scale), grown));
         const squash = easeInOutCubic(segmentProgress(close, 0, 0.62));
         const narrow = easeInOutCubic(segmentProgress(close, 0.55, 1));
-        const width = size * (1 - narrow);
-        const height = lerp(size, 2, squash);
+        const width = cardWidth * (1 - narrow);
+        const height = lerp(cardHeight, 2, squash);
         bar(view.across, x, y, angle, width, height);
         bar(view.down, x, y, angle, width, height);
       } else {
@@ -449,9 +440,7 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
       </div>
       <i className="cin-bridge-bar across" />
       <i className="cin-bridge-bar down" />
-      <div className="cin-bridge-title">
-        <RollText text={TITLE} />
-      </div>
+      <div className="cin-bridge-title">{TITLE}</div>
     </div>
   );
 });

@@ -75,6 +75,8 @@ export interface StackPaint {
 export interface BackendHandle {
   measure(density: number): void;
   paint(frame: HomeFrame<unknown>): StackPaint | undefined;
+  /** Work out ahead of time, while the page is idle, what the schema would on its zoom's first frame. */
+  prepare(): void;
 }
 
 export const Backend = forwardRef<
@@ -118,6 +120,7 @@ export const Backend = forwardRef<
         resizeCanvas(view.canvas, STAGE_WIDTH, STAGE_HEIGHT, density);
         if (view.context) measureBackendFonts(view.context);
       },
+      prepare: () => schemaPlane.current?.prepare(),
       paint(frame) {
         const view = dom.current;
         if (!view) return;
@@ -212,11 +215,10 @@ export const Backend = forwardRef<
           );
           style(plane, 'borderRadius', lerp(14, 2, tilted).toFixed(1) + 'px');
         });
-        style(
-          view.data,
-          'pointerEvents',
-          tilted <= 0.05 && dataProgress * remain * aroundMatching > 0.01 ? 'auto' : 'none'
-        );
+        // The schema's tables answer the pointer only while it lies flat. The class reaches just the tables; switching
+        // the plane's own pointer-events, which its two thousand elements inherit, restyled every one of them.
+        const live = tilted <= 0.05 && dataProgress * remain * aroundMatching > 0.01;
+        if (view.data.classList.contains('is-live') !== live) view.data.classList.toggle('is-live', live);
         style(
           view.mods,
           'pointerEvents',

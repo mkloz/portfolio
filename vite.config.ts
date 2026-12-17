@@ -265,6 +265,10 @@ const discoveryAssets = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), discoveryAssets()],
+  build: {
+    // Fonts stay files: the site's policy loads fonts from its own address only, which turns away inlined data: fonts.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined)
+  },
   resolve: {
     alias: [
       {

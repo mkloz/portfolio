@@ -156,9 +156,18 @@ export interface FeatureFrame {
   readonly scale: number;
 }
 
-/** Paint the cells in stage coordinates; the caller sets the transform and alpha. */
-export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureCells, frame: FeatureFrame) {
+/** How far a name's size may move in a frame and still count as following its drifting cell. */
+const SIZE_DRIFT = 0.05;
+/** Below this, a light or a highlight has reached its target. */
+const SETTLED = 0.002;
+
+/**
+ * Paint the cells in stage coordinates; the caller sets the transform and alpha. True while something eases towards
+ * where it is going (the pointer's cell, a light, a highlight, a name's size), not just drifting.
+ */
+export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureCells, frame: FeatureFrame): boolean {
   const { bounds, reducedMotion: rm, dt } = frame;
+  let easing = false;
   const features = cells.labels.length;
   const { whole, fraction } = featureBirth(frame.grow, features);
   const time = rm ? 0 : frame.now / 1000;
@@ -197,6 +206,7 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
       x: cells.you.x + (frame.pointer.x - cells.you.x) * follow,
       y: cells.you.y + (frame.pointer.y - cells.you.y) * follow
     };
+    if (Math.abs(frame.pointer.x - cells.you.x) + Math.abs(frame.pointer.y - cells.you.y) > 0.1) easing = true;
   } else cells.you = null;
   const youIndex = cells.you ? sites.length : -1;
   if (cells.you) {
@@ -213,6 +223,7 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
   for (let feature = 0; feature < features; feature++) {
     const target = frame.grow < 1 && feature === newest ? 1 : 0;
     cells.fresh[feature] += (target - cells.fresh[feature]) * settling;
+    if (Math.abs(target - cells.fresh[feature]) > SETTLED) easing = true;
   }
   const freshOf = (index: number) => {
     const seed = seedOf[index];
@@ -267,9 +278,11 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
     const feature = cells.featureOf[seed];
     const fit = fitPolygonText(cells.options[feature], room, cells.fits[feature], dt, rm);
     if (!fit) return;
+    if (Math.abs(fit.fontSize - (cells.fits[feature]?.fontSize ?? fit.fontSize)) > SIZE_DRIFT) easing = true;
     cells.fits[feature] = fit;
     const target = anyYou ? (near.has(index) ? 1 : 0) : 0.5;
     cells.light[feature] += (target - cells.light[feature]) * (rm ? 1 : Math.min(1, dt * LIGHT_FOLLOW));
+    if (Math.abs(target - cells.light[feature]) > SETTLED) easing = true;
     const light = Math.max(cells.light[feature], cells.fresh[feature]);
     const size = fit.fontSize * (1 + 0.05 * Math.max(0, light - 0.5) * 2);
     const option = cells.options[feature][fit.optionIndex];
@@ -282,6 +295,13 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
     option.lines.forEach((line, lineIndex) => {
       const y = cy + (lineIndex - (option.lines.length - 1) / 2) * size * 1.18 + (1 - arrival) * 10;
       const x0 = cx - (line.width * size) / 2;
+      // A line whose last letter is fully in is written whole: one call in place of one a letter, every frame.
+      if (clamp(reveal * total - (seen + line.text.length - 1) * 0.9) >= 1) {
+        context.fillStyle = `rgba(${grey},${grey},${grey},1.000)`;
+        context.fillText(line.text, x0, y);
+        seen += line.text.length;
+        return;
+      }
       for (let q = 0; q < line.text.length; q++) {
         const alpha = clamp(reveal * total - (seen + q) * 0.9);
         if (alpha <= 0) break;
@@ -293,4 +313,5 @@ export function paintFeatures(context: CanvasRenderingContext2D, cells: FeatureC
   });
   context.textAlign = 'start';
   context.textBaseline = 'alphabetic';
+  return easing;
 }

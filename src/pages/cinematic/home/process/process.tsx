@@ -33,6 +33,8 @@ export interface ProcessHandle {
   interfaceElement(): HTMLDivElement | null;
   /** Where keyboard focus lands when someone jumps to the section. */
   focusTarget(): HTMLElement | null;
+  /** Do ahead of time, while the page is idle, the work the section would otherwise do on its first frame. */
+  prepare(): void;
 }
 
 interface ProcessProps {
@@ -116,7 +118,9 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         );
         const visible = toRow >= 1 ? 1 - segmentProgress(distance, 2.15, 2.9) : 1;
         opacity(panel, visible);
-        panel.inert = visible <= 0.002;
+        // Hidden, the scene's two and a half thousand elements are skipped: nothing in it takes focus or the pointer
+        // or is read out, as with inert, but switching inert restyled every one of them.
+        style(panel, 'contentVisibility', visible <= 0.002 ? 'hidden' : 'visible');
         if (stack) {
           const glare =
             frame.pointer.on && stack.flattened === 1 && visible > 0.002 && Math.abs(angle) < 0.01
@@ -134,6 +138,10 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         return rulerMoving || matchingMoving || shipMoving || stack?.active ? 'active' : undefined;
       },
       interfaceElement: () => appWindow.current?.element() ?? null,
+      prepare() {
+        matching.current?.prepare();
+        backend.current?.prepare();
+      },
       focusTarget: () => summary.current
     }),
     []

@@ -66,9 +66,20 @@
 [data-experience='cinematic'] .cin-process .proc-ruler .tk {
   transform-origin: 100% 50%;
 }
-[data-experience='cinematic'] .cin-process .schema-map {
+/* The map sits in a box of its own size, which skips the map while it is hidden (content-visibility). Its own
+   visibility keeps the plane's showing and hiding from reaching its fifteen hundred shapes. */
+[data-experience='cinematic'] .cin-process .schema-map-box {
   left: -1560px;
   top: -900px;
+  width: 4160px;
+  height: 2400px;
+  opacity: 0;
+  visibility: visible;
+  content-visibility: hidden;
+}
+[data-experience='cinematic'] .cin-process .schema-map {
+  left: 0;
+  top: 0;
 }
 [data-experience='cinematic'] .cin-process .schema-edges,
 [data-experience='cinematic'] .cin-process .proc-api-blocks,

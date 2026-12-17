@@ -12,7 +12,7 @@ import { clientToStage } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
-import { attribute, content, opacity, required, resizeCanvas, style } from '../frame-dom';
+import { attribute, content, opacity, required, resizeCanvas, setInert, style } from '../frame-dom';
 import { createOdometer } from '../odometer';
 import { MATCH_ZOOM_END, WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from './geometry';
 import { drawMatchGrid, type GridPaint, hitPair, type PairHit } from './match-grid';
@@ -23,6 +23,8 @@ const numberFormat = new Intl.NumberFormat('en-GB');
 export interface MatchingHandle {
   paint(frame: HomeFrame<unknown>, cameraProgress: number): boolean;
   measure(density: number): void;
+  /** Run the first search ahead of time, while the page is idle. */
+  prepare(): void;
 }
 
 function cacheMatching(root: HTMLDivElement) {
@@ -81,6 +83,9 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
   useImperativeHandle(
     ref,
     () => ({
+      prepare() {
+        state.current.simulation ??= simulateMatch(state.current.seed);
+      },
       measure(density) {
         const view = dom.current;
         if (!view) return;
@@ -97,7 +102,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         // The panel shows only once the card has landed where the panel lies, so it never covers a card in motion.
         const visible = segmentProgress(cameraProgress, MATCH_ZOOM_END, 1);
         opacity(element, visible);
-        element.inert = visible <= 0.5;
+        setInert(element, visible <= 0.5);
         style(element, 'pointerEvents', visible > 0.5 ? 'auto' : 'none');
         if (visible === 0) {
           current.start = null;
@@ -153,7 +158,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         opacity(view.result, finalProgress);
         const retainFocus = visible > 0.5 && current.start !== null && current.keepReplayFocus;
         opacity(view.replay, retainFocus ? 1 : finalProgress);
-        view.replay.inert = !active && !retainFocus;
+        setInert(view.replay, !active && !retainFocus);
         attribute(view.replay, 'aria-disabled', String(!active));
         if (view.replay.tabIndex !== (active || retainFocus ? 0 : -1))
           view.replay.tabIndex = active || retainFocus ? 0 : -1;

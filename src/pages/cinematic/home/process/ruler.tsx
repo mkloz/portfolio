@@ -15,7 +15,7 @@ import {
 import { HOME_TIMELINE, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
-import { all, attribute, content, opacity, required, style } from '../frame-dom';
+import { all, attribute, content, opacity, required, setInert, style } from '../frame-dom';
 import { createOdometer } from '../odometer';
 
 const TRACK_TOP = 250;
@@ -158,7 +158,7 @@ export const Ruler = forwardRef<RulerHandle, RulerProps>(function Ruler({ onSeek
         opacity(dom.labels, hud);
         style(dom.hit, 'pointerEvents', active ? 'auto' : 'none');
         style(dom.hit, 'visibility', active ? 'visible' : 'hidden');
-        dom.hit.inert = !active;
+        setInert(dom.hit, !active);
         if (!active) current.pendingKeyboard = null;
         if (!active && current.gesture) {
           const { pointerId } = current.gesture;

@@ -11,7 +11,7 @@ import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib
 import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
-import { style } from '../frame-dom';
+import { setInert, style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
 import { READING_IDS } from '../reading-order';
 
@@ -291,7 +291,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       const shown = wIn * (1 - wOut);
       if (el) {
         style(el, 'opacity', String(shown));
-        el.inert = wIn <= 0.6 || wOut > 0.5;
+        setInert(el, wIn <= 0.6 || wOut > 0.5);
         const cached = nodes.current;
         if (!cached)
           return {
@@ -401,7 +401,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 : q;
             style(action, 'opacity', String(shown));
             style(action, 'visibility', shown > 0.002 ? 'visible' : 'hidden');
-            action.inert = shown <= 0.002;
+            setInert(action, shown <= 0.002);
             // The first project's link, once fully shown, asks to be opened: the build was not the whole of it.
             if (i === FEATURED && j === 0) {
               const inviting = i === s.current && shown >= 1;
@@ -409,7 +409,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 action.classList.toggle('is-inviting', inviting);
             }
           });
-          if (act) act.inert = i !== s.current || wIn <= 0.6 || wOut > 0.5;
+          if (act) setInert(act, i !== s.current || wIn <= 0.6 || wOut > 0.5);
         });
       }
       return painted;

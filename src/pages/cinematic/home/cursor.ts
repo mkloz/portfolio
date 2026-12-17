@@ -34,7 +34,13 @@ export interface HomeCursor {
   press(reducedMotion: boolean): void;
   release(): void;
   hide(): void;
-  /** Ease the ring and any leaning link; true while something is still moving. */
+  /** Whether the pointer inverts what is under it, where the film has white and big pictures. Blending makes the
+   * browser draw the whole page into an image of its own each frame, so elsewhere the pointer is plain white. */
+  invert(on: boolean): void;
+  /** At the start of a frame, before anything is written: if the page has scrolled under a still pointer, look
+   * again at what is under it. Done later in the frame, the look would make the browser lay out the page twice. */
+  scan(scrollY: number, now: number): void;
+  /** Ease the ring and any leaning link; true while something is still moving. Reads nothing from the page. */
   step(dt: number, reducedMotion: boolean): boolean;
   dispose(): void;
 }
@@ -75,6 +81,7 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
     return burst;
   });
   let nextBurst = 0;
+  let inverted = false;
 
   const show = (shown: boolean) => {
     for (const node of [dot, ring]) if (node) node.style.opacity = shown ? '1' : '0';
@@ -151,6 +158,8 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
 
   return {
     move(event) {
+      // Read before this handler writes anything, so the read costs no style work.
+      scanned = { y: window.scrollY, at: event.timeStamp };
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       const element = event.target instanceof Element ? event.target : null;
@@ -159,7 +168,6 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
       if (dot) dot.style.translate = `${event.clientX}px ${event.clientY}px`;
       if (pointer.in) aim(element);
       else leave();
-      scanned = { y: window.scrollY, at: event.timeStamp };
     },
     press(reducedMotion) {
       if (!pointer.in) return;
@@ -185,17 +193,22 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
       show(false);
       leave();
     },
-    step(dt, reducedMotion) {
+    invert(on) {
+      if (on === inverted) return;
+      inverted = on;
+      for (const node of [dot, ring, ...bursts]) node?.classList.toggle('is-invert', on);
+    },
+    scan(scrollY, now) {
       // The page can scroll under a still pointer: now and then, look again at what is under it.
-      const now = performance.now();
-      if (pointer.in && window.scrollY !== scanned.y && now - scanned.at > RESCAN_MS) {
-        scanned = { y: window.scrollY, at: now };
-        const element = document.elementFromPoint(pointer.x, pointer.y);
-        pointer.in = scene.inFilm(element);
-        show(pointer.in);
-        if (pointer.in) aim(element, true);
-        else leave();
-      }
+      if (!pointer.in || scrollY === scanned.y || now - scanned.at <= RESCAN_MS) return;
+      scanned = { y: scrollY, at: now };
+      const element = document.elementFromPoint(pointer.x, pointer.y);
+      pointer.in = scene.inFilm(element);
+      show(pointer.in);
+      if (pointer.in) aim(element, true);
+      else leave();
+    },
+    step(dt, reducedMotion) {
       // The word can change while the pointer rests, as Copy does to Copied.
       if (labelled && (labelled.dataset.cursor ?? '') !== word) setWord(labelled.dataset.cursor ?? '');
       if (reducedMotion) aimLean(true);

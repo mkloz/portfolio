@@ -2,7 +2,7 @@ import '@/assets/cinematic/fonts/runtime.css';
 import '../letter-roll.css';
 import './home.css';
 
-import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
@@ -12,6 +12,7 @@ import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import {
   HOME_SCROLL_END,
   HOME_SCROLL_UNIT,
+  HOME_TIMELINE,
   homeLogicalTime,
   homeScrollToScene,
   homeScrollUnits,
@@ -22,7 +23,7 @@ import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
 import { Bridge, type BridgeHandle } from './bridge/bridge';
 import { createHomeCursor, type HomeCursor } from './cursor';
-import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry } from './dom';
+import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry, whenIdle } from './dom';
 import { useFilmLoop } from './film-loop';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
@@ -49,6 +50,11 @@ const SPOT_IN = [0.5, 1] as const;
 const SPOT_OUT = [8.16, 8.66] as const;
 // The hero's own intro plays for this long once the loader hands over.
 const HERO_INTRO_MS = 1600;
+// The pointer inverts what is under it over the hero's name and photo, and from the white drop, through the skills'
+// title card, to the skills' ribbons breaking, which light up white under it (logical time). Elsewhere the film is
+// dark and the pointer is plain white.
+const INVERT_HERO = HOME_TIMELINE.photoOut[1];
+const INVERT_DROP_TO_RIBBONS = [HOME_TIMELINE.dropGather[0], HOME_TIMELINE.brk[1]] as const;
 
 export function CinematicHome({
   reducedMotion,
@@ -166,7 +172,7 @@ export function CinematicHome({
   // The film's effect mounts once; through these it reaches the latest loop, scroll spring and loader.
   const sharedLoop = useEffectEvent(() => getScheduler());
   const restSpring = useEffectEvent(() => restScroll());
-  const advanceSpring = useEffectEvent((dt: number, rm: boolean) => advanceScroll(dt, rm));
+  const advanceSpring = useEffectEvent((dt: number, rm: boolean, scrollY: number) => advanceScroll(dt, rm, scrollY));
   const startLoader = useEffectEvent(() => handoff.start());
   const paintLoader = useEffectEvent((now: number, rm: boolean) => handoff.paint(now, rm));
   const introNow = useEffectEvent(() => handoff.heroIntro());
@@ -197,10 +203,14 @@ export function CinematicHome({
     }));
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
+      // Everything the frame reads from the page comes first: a read after the frame's writes would make the browser
+      // work out styles and layout in the middle of the frame, and then again to draw it.
+      const scrollY = window.scrollY;
+      pointerCursor.scan(scrollY, now);
       const loading = paintLoader(now, rm);
       // The home film sits still under an open project page.
       if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
-      const { target: targetUnits, units } = advanceSpring(dt, rm);
+      const { target: targetUnits, units } = advanceSpring(dt, rm, scrollY);
       const frame = frameAt(timing, targetUnits, units, introNow().handedAt === Infinity);
       const pointerMoving = followHomePointer(pointer.current, dt, rm);
       if (spot.current) {
@@ -212,6 +222,9 @@ export function CinematicHome({
       bridge.current?.paint(frame, reelPaint?.lastColor);
       const skillsDemand = skills.current?.paint(frame);
       footerRef.current?.paint(frame);
+      pointerCursor.invert(
+        frame.t < INVERT_HERO || (frame.t >= INVERT_DROP_TO_RIBBONS[0] && frame.t < INVERT_DROP_TO_RIBBONS[1])
+      );
       const ringMoving = pointerCursor.step(dt, rm);
 
       const started = introNow().startedAt;
@@ -226,10 +239,11 @@ export function CinematicHome({
     const registration = loop.register(draw, null);
     wakeRef.current = registration.invalidate;
 
+    const finePointer = matchMedia('(pointer: fine)');
     const onPointerMove = (event: PointerEvent) => {
       lastClient.current = { x: event.clientX, y: event.clientY };
       placeHomePointer(pointer.current, geometry.current, { x: event.clientX, y: event.clientY });
-      if (event.pointerType === 'mouse' && matchMedia('(pointer: fine)').matches) pointerCursor.move(event);
+      if (event.pointerType === 'mouse' && finePointer.matches) pointerCursor.move(event);
       invalidate();
     };
     const onPointerDown = (event: PointerEvent) => {
@@ -283,6 +297,13 @@ export function CinematicHome({
       delete root.dataset.projectOpen;
     };
   }, [invalidate, overlayRef, reduced, schedulerRef, wakeRef]);
+
+  // What the film would otherwise work out on the first frame of a section (the matching's search, the portrait's
+  // letters) is worked out once the hero has played in and the page is idle, so reaching the section drops no frame.
+  useEffect(() => {
+    if (showLoader) return;
+    return whenIdle([() => process.current?.prepare(), () => skills.current?.prepare()], HERO_INTRO_MS);
+  }, [showLoader]);
 
   // While the loader plays or a project page is open, nothing behind them takes focus or clicks, and the page
   // itself waits for the loader.

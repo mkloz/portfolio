@@ -155,12 +155,14 @@ function DetailedTable({ table }: { readonly table: CoreTable }) {
 export interface SchemaHandle {
   element(): HTMLDivElement | null;
   paint(frame: HomeFrame<unknown>, tilted: boolean): void;
+  /** Work out the map's styles ahead of the zoom, while the page is idle. */
+  prepare(): void;
 }
 
 function cacheSchema(plane: HTMLDivElement) {
   return {
     world: required<HTMLDivElement>(plane, '.world'),
-    map: required<SVGSVGElement>(plane, '.schema-map'),
+    map: required<HTMLDivElement>(plane, '.schema-map-box'),
     tip: required<HTMLDivElement>(plane, '.proc-tip'),
     tables: all<HTMLDivElement>(plane, '.tb').map((element) => ({
       element,
@@ -189,6 +191,17 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
     ref,
     () => ({
       element: () => plane.current,
+      prepare() {
+        // The map is skipped until the zoom shows it, so its fifteen hundred shapes have no styles yet; worked out on
+        // the frame the zoom starts, they would cost that frame. Shown for a moment here, they are worked out now and
+        // kept while the map is skipped again.
+        const map = dom.current?.map;
+        if (!map || map.style.contentVisibility === 'visible') return;
+        const before = map.style.contentVisibility;
+        map.style.contentVisibility = 'visible';
+        void map.getBoundingClientRect();
+        map.style.contentVisibility = before;
+      },
       paint({ t, pointer, scrollUnits }, tilted) {
         const data = dom.current;
         if (!data) return;
@@ -225,7 +238,11 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
           style(element, 'boxShadow', shownCore === schema.tables[i].n ? FOCUS_RING : '');
         });
         style(data.world, 'transform', 'scale(' + scale.toFixed(4) + ')');
-        opacity(data.map, segmentProgress(t, K.zoom[0] + 0.04, K.zoom[1]));
+        // The map's fifteen hundred shapes are skipped while it is out of sight. Hiding them with visibility restyled
+        // every one of them each time; the map keeps a visibility of its own, so the plane's stops at it too.
+        const mapShown = Math.round(segmentProgress(t, K.zoom[0] + 0.04, K.zoom[1]) * 1000) / 1000;
+        style(data.map, 'opacity', String(mapShown));
+        style(data.map, 'contentVisibility', mapShown > 0.002 ? 'visible' : 'hidden');
         const table =
           hit && scrollUnits > 2.66 && scrollUnits < 2.95
             ? (backdropCards.find(({ rect }) => inRect(rect, local)) ??
@@ -258,7 +275,9 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
   return (
     <div ref={plane} className="plane proc-pData" aria-hidden="true">
       <div className="world">
-        <SchemaMap />
+        <div className="schema-map-box">
+          <SchemaMap />
+        </div>
         <svg className="schema-edges" width={WINDOW_WIDTH} height={WINDOW_HEIGHT} viewBox="0 0 1040 600">
           {edges.map(({ a, b, p, q, path }, i) => (
             <g className="schema-relation" key={a + b + i}>
