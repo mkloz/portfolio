@@ -4,6 +4,43 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 17 Dec 2026 (late evening): The footer portrait and the build section's restyles
+
+Measured in the cloud Chrome that draws on the CPU, against the build before these two changes. Through the build section, the style work that touched over 1,000 elements went from 120 ms to 25 ms over one scroll, and no restyle now touches more than about 600 elements (they had reached 1,900 to 2,600). In the reel, a 2,653-element restyle is gone. Through the portrait's gather, canvas drawing fell by about a third and the slowest frame from 21 to 13 ms. Against the live build, the draw loop's mean cost per frame is lower in every band of the film. Every screen checked matches the build before pixel for pixel, apart from the drifting ribbons and the letters in flight, which move with time.
+
+| Decision | Reason | Source |
+|---|---|---|
+| While the footer portrait gathers, a letter that has landed is drawn once onto a canvas of its own (`GatherCache`), and the canvas is drawn whole each frame; only letters in flight are drawn one by one, in the order they set off. The canvas sits on whole device pixels, so landed letters stay as sharp as before. A turned letter costs two canvas calls instead of three, and a letter too faint to see is skipped. | All 2,428 letters were drawn one by one on every frame of the gather, the heaviest work left in the film. | Profile |
+| The build scene is hidden with `content-visibility: hidden` instead of `inert`. The schema's tables take the pointer through a class (`is-live`) instead of the plane's `pointer-events`. The schema map sits in a box with its own `visibility`, hidden with `content-visibility`, and its styles are worked out while the page is idle. | `inert` and `pointer-events` are inherited, so switching them on a plane restyled all of its 1,900 to 2,600 elements (9 to 20 ms each in the cloud). Hiding with `content-visibility` costs under 1 ms, and switching a class reaches only the 12 tables. | Measurement |
+| Left as it is: a restyle of about 600 elements as the build's planes swap at the hand-off into the interface. | Several smaller planes change at once there by design. | Judgement |
+
+## 17 Dec 2026 (evening): A softer Skills title
+
+| Decision | Reason | Source |
+|---|---|---|
+| The square from the drop grows into an off-white card (900 by 560 stage units, grey 232) in the middle of the dark screen, not a white screen. SKILLS sits on it at 170 units, and the card shuts like an old television, as the screen did. | The user found the white screen too bright and too sudden. Of three rendered options (a grey screen, a card, a screen that dims to black), the user chose the card. | User choice |
+| SKILLS no longer steps in a letter at a time. It sits still in black on the black screen the whole time, so the card reveals it as it grows and crops it as it shuts. It darkens in while the square is narrower than a letter's stroke, and goes once the card is a line, before the ribbons come in behind it. | The user asked for the box to reveal a title that has always been there. | User request |
+| The card's growth and hold take half as much scroll again (3 scroll units per unit of scene time instead of 2, from outer 12.9 to 13.36), so it builds up rather than snapping open. Everything after it moves on by 0.46 units, and the film is 32.16 units long. Scene times are unchanged, so the skip links and the loader's landings still land in the same places. | The user asked for it to be slower. | User choice |
+
+## 17 Dec 2026: Removing lag from the animated version
+
+Measured in a cloud Chrome that draws on the CPU, so the numbers compare builds rather than predict a laptop. Scrolling the film, the draw loop's mean cost per frame fell in every band (for example 4.1 to 2.8 ms through the matching and 4.4 to 1.9 ms through the reel) and the main-thread tasks over 16.7 ms fell from 296 to 188. At rest, the page's CPU use halved on the skills and on the Findafew features, and on the footer it now drops to idle once the photo's reveal ends.
+
+| Decision | Reason | Source |
+|---|---|---|
+| Each frame reads the scroll position once, first, and the pointer looks again at what is under it at the start of the frame. Nothing in the frame reads from the page after it has written. | The pointer's step read `scrollY` and hit-tested after every section had written its styles, so the browser worked out styles and layout in the middle of each frame and again to draw it. In the profile it was the largest single cost. | Profile |
+| `inert` is written only when it changes (`setInert`), as are the skill band's styles. | Setting `inert` to the value it already has still invalidates the element's style; the reel, process, ruler, matching and skills did it on every frame. | Profile |
+| The pointer inverts what is under it (`mix-blend-mode: difference`) over the hero, and from the white drop to the skills' ribbons breaking; elsewhere it is plain white. | Blending makes the browser draw the whole page into an image of its own on every frame. Elsewhere the film is dark, so plain white looks the same; over the ribbons, which light up white under the pointer, the inversion stays. | Measurement; design kept where it shows |
+| Slow drifts that nothing else moves (the skills' ribbons and their words, the Findafew features' cells) are drawn at 30 frames a second (`driftDemand`). The features report when a light, highlight or name size is still easing, and those frames stay at full rate. | The drift moves a fraction of a pixel a frame, so half the frames look the same and cost half as much. | Measurement |
+| Once the portrait has landed, the skills canvas is drawn again only when the portrait's reveal changes. The reveal ends at 0.998 instead of creeping on for seconds. | Frames drawn for the pointer's ring redrew the whole canvas; a resting pointer over the photo kept it redrawing for about eight seconds of change too small to see. | Measurement |
+| A Findafew feature name whose last letter is fully in is written as one run of text instead of one call per letter. | Hundreds of text calls a frame while the cells drift. | Profile |
+| The matching's beam search keeps its best 2,048 extensions in a bounded heap instead of sorting about 100,000 and slicing. The result is the same (checked on 300 seeds); it runs in less than half the time and makes far less garbage. The first search, and the skills' letter atlas and portrait cache, are built while the page is idle after the hero plays in (`whenIdle`). | They were built on the frame that first needed them: a 15 to 60 ms stall on reaching the matching, and a collection pause later. | Profile |
+| The reel's dimming and its two blurred copies have layers of their own (`will-change: opacity`). | Their opacity changes every frame as the reel turns, which painted the pictures and their blur again each time. | Measurement |
+| The `pointer: fine` media query is made once, not on every pointer move. | Small, and free to fix. | Review |
+| Fonts are no longer inlined into the stylesheet (`assetsInlineLimit`), and the site's policy lets the Cloudflare analytics beacon post (`connect-src https://cloudflareinsights.com`). | Both showed as policy errors in the live console after the 14 Dec deploy: `font-src 'self'` turned away inlined `data:` fonts, and `connect-src 'self'` blocked the beacon. | Live console |
+| Left as they are: the grain, the invite pulse on the featured project's link, and the subtree style work when big process planes show or hide. | Each is either a fixed, small cost or happens once per crossing; changing them would change the look for little gain. | Judgement |
+| Not yet measured on a real GPU. The built-in browser pane on the user's machine (Intel Iris Xe, 125% scaling) was hidden, which throttles its frames. | The cloud's numbers stand in until then. | Open |
+
 ## 14 Dec 2026 (late night): Fixes from the user's review of the cursor, the bridge and the Findafew page
 
 | Decision | Reason | Source |
