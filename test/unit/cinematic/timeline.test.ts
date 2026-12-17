@@ -18,8 +18,9 @@ import {
 } from '@/lib/cinematic/timeline';
 
 // MAP knots copied from the approved prototype, with the bridge from the projects to the skills inserted after
-// 12.25: 2.8 scroll units and 1.4 of scene time, everything after it moved on by both. Exact values matter at
-// discrete phase boundaries.
+// 12.25: 2.8 scroll units and 1.4 of scene time, everything after it moved on by both. The skills' title card then
+// gets half as much scroll again for its growth and hold (outer 12.9 to 13.36), which moves everything after it on by
+// 0.46 units. Exact values matter at discrete phase boundaries.
 const referenceKnots = [
   [0, 0],
   [1.3, 1],
@@ -35,15 +36,17 @@ const referenceKnots = [
   [17.2, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
-  [24, 13.65],
-  [26.9, 15.1],
-  [28.1, 15.7],
-  [31.1, 17.15],
-  [31.7, 17.4]
+  [22.5, 12.9],
+  [23.88, 13.36],
+  [24.46, 13.65],
+  [27.36, 15.1],
+  [28.56, 15.7],
+  [31.56, 17.15],
+  [32.16, 17.4]
 ] as const;
 
 describe('home timeline', () => {
-  it('maps all 19 knots and their inverses exactly', () => {
+  it('maps all 21 knots and their inverses exactly', () => {
     expect(HOME_SCROLL_MAP).toEqual(referenceKnots);
 
     for (const [scroll, time] of referenceKnots) {
@@ -68,10 +71,10 @@ describe('home timeline', () => {
     expect(homeScrollToScene(-1)).toBe(0);
     expect(homeScrollToScene(40)).toBe(17.4);
     expect(homeSceneToScroll(-1)).toBe(0);
-    expect(homeSceneToScroll(99.1)).toBe(31.7);
+    expect(homeSceneToScroll(99.1)).toBe(32.16);
     expect(homeScrollUnits(75, 120)).toBe(0);
     expect(homeScrollUnits(10_320, 120)).toBe(10.2);
-    expect(homeScrollUnits(42_120, 120)).toBe(31.7);
+    expect(homeScrollUnits(42_120, 120)).toBe(32.16);
   });
 
   it('holds the logical clock during the outer focus window and preserves warp arithmetic at its edges', () => {

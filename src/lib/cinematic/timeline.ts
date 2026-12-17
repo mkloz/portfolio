@@ -3,7 +3,7 @@ import { clamp, dampingFactor, lerp } from './easing';
 export const HOME_SCENE_END = 17.4;
 // One scroll unit is 1,000 CSS pixels along the pin, independent of viewport size.
 export const HOME_SCROLL_UNIT = 1000;
-export const HOME_SCROLL_END = 31.7;
+export const HOME_SCROLL_END = 32.16;
 
 // The logical timeline holds at the first value while the outer scene clock traverses this range.
 export const HOME_WARP = [3.55, 3.85] as const;
@@ -59,7 +59,7 @@ export const HOME_TIMELINE = {
   reelOut: [11.62, 11.95],
   // The bridge from the projects to the skills. The last project's picture gathers into a white drop as the reel
   // rolls away, the drop falls to the middle and splashes into a mark that spins, becomes a square while the
-  // projects pass above and below it, grows into a white screen for the title, then shuts like an old screen.
+  // projects pass above and below it, grows into a card for the title, then shuts like an old screen.
   // Everything after it is 1.4 later than before the bridge was added.
   dropGather: [11.25, 11.58],
   dropFall: [11.58, 11.8],
@@ -106,10 +106,14 @@ export const HOME_SCROLL_MAP = [
   [17.2, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
-  [24, 13.65],
-  [26.9, 15.1],
-  [28.1, 15.7],
-  [31.1, 17.15],
+  // The skills' title card grows and holds over half as much scroll again as the rest of the bridge (3 units of
+  // scroll to 1 of scene time, not 2), so it builds up rather than snapping open; everything after moves on by 0.46.
+  [22.5, 12.9],
+  [23.88, 13.36],
+  [24.46, 13.65],
+  [27.36, 15.1],
+  [28.56, 15.7],
+  [31.56, 17.15],
   [HOME_SCROLL_END, HOME_SCENE_END]
 ] as const;
 
