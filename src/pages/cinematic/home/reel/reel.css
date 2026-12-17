@@ -393,3 +393,8 @@
   filter: blur(9px);
   opacity: 0;
 }
+/* The dimming and the two blurred copies change opacity every frame as the reel turns. On layers of their own they
+   fade without the pictures under them, and the blur, being painted again. */
+[data-experience='cinematic'] .cin-reel :is(.reel-layer-1, .reel-layer-2, .reel-dim) {
+  will-change: opacity;
+}

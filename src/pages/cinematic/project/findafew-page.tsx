@@ -11,7 +11,7 @@ import { clamp, segmentProgress, snapProgress } from '@/lib/cinematic/easing';
 import type { LogoLayout } from '@/lib/cinematic/logo/plate-layout';
 import { drawLogo, type PreparedLogoPlates } from '@/lib/cinematic/logo/plate-renderer';
 import { logoHandoff } from '@/lib/cinematic/logo/projection';
-import type { createAnimationScheduler, FrameDemand } from '@/lib/cinematic/scheduler';
+import { type createAnimationScheduler, driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
 import {
   clientToStage,
   createViewport,
@@ -260,10 +260,11 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
       const fullyIn = snapProgress(segmentProgress(screens, ...S2.in), rm);
       const grow = featureGrowth(segmentProgress(screens, ...S2.grow), featureLabels.length, rm);
       let drifting = false;
+      let featuresEasing = false;
       const cells = state.features;
       if (cells && streets && screens >= S2.in[0]) {
         streets.globalAlpha = fullyIn;
-        paintFeatures(streets, cells, {
+        featuresEasing = paintFeatures(streets, cells, {
           now,
           dt,
           reducedMotion: rm,
@@ -285,7 +286,9 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
         intro < 1 ||
         Math.abs(tiltTarget.x - state.tilt.x) > 0.002 ||
         Math.abs(tiltTarget.y - state.tilt.y) > 0.002;
-      if (settling || lettersMoving || dotsMoving || drifting) return 'active';
+      if (settling || lettersMoving || dotsMoving || featuresEasing) return 'active';
+      // Left alone, the cells only drift, a fraction of a pixel a frame.
+      if (drifting) return driftDemand(now);
     };
 
     const registration = loop.register(paint, null);

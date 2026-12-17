@@ -24,9 +24,9 @@ export function useHomeScroll({ invalidate, draw }: HomeScrollOptions) {
     rest: () => {
       scroll.current = atRest();
     },
-    /** Move the spring one frame towards the page's scroll position. */
-    advance: (dt: number, reducedMotion: boolean) => {
-      const target = homeScrollUnits(window.scrollY, 0);
+    /** Move the spring one frame towards the page's scroll position, read by the caller at the start of the frame. */
+    advance: (dt: number, reducedMotion: boolean, scrollY: number) => {
+      const target = homeScrollUnits(scrollY, 0);
       scroll.current = advanceHomeScroll(scroll.current, target, dt, reducedMotion);
       return { target, units: scroll.current.units };
     },

@@ -4,6 +4,8 @@ import { RollText } from '@/components/motion/roll-text';
 import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from '@/data/cinematic/home-skills';
 import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
 
+import { attribute, setInert, style } from '../frame-dom';
+
 type Skill = keyof typeof technologyKeyByName;
 type Project = keyof typeof skillProjects;
 
@@ -138,19 +140,20 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
       state.value = t === 1 ? state.to : lerp(state.from, state.to, disclosureEase(t));
       const visible = clamp(state.value);
       if (clip.current && usageStrip.current) {
-        clip.current.style.visibility = visible > 0 ? 'visible' : 'hidden';
-        clip.current.style.transform = `scaleY(${visible})`;
-        usageStrip.current.style.transform = `scaleY(${visible ? 1 / visible : 1})`;
+        style(clip.current, 'visibility', visible > 0 ? 'visible' : 'hidden');
+        style(clip.current, 'transform', `scaleY(${visible})`);
+        style(usageStrip.current, 'transform', `scaleY(${visible ? 1 / visible : 1})`);
       }
       return heights.current.usage * visible;
     },
     paint(top, opacity, interactive, keyboard) {
       if (!panel.current) return;
-      panel.current.style.transform = `translateY(${top}px)`;
-      panel.current.style.opacity = opacity.toFixed(3);
-      panel.current.dataset.keyboard = String(keyboard);
-      panel.current.style.pointerEvents = interactive ? 'auto' : 'none';
-      panel.current.inert = !(interactive || keyboard);
+      // Written every frame for each group, so only what changed reaches the element.
+      style(panel.current, 'transform', `translateY(${top}px)`);
+      style(panel.current, 'opacity', opacity.toFixed(3));
+      attribute(panel.current, 'data-keyboard', String(keyboard));
+      style(panel.current, 'pointerEvents', interactive ? 'auto' : 'none');
+      setInert(panel.current, !(interactive || keyboard));
     },
     focusFirst: () => first.current?.focus({ preventScroll: true }),
     clearUsage: collapse,

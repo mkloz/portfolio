@@ -14,12 +14,6 @@ interface MatchCandidate {
   readonly score: number;
 }
 
-interface MatchExtension {
-  readonly parent: MatchCandidate;
-  readonly member: number;
-  readonly score: number;
-}
-
 export interface MatchSimulation {
   readonly participantCount: number;
   /** Row-major symmetric values. Diagonal cells have a score of zero. */
@@ -30,24 +24,96 @@ export interface MatchSimulation {
   readonly matchedGroup: readonly number[];
 }
 
+/**
+ * The best extensions of one step, kept in a bounded heap whose root is the worst one kept. "Best" is the order a
+ * stable sort by score would give: higher scores first and, among equal scores, the one proposed first. A step
+ * proposes up to a hundred thousand extensions; keeping only the beam's width of them, rather than sorting and
+ * slicing all of them, takes a fraction of the time and of the memory.
+ */
+function createBestExtensions(capacity: number) {
+  const score = new Float64Array(capacity);
+  const order = new Int32Array(capacity);
+  const parent = new Int32Array(capacity);
+  const member = new Int16Array(capacity);
+  let size = 0;
+  const worse = (a: number, b: number) => score[a] < score[b] || (score[a] === score[b] && order[a] > order[b]);
+  const swap = (a: number, b: number) => {
+    const s = score[a];
+    score[a] = score[b];
+    score[b] = s;
+    const o = order[a];
+    order[a] = order[b];
+    order[b] = o;
+    const p = parent[a];
+    parent[a] = parent[b];
+    parent[b] = p;
+    const m = member[a];
+    member[a] = member[b];
+    member[b] = m;
+  };
+  const siftDown = (from: number) => {
+    let at = from;
+    for (;;) {
+      const left = 2 * at + 1;
+      const right = left + 1;
+      let worst = at;
+      if (left < size && worse(left, worst)) worst = left;
+      if (right < size && worse(right, worst)) worst = right;
+      if (worst === at) return;
+      swap(at, worst);
+      at = worst;
+    }
+  };
+  return {
+    /** Offer an extension; proposals arrive in order, so a later one beats the worst kept only on a higher score. */
+    offer(value: number, proposed: number, from: number, added: number) {
+      if (size === capacity) {
+        if (value <= score[0]) return;
+        score[0] = value;
+        order[0] = proposed;
+        parent[0] = from;
+        member[0] = added;
+        siftDown(0);
+        return;
+      }
+      let at = size++;
+      score[at] = value;
+      order[at] = proposed;
+      parent[at] = from;
+      member[at] = added;
+      while (at > 0) {
+        const up = (at - 1) >> 1;
+        if (!worse(at, up)) break;
+        swap(at, up);
+        at = up;
+      }
+    },
+    /** The kept extensions, best first. */
+    sorted() {
+      const kept = Array.from({ length: size }, (_, index) => index);
+      kept.sort((a, b) => score[b] - score[a] || order[a] - order[b]);
+      return kept.map((index) => ({ parent: parent[index], member: member[index], score: score[index] }));
+    }
+  };
+}
+
 function findMatchedGroup(scores: Float32Array): readonly number[] {
   let beam: MatchCandidate[] = [{ members: [0], score: 0 }];
   for (let step = 1; step < MATCH_GROUP_SIZE; step++) {
-    const extensions: MatchExtension[] = [];
-    for (const parent of beam) {
+    const best = createBestExtensions(MATCH_BEAM_WIDTH);
+    let proposed = 0;
+    beam.forEach((parent, parentIndex) => {
       // Ascending member IDs mean each group is proposed only once.
       const firstMember = parent.members[parent.members.length - 1] + 1;
       for (let member = firstMember; member < MATCH_PARTICIPANT_COUNT; member++) {
         let addedScore = 0;
         for (const existing of parent.members) addedScore += scores[existing * MATCH_PARTICIPANT_COUNT + member];
-        extensions.push({ parent, member, score: parent.score + addedScore });
+        best.offer(parent.score + addedScore, proposed++, parentIndex, member);
       }
-    }
-
-    // Stable sorting retains parent order and then member order on ties.
-    extensions.sort((a, b) => b.score - a.score);
-    beam = extensions.slice(0, MATCH_BEAM_WIDTH).map(({ parent, member, score }) => ({
-      members: parent.members.concat(member),
+    });
+    const previous = beam;
+    beam = best.sorted().map(({ parent, member, score }) => ({
+      members: previous[parent].members.concat(member),
       score
     }));
   }

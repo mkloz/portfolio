@@ -6,18 +6,22 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import { cinematicImages } from '@/assets/cinematic/images';
 import { skillGroups } from '@/data/cinematic/home-skills';
 import { dampingFactor, segmentProgress } from '@/lib/cinematic/easing';
-import type { FrameDemand } from '@/lib/cinematic/scheduler';
+import { driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
 import { MAX_CANVAS_DPR, STAGE_HEIGHT } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
+import { setInert } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 import { createGlyphAtlas, type GlyphAtlas, releaseGlyphAtlas, SKILLS_FONT } from './glyph-atlas';
 import {
   buildPortraitCache,
+  createGatherCache,
+  type GatherCache,
   makeSilhouette,
   paintPortrait,
   type PortraitReveal,
+  releaseGatherCache,
   releasePortraitCache,
   updatePortraitReveal
 } from './portrait-art';
@@ -64,6 +68,8 @@ export interface SkillsHandle {
   setPortraitLocked(locked: boolean): void;
   /** The first keyboard stop of the section. */
   focusTarget(): HTMLElement | null;
+  /** Build the letters' atlas and the landed portrait ahead of time, while the page is idle. */
+  prepare(): void;
 }
 
 interface SkillsProps {
@@ -88,10 +94,14 @@ function createScene() {
     atlasFont: '',
     cache: null as PortraitCache | null,
     cacheKey: '',
+    gather: null as GatherCache | null,
+    gatherKey: '',
     image: null as HTMLImageElement | null,
     silhouette: null as HTMLCanvasElement | null,
     fit,
     drawn: false,
+    /** What the landed portrait was last drawn from; while it stays the same the canvas is left as it is. */
+    still: '',
     t: 0
   };
 }
@@ -100,9 +110,12 @@ type Scene = ReturnType<typeof createScene>;
 function releaseScene(scene: Scene) {
   if (scene.atlas) releaseGlyphAtlas(scene.atlas);
   if (scene.cache) releasePortraitCache(scene.cache);
+  if (scene.gather) releaseGatherCache(scene.gather);
   scene.atlas = null;
   scene.cache = null;
   scene.cacheKey = '';
+  scene.gather = null;
+  scene.gatherKey = '';
 }
 
 export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ onSeek, invalidate }, ref) {
@@ -134,6 +147,17 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
     scene.cache = buildPortraitCache(scene.portrait, atlas, scene.fit.scale, scene.silhouette);
     scene.cacheKey = key;
     return scene.cache;
+  }
+
+  /** The canvas the gathering portrait's landed letters are drawn onto; it holds the letters of one atlas at one size. */
+  function ensureGather() {
+    const { fit } = scene;
+    const key = `${fit.scale}|${fit.x}|${fit.y}|${scene.atlasFont}`;
+    if (scene.gather && scene.gatherKey === key) return scene.gather;
+    if (scene.gather) releaseGatherCache(scene.gather);
+    scene.gather = createGatherCache(fit);
+    scene.gatherKey = key;
+    return scene.gather;
   }
 
   function closeKeyboard() {
@@ -218,6 +242,7 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       view.height = Math.round(geometry.viewport.height * dpr);
       scene.fit = { scale: geometry.scale * dpr, x: geometry.offsetX * dpr, y: geometry.offsetY * dpr };
       scene.drawn = true; // resizing cleared the canvas; let the next paint decide what it shows
+      scene.still = '';
       if (layer.current) layer.current.style.transform = geometry.transform;
     },
 
@@ -234,7 +259,7 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       }
 
       if (t < K.thIn[0] - 0.01) {
-        if (groups.current && !menu.keyboard) groups.current.inert = true;
+        if (groups.current && !menu.keyboard) setInert(groups.current, true);
         if (menu.open >= 0 || menu.mix > 0) {
           closeRibbonMenu(menu);
           menu.mix = menu.eased = 0;
@@ -249,15 +274,12 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
           context.clearRect(0, 0, view.width, view.height);
           scene.drawn = false;
         }
+        scene.still = '';
         return;
       }
       const atlas = ensureAtlas();
       if (!atlas) return;
       const { fit } = scene;
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.clearRect(0, 0, view.width, view.height);
-      context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
-      scene.drawn = true;
 
       // The hovered ribbon is drawn last, over the others.
       const order = ribbons.map((_, index) => index);
@@ -293,7 +315,7 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         const button = groupButtons.current[group];
         if (button && button.getAttribute('aria-expanded') !== expanded) button.setAttribute('aria-expanded', expanded);
       });
-      if (groups.current) groups.current.inert = !active && !menu.keyboard;
+      if (groups.current) setInert(groups.current, !active && !menu.keyboard);
 
       const hovered = menu.hover;
       scene.hovered = hovered;
@@ -313,16 +335,38 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
           if (index !== hovered) ribbon.textOffset += dt * TEXT_DRIFT * ribbon.direction;
         });
       }
-      paintRibbons(context, atlas, fit, ribbons, order, t, hovered, menu.last, {
-        width: menu.height,
-        mix: menu.mix,
-        eased: menu.eased
-      });
-
       const revealMoving = updatePortraitReveal(reveal, t, pointer.stage, pointer.on, frame);
       const cache = t >= GATHER_COMPLETE ? ensureCache(atlas) : null;
-      paintPortrait(context, atlas, fit, scene.portrait, ribbons, t, cache, scene.image, scene.silhouette, reveal);
-      context.globalAlpha = 1;
+      // Once every letter has landed, the ribbons are gone and the canvas holds only the portrait, which changes only
+      // as the photo is revealed: a frame drawn for something else, such as the pointer's ring, leaves it alone.
+      const still = cache ? `${scene.cacheKey}|${reveal.amount}|${reveal.x}|${reveal.y}|${!!scene.image}` : '';
+      if (!still || still !== scene.still) {
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, view.width, view.height);
+        context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
+        scene.drawn = true;
+        paintRibbons(context, atlas, fit, ribbons, order, t, hovered, menu.last, {
+          width: menu.height,
+          mix: menu.mix,
+          eased: menu.eased
+        });
+        const gathering = t > K.gather[0] && t < GATHER_COMPLETE ? ensureGather() : null;
+        paintPortrait(
+          context,
+          atlas,
+          fit,
+          scene.portrait,
+          ribbons,
+          t,
+          cache,
+          scene.image,
+          scene.silhouette,
+          reveal,
+          gathering
+        );
+        context.globalAlpha = 1;
+      }
+      scene.still = still;
 
       const settling =
         Math.abs(menu.mix - (menu.open >= 0 ? 1 : 0)) > 0.003 ||
@@ -330,12 +374,20 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         !!openBand?.transitioning(now) ||
         Math.abs(follow.x - pointer.stage.x) + Math.abs(follow.y - pointer.stage.y) > 0.1 ||
         lighting;
-      // Ribbons and letters in flight move with time; the landed portrait only moves while it reveals.
-      if ((!reducedMotion && t < GATHER_COMPLETE) || settling || revealMoving || now < reveal.holdUntil)
-        return 'active';
+      if (settling || revealMoving || now < reveal.holdUntil) return 'active';
+      // Left alone, the ribbons only drift and their words only creep along them, a fraction of a pixel a frame; the
+      // landed portrait holds still.
+      if (!reducedMotion && t < GATHER_COMPLETE) return driftDemand(now);
     },
 
     hovering: () => scene.menu.open < 0 && scene.hovered >= 0,
+
+    prepare() {
+      // Built in the fallback face, the atlas would be built again once the display face loads.
+      if (!fontReady()) return;
+      const atlas = ensureAtlas();
+      if (atlas && scene.silhouette) ensureCache(atlas);
+    },
 
     holdPortrait(now) {
       Object.assign(scene.reveal, { amount: 1, x: 720, y: LOADER_REVEAL_Y, holdUntil: now + LOADER_HOLD_MS });

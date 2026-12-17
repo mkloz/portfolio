@@ -37,6 +37,11 @@ export function opacity(element: Paintable, value: number) {
   style(element, 'visibility', rounded > 0.002 ? 'visible' : 'hidden');
 }
 
+/** Setting `inert` again to the value it has still invalidates the element's style, so only a change is written. */
+export function setInert(element: HTMLElement, value: boolean) {
+  if (element.inert !== value) element.inert = value;
+}
+
 export function content(element: Element, value: string) {
   if (element.textContent !== value) element.textContent = value;
 }

@@ -13,6 +13,14 @@ export interface AnimationDriver {
 /** Return 'active' for the next frame, an absolute deadline for sparse work, or nothing to park. */
 export type FrameDemand = 'active' | number | void;
 
+/** How long after a frame to wake for a slow, steady drift that nothing else is moving. The next frame then falls on
+ * the screen's following refresh: 30 frames a second on a 60 Hz screen, which keeps a drift of a fraction of a pixel
+ * a frame looking smooth for half the work. */
+const DRIFT_WAKE_MS = 25;
+
+/** The demand for a frame that only drifts. */
+export const driftDemand = (now: number): FrameDemand => now + DRIFT_WAKE_MS;
+
 export interface AnimationRegistration<Inputs> {
   /** Cache fresh event/layout inputs and wake only this participant. */
   setInputs(inputs: Inputs): void;
