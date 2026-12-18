@@ -16,7 +16,6 @@ import { HOME_TIMELINE, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
 import { all, attribute, content, opacity, required, setInert, style } from '../frame-dom';
-import { createOdometer } from '../odometer';
 
 const TRACK_TOP = 250;
 const TRACK_LENGTH = 450;
@@ -50,7 +49,7 @@ interface RulerProps {
 
 function cacheRuler(root: HTMLDivElement) {
   return {
-    amount: createOdometer(required<HTMLSpanElement>(root, '.proc-percent')),
+    amount: required<HTMLSpanElement>(root, '.proc-percent'),
     progress: required<HTMLDivElement>(root, '.proc-prog'),
     ruler: required<HTMLDivElement>(root, '.proc-ruler'),
     rulerTicks: all<HTMLDivElement>(root, '.tk'),
@@ -192,7 +191,7 @@ export const Ruler = forwardRef<RulerHandle, RulerProps>(function Ruler({ onSeek
         style(dom.hoverLine, 'transform', 'translateY(' + current.y.toFixed(1) + 'px)');
         content(dom.hoverPercent, percentage(current.y / TRACK_LENGTH) + '%');
         style(dom.hoverPercent, 'transform', 'translateY(' + (current.y - 9).toFixed(1) + 'px)');
-        dom.amount.set(percentage(progress));
+        content(dom.amount, percentage(progress));
         attribute(dom.hit, 'aria-valuenow', Math.round((current.pendingKeyboard ?? progress) * 100));
         style(dom.marker, 'transform', 'translateY(' + (progress * TRACK_LENGTH - 2).toFixed(1) + 'px)');
         dom.acts.forEach(({ element, letters }, i) => {

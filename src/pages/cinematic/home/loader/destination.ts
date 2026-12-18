@@ -87,10 +87,14 @@ const SKILLS_REST = 15.3;
 /**
  * A reload in the middle of the bridge from the projects to the skills lands on a section on either side of it
  * rather than on half a transition: back on the last project while the drop falls and the projects pass, on the
- * skills once the screen has turned white. Any other place is kept.
+ * skills once the title card has opened. A reload while the footer portrait turns into the photo lands once it has,
+ * as the loader's last picture is that photo. Any other place is kept.
  */
 export function restingHomeScroll(scrollTop: number): number {
   const t = homeLogicalTime(homeScrollToScene(scrollTop / HOME_SCROLL_UNIT));
+  if (t > HOME_TIMELINE.gather[1] && t < HOME_TIMELINE.toPhoto[1]) {
+    return Math.round(homeSceneToScroll(homeExternalTime(HOME_TIMELINE.toPhoto[1])) * HOME_SCROLL_UNIT);
+  }
   if (t <= HOME_TIMELINE.dropGather[0] || t >= HOME_TIMELINE.bridgeClose[1]) return scrollTop;
   const rest = t < HOME_TIMELINE.bridgeGrow[0] ? homeExternalTime(HOME_TIMELINE.dropGather[0]) : SKILLS_REST;
   return Math.round(homeSceneToScroll(rest) * HOME_SCROLL_UNIT);

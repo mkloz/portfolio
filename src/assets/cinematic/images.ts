@@ -51,8 +51,26 @@ export const cinematicImages = {
   heroPortrait: picture({
     avif: new URL('./images/portrait.avif', import.meta.url).href,
     fallback: new URL('./images/portrait.webp', import.meta.url).href,
-    width: 480,
-    height: 678,
+    width: 1344,
+    height: 896,
+    role: 'hero-portrait',
+    loading: 'eager'
+  }),
+  // The same photo in two layers for the hero card: the wall with the figure taken out, and the figure cut from it.
+  // Over each other at rest they give back the photo above.
+  heroWall: picture({
+    avif: new URL('./images/hero-plate.avif', import.meta.url).href,
+    fallback: new URL('./images/hero-plate.webp', import.meta.url).href,
+    width: 1344,
+    height: 896,
+    role: 'hero-portrait',
+    loading: 'eager'
+  }),
+  heroFigure: picture({
+    avif: new URL('./images/hero-figure.avif', import.meta.url).href,
+    fallback: new URL('./images/hero-figure.webp', import.meta.url).href,
+    width: 792,
+    height: 873,
     role: 'hero-portrait',
     loading: 'eager'
   }),

@@ -11,6 +11,8 @@ const CACHE_MARGIN = 30;
 const REVEAL_FEATHER = 110;
 const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
 const PHOTO_CENTER_X = 720;
+/** Where the photo forms from, and where the letters come back from when the footer's toggle asks for them. */
+const FACE = { x: PHOTO_CENTER_X, y: portraitPhoto.y + portraitPhoto.height * 0.42 };
 const PHOTO_REVEAL_FLOOR = 0.002;
 // The reveal's last stretch towards fully shown moves its feathered edge by under a couple of pixels; it ends there,
 // so a resting pointer does not keep the canvas redrawing for seconds of change nobody can see.
@@ -27,7 +29,6 @@ export interface PortraitReveal {
   x: number;
   y: number;
   pointerAmount: number;
-  holdUntil: number;
   locked: boolean;
 }
 
@@ -160,6 +161,13 @@ export function releasePortraitCache(cache: PortraitCache) {
   cache.photoMask.width = 0;
 }
 
+/**
+ * The letters coming back under the pointer (reveal.amount, 0 to 1), once the portrait has turned into the photo. Over
+ * the photo they grow out from the pointer and follow it; the footer's toggle brings them back from the face.
+ */
+/** How far the landed letter portrait has turned into the photo at scene time t, 0 to 1. */
+export const photoFormed = (t: number) => segmentProgress(t, ...K.toPhoto);
+
 export function updatePortraitReveal(
   reveal: PortraitReveal,
   t: number,
@@ -167,11 +175,15 @@ export function updatePortraitReveal(
   pointerOn: boolean,
   frame: FrameTiming
 ) {
-  const { dt, now, reducedMotion } = frame;
-  const pointerActive = pointerOn && t > K.gather[1] + 0.02 && !reducedMotion;
+  const { dt, reducedMotion } = frame;
+  const formed = t >= K.toPhoto[1];
+  const pointerActive = pointerOn && formed && !reducedMotion;
   const follow = reducedMotion ? 1 : dampingFactor(dt, 9);
   reveal.pointerAmount += ((pointerActive ? 1 : 0) - reveal.pointerAmount) * follow;
-  if (t < GATHER_COMPLETE) return false;
+  if (!formed) {
+    reveal.amount = 0;
+    return false;
+  }
 
   const photo = portraitPhoto;
   const pointerOver =
@@ -183,8 +195,8 @@ export function updatePortraitReveal(
   const over = pointerOver || reveal.locked;
   if (reveal.locked && !pointerOver) {
     if (reveal.amount < 0.02) {
-      reveal.x = PHOTO_CENTER_X;
-      reveal.y = photo.y + photo.height * 0.42;
+      reveal.x = FACE.x;
+      reveal.y = FACE.y;
     }
   } else if (over) {
     if (reveal.amount < 0.02) {
@@ -196,7 +208,7 @@ export function updatePortraitReveal(
     }
   }
   const target = over ? 1 : 0;
-  const rate = over ? 1.15 : now < reveal.holdUntil ? 0.95 : 2.4;
+  const rate = over ? 1.15 : 2.4;
   reveal.amount += (target - reveal.amount) * (reducedMotion ? 1 : dampingFactor(dt, rate));
   if (reveal.amount < PHOTO_REVEAL_FLOOR) reveal.amount = 0;
   if (target === 1 && reveal.amount > PHOTO_REVEAL_CEILING) reveal.amount = 1;
@@ -231,28 +243,43 @@ function mask(
   context.globalCompositeOperation = 'source-over';
 }
 
+/**
+ * The landed portrait. It is letters until the page scrolls on (formed 0), then turns into the photo from the face
+ * outward (formed 0 to 1). Once it is the photo, the letters come back under the pointer (reveal.amount).
+ */
 function paintLandedPortrait(
   context: CanvasRenderingContext2D,
   cache: PortraitCache,
   image: HTMLImageElement | null,
   silhouette: HTMLCanvasElement | null,
   scale: number,
-  reveal: PortraitReveal
+  reveal: PortraitReveal,
+  formed: number
 ) {
   const bounds = rasterBounds;
+  const photo = portraitPhoto;
   context.globalAlpha = 1;
-  if (reveal.amount <= 0 || !image || !silhouette) {
+  if (formed <= 0 || !image || !silhouette) {
     context.drawImage(cache.letters, bounds.x, bounds.y, bounds.width, bounds.height);
     return;
   }
-  const photo = portraitPhoto;
+  const back = formed >= 1 ? reveal.amount : 0;
+  if (formed >= 1 && back <= 0) {
+    // The photo, whole, over its cutout, which hides the footer's mark behind it.
+    context.drawImage(silhouette, photo.x, photo.y, photo.width, photo.height);
+    context.drawImage(image, photo.x, photo.y, photo.width, photo.height);
+    return;
+  }
   const letter = cache.letterMask.getContext('2d');
   const photoContext = cache.photoMask.getContext('2d');
   if (!letter || !photoContext) return;
 
   // The cutout hides the footer mark through the half-dissolved photo and letters.
   context.drawImage(silhouette, photo.x, photo.y, photo.width, photo.height);
-  const { x, y } = reveal;
+  // Forming, the photo shows inside a circle growing from the face and the letters outside it; coming back, the
+  // letters show inside a circle growing from the pointer and the photo outside it.
+  const forming = formed < 1;
+  const { x, y } = forming ? FACE : reveal;
   const right = photo.x + photo.width;
   const bottom = photo.y + photo.height;
   const fullRadius =
@@ -262,18 +289,32 @@ function paintLandedPortrait(
       Math.hypot(x - photo.x, y - bottom),
       Math.hypot(x - right, y - bottom)
     ) + 60;
-  const radius = Math.pow(reveal.amount, 1.5) * fullRadius;
+  const radius = Math.pow(forming ? formed : back, 1.5) * fullRadius;
 
   letter.clearRect(0, 0, cache.letterMask.width, cache.letterMask.height);
   letter.drawImage(cache.letters, 0, 0);
-  mask(letter, 'destination-out', (x - bounds.x) * scale, (y - bounds.y) * scale, radius, scale);
+  mask(
+    letter,
+    forming ? 'destination-out' : 'destination-in',
+    (x - bounds.x) * scale,
+    (y - bounds.y) * scale,
+    radius,
+    scale
+  );
   context.drawImage(cache.letterMask, bounds.x, bounds.y, bounds.width, bounds.height);
 
   const { width, height } = cache.photoMask;
   photoContext.clearRect(0, 0, width, height);
   photoContext.drawImage(silhouette, 0, 0, width, height);
   photoContext.drawImage(image, 0, 0, width, height);
-  mask(photoContext, 'destination-in', (x - photo.x) * scale, (y - photo.y) * scale, radius, scale);
+  mask(
+    photoContext,
+    forming ? 'destination-in' : 'destination-out',
+    (x - photo.x) * scale,
+    (y - photo.y) * scale,
+    radius,
+    scale
+  );
   context.drawImage(cache.photoMask, photo.x, photo.y, photo.width, photo.height);
 }
 
@@ -292,7 +333,7 @@ export function paintPortrait(
 ) {
   if (t <= K.gather[0]) return;
   if (t >= GATHER_COMPLETE && cache) {
-    paintLandedPortrait(context, cache, image, silhouette, fit.scale, reveal);
+    paintLandedPortrait(context, cache, image, silhouette, fit.scale, reveal, photoFormed(t));
     return;
   }
   let first = 0;

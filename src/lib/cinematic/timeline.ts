@@ -73,6 +73,8 @@ export const HOME_TIMELINE = {
   fall: [15.42, 15.9],
   brk: [15.6, 15.78],
   gather: [15.64, 16.4],
+  // The letter portrait turns into the photo, from the face outward, as the footer's mark rises.
+  toPhoto: [16.42, 16.82],
   wm: [16.42, 16.82]
 } as const;
 

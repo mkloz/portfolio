@@ -10,7 +10,7 @@ import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/e
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
-import { opacity, style } from '../frame-dom';
+import { content, opacity, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 
 // Where each "On this page" link lands, in outer scene time (the prototype's GO table).
@@ -34,7 +34,7 @@ export interface FooterHandle {
 interface FooterProps {
   /** `section` is set when the link was pressed from the keyboard, so focus can follow into it. */
   readonly onSeek: (outerTime: number, section: FooterSection | null) => void;
-  /** Keyboard and touch keep the photo behind the letter portrait shown; a mouse simply hovers. */
+  /** Keyboard and touch keep the letters behind the photo shown; a mouse simply hovers. */
   readonly onPortraitLock: (locked: boolean) => void;
 }
 
@@ -45,13 +45,15 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
   const mark = useRef<HTMLSpanElement>(null);
   const visible = useRef(false);
   const pointerType = useRef('mouse');
-  const [time, setTime] = useState(() => clock.format(new Date()));
+  const timeText = useRef<HTMLSpanElement>(null);
+  const [firstTime] = useState(() => clock.format(new Date()));
   const [copied, setCopied] = useState(false);
   const [locked, setLocked] = useState(false);
 
+  // The clock ticks by writing its own text: as state, each second re-rendered the whole footer and its links.
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (visible.current) setTime(clock.format(new Date()));
+      if (visible.current && timeText.current) content(timeText.current, clock.format(new Date()));
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
@@ -157,7 +159,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
         type="button"
         className="cin-foot-reveal"
         aria-pressed={locked}
-        aria-label={locked ? 'Show the letter portrait again' : 'Show the photo behind the letter portrait'}
+        aria-label={locked ? 'Show the photo again' : 'Show the portrait in letters'}
         onPointerDown={(event: PointerEvent) => {
           pointerType.current = event.pointerType;
         }}
@@ -185,7 +187,9 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
       <div ref={item(3)} className="cin-foot-bottom">
         <span>{footer.copyright}</span>
         <ExperienceSwitch className="cin-foot-switch" />
-        <span>Manchester {time}</span>
+        <span>
+          Manchester <span ref={timeText}>{firstTime}</span>
+        </span>
       </div>
     </footer>
   );

@@ -7,7 +7,7 @@ import { cinematicImages } from '@/assets/cinematic/images';
 import { skillGroups } from '@/data/cinematic/home-skills';
 import { dampingFactor, segmentProgress } from '@/lib/cinematic/easing';
 import { driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
-import { MAX_CANVAS_DPR, STAGE_HEIGHT } from '@/lib/cinematic/stage';
+import { MAX_CANVAS_DPR } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
@@ -20,12 +20,13 @@ import {
   type GatherCache,
   makeSilhouette,
   paintPortrait,
+  photoFormed,
   type PortraitReveal,
   releaseGatherCache,
   releasePortraitCache,
   updatePortraitReveal
 } from './portrait-art';
-import { createPortraitLetters, PORTRAIT_LANDING, portraitPhoto } from './portrait-letters';
+import { createPortraitLetters, PORTRAIT_LANDING } from './portrait-letters';
 import { type CanvasFit, paintRibbons } from './ribbon-art';
 import {
   closeRibbonMenu,
@@ -46,9 +47,6 @@ const FALLBACK_FONT = "400 96px Impact, 'Arial Narrow', sans-serif";
 const KEYBOARD_SEEK_T = 15.3;
 // Every letter has landed by then; from there the portrait is drawn from a cache.
 const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
-// The loader hands over with the photo fully shown, then lets it draw back slowly.
-const LOADER_HOLD_MS = 2600;
-const LOADER_REVEAL_Y = STAGE_HEIGHT - portraitPhoto.height * 0.62;
 // The pointer that pulls the ribbons follows at this rate; the ribbons light up at the menu's rate.
 const POINTER_FOLLOW = 9;
 const LIGHT_FOLLOW = 11;
@@ -62,9 +60,7 @@ export interface SkillsHandle {
   paint(frame: HomeFrame<unknown>): FrameDemand;
   /** A ribbon is under the pointer and no list is open: the ring cursor grows. */
   hovering(): boolean;
-  /** The loader landed on the footer portrait: show the photo, then let it draw back. */
-  holdPortrait(now: number): void;
-  /** The footer's toggle keeps the photo shown. */
+  /** The footer's toggle brings the letters back over the photo and keeps them. */
   setPortraitLocked(locked: boolean): void;
   /** The first keyboard stop of the section. */
   focusTarget(): HTMLElement | null;
@@ -79,7 +75,7 @@ interface SkillsProps {
 
 function createScene() {
   const ribbons = createRibbons();
-  const reveal: PortraitReveal = { amount: 0, x: 720, y: 600, pointerAmount: 0, holdUntil: 0, locked: false };
+  const reveal: PortraitReveal = { amount: 0, x: 720, y: 600, pointerAmount: 0, locked: false };
   const fit: CanvasFit = { scale: 1, x: 0, y: 0 };
   return {
     ribbons,
@@ -338,8 +334,14 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       const revealMoving = updatePortraitReveal(reveal, t, pointer.stage, pointer.on, frame);
       const cache = t >= GATHER_COMPLETE ? ensureCache(atlas) : null;
       // Once every letter has landed, the ribbons are gone and the canvas holds only the portrait, which changes only
-      // as the photo is revealed: a frame drawn for something else, such as the pointer's ring, leaves it alone.
-      const still = cache ? `${scene.cacheKey}|${reveal.amount}|${reveal.x}|${reveal.y}|${!!scene.image}` : '';
+      // as it turns into the photo and as the letters come back under the pointer: a frame drawn for something else,
+      // such as the pointer's ring, leaves it alone. While the letters gather after the ribbons have broken, they move
+      // only with the scroll.
+      const still = cache
+        ? `${scene.cacheKey}|${photoFormed(t)}|${reveal.amount}|${reveal.x}|${reveal.y}|${!!scene.image}`
+        : t >= K.brk[1]
+          ? `gather|${t}|${scene.atlasFont}|${fit.scale}|${fit.x}|${fit.y}`
+          : '';
       if (!still || still !== scene.still) {
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, view.width, view.height);
@@ -374,10 +376,11 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         !!openBand?.transitioning(now) ||
         Math.abs(follow.x - pointer.stage.x) + Math.abs(follow.y - pointer.stage.y) > 0.1 ||
         lighting;
-      if (settling || revealMoving || now < reveal.holdUntil) return 'active';
-      // Left alone, the ribbons only drift and their words only creep along them, a fraction of a pixel a frame; the
-      // landed portrait holds still.
-      if (!reducedMotion && t < GATHER_COMPLETE) return driftDemand(now);
+      if (settling || revealMoving) return 'active';
+      // Left alone, the ribbons only drift and their words only creep along them, a fraction of a pixel a frame. Once
+      // they have broken, nothing left drifts that anyone could see: the letters in flight start from the ribbons'
+      // paths, which the drift moves by less than a pixel.
+      if (!reducedMotion && t < K.brk[1]) return driftDemand(now);
     },
 
     hovering: () => scene.menu.open < 0 && scene.hovered >= 0,
@@ -387,11 +390,6 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       if (!fontReady()) return;
       const atlas = ensureAtlas();
       if (atlas && scene.silhouette) ensureCache(atlas);
-    },
-
-    holdPortrait(now) {
-      Object.assign(scene.reveal, { amount: 1, x: 720, y: LOADER_REVEAL_Y, holdUntil: now + LOADER_HOLD_MS });
-      invalidate();
     },
 
     setPortraitLocked(locked) {

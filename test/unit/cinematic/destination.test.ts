@@ -82,4 +82,11 @@ describe('restoring the home scroll', () => {
     expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeGrow[0]))).toBe(skills);
     expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeClose[1] - 0.01))).toBe(skills);
   });
+
+  it('moves a place where the footer portrait turns into the photo to where it has', () => {
+    const formed = Math.round(scrollAt(HOME_TIMELINE.toPhoto[1]));
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.toPhoto[0] + 0.1))).toBe(formed);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.toPhoto[1] - 0.01))).toBe(formed);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.gather[1]))).toBe(scrollAt(HOME_TIMELINE.gather[1]));
+  });
 });

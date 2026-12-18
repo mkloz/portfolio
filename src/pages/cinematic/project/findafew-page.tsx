@@ -80,6 +80,8 @@ const createScene = () => ({
   introAt: 0,
   busyUntil: 0,
   plates: null as PreparedLogoPlates | null,
+  /** The mark's canvas has been cleared since the mark handed off. */
+  markCleared: false,
   streets: pageStreets(),
   features: null as FeatureCells | null,
   letters: [] as Letter[],
@@ -235,14 +237,17 @@ export const FindafewPage = forwardRef<FindafewPageHandle, FindafewPageProps>(fu
         paintStreets(streets, state.streets, rm ? null : state.pointer, streetsFade(handoff, screens));
       }
 
-      // The mark: four plates of interests, tilting with the pointer.
+      // The mark: four plates of interests, tilting with the pointer. Once it has handed off, its canvas is cleared
+      // once and left alone, not cleared again with every frame the features drift.
       const markContext = markCanvas.current?.getContext('2d');
-      if (markContext) {
+      const markGone = handoff >= 1;
+      if (markContext && !(markGone && state.markCleared)) {
         drawLogo(
           markContext,
           { screens, intro, reducedMotion: rm, geometry, pointer: { stage: state.pointer, smoothed: state.tilt } },
           state.plates
         );
+        state.markCleared = markGone;
       }
 
       // The right column moves out, the name sinks, and its letters lift under the pointer.

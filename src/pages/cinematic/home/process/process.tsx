@@ -97,6 +97,15 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         const translate = 'translate(' + dx.toFixed(1) + 'px,' + (y - 450).toFixed(1) + 'px)';
         const perspective = angle ? 'perspective(1000px) ' : '';
         const rotation = angle ? ' translateZ(' + z.toFixed(1) + 'px) rotateX(' + angle.toFixed(2) + 'deg)' : '';
+        const distance = Math.abs(reel.cursor);
+        const visible = toRow >= 1 ? 1 - segmentProgress(distance, 2.15, 2.9) : 1;
+        opacity(panel, visible);
+        // Hidden, the scene's two and a half thousand elements are skipped: nothing in it takes focus or the pointer
+        // or is read out, as with inert, but switching inert restyled every one of them.
+        style(panel, 'contentVisibility', visible <= 0.002 ? 'hidden' : 'visible');
+        // Out of sight, the scene keeps what it last showed; the frame that brings it back writes the rest.
+        const moving = rulerMoving || matchingMoving || shipMoving || stack?.active;
+        if (visible <= 0.002) return moving ? 'active' : undefined;
         style(panel, 'transform', perspective + translate + rotation + ' scale(' + scale.toFixed(4) + ')');
         const crop = ((WINDOW_WIDTH - (REEL_IMAGE_WIDTH * WINDOW_HEIGHT) / REEL_IMAGE_HEIGHT) / 2) * toRow;
         style(
@@ -104,7 +113,6 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
           'clipPath',
           toRow > 0 ? 'inset(0px ' + crop.toFixed(1) + 'px round ' + lerp(14, 0, toRow).toFixed(1) + 'px)' : 'none'
         );
-        const distance = Math.abs(reel.cursor);
         style(
           panel,
           'filter',
@@ -116,14 +124,9 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
                 'px)'
             : 'none'
         );
-        const visible = toRow >= 1 ? 1 - segmentProgress(distance, 2.15, 2.9) : 1;
-        opacity(panel, visible);
-        // Hidden, the scene's two and a half thousand elements are skipped: nothing in it takes focus or the pointer
-        // or is read out, as with inert, but switching inert restyled every one of them.
-        style(panel, 'contentVisibility', visible <= 0.002 ? 'hidden' : 'visible');
         if (stack) {
           const glare =
-            frame.pointer.on && stack.flattened === 1 && visible > 0.002 && Math.abs(angle) < 0.01
+            frame.pointer.on && stack.flattened === 1 && Math.abs(angle) < 0.01
               ? glarePosition(frame.pointer.stage, dx, y, scale, crop)
               : null;
           appWindow.current?.paint(frame, {
@@ -135,7 +138,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
             shipFlash: Math.sin(Math.PI * segmentProgress(t, 7.33, 7.46))
           });
         }
-        return rulerMoving || matchingMoving || shipMoving || stack?.active ? 'active' : undefined;
+        return moving ? 'active' : undefined;
       },
       interfaceElement: () => appWindow.current?.element() ?? null,
       prepare() {
