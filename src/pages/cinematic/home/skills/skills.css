@@ -79,16 +79,13 @@
   font: inherit;
   text-transform: inherit;
   cursor: pointer;
-  /* An underline that the split letters cannot carry, drawn under the whole name. */
-  background: linear-gradient(#0b0b0b, #0b0b0b) 0 calc(100% - 1px) / 100% 2px no-repeat;
-  background-color: transparent;
-  background-size: 0 2px;
-  transition: background-size 0.25s;
 }
 
-[data-experience='cinematic'] .cin-skill-list button[aria-expanded='true'],
+/* The letters roll on hover and focus, and the line below names the open skill, so no underline runs through the
+   roll. Keyboard focus keeps an outline once the roll has played. */
 [data-experience='cinematic'] .cin-skill-list button:focus-visible {
-  background-size: 100% 2px;
+  outline: 2px solid #0b0b0b;
+  outline-offset: 3px;
 }
 
 [data-experience='cinematic'] .cin-skill-separator {

@@ -368,10 +368,7 @@ export function CinematicHome({
           ref={loader}
           offerSwitch={project === null}
           destination={handoff.destination}
-          onLand={(landed, now) => {
-            handoff.land(landed, now);
-            if (landed.kind === 'footer') skills.current?.holdPortrait(now);
-          }}
+          onLand={(landed, now) => handoff.land(landed, now)}
           onOpening={(landed, scale) =>
             scaleFrom(overlayRef.current ? page.current?.root() : pin.current, landed.rect, scale)
           }

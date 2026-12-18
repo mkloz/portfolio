@@ -124,7 +124,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       words: HTMLElement[];
       actions: HTMLElement[];
       act: HTMLElement | null;
-      colors: HTMLElement[];
+      /** Each layer's colour picture and vignette: the sharp one, then the two blurred copies. */
+      colors: HTMLElement[][];
       dim: HTMLElement | null;
       layers: HTMLElement[];
     }[];
@@ -148,7 +149,11 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             words: Array.from(text.querySelectorAll('p span')),
             actions: Array.from(text.querySelectorAll('.wact > a, .wact .wib')),
             act: text.querySelector('.wact'),
-            colors: image ? Array.from(image.querySelectorAll('.c,.vig')) : [],
+            colors: image
+              ? Array.from(image.querySelectorAll('.reel-layer'), (layer) =>
+                  Array.from(layer.querySelectorAll<HTMLElement>('.c,.vig'))
+                )
+              : [],
             dim: image?.querySelector('.reel-dim') ?? null,
             layers: image ? Array.from(image.querySelectorAll('.reel-layer')) : []
           }
@@ -162,7 +167,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
 
   const setMenuState = (next: number) => {
     root.current?.querySelectorAll<HTMLElement>('.wmenu').forEach((node, index) => {
-      node.inert = index + 1 !== next;
+      setInert(node, index + 1 !== next);
     });
     setMenu(next);
   };
@@ -324,35 +329,36 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             data = projectRows[i];
           const { image, text, title, year, words, actions, act, colors, dim, layers } = row;
           if (image) {
-            const dr = reelDrum(d);
-            const y = Math.floor(Number((dr.y - 118).toFixed(1)) * 64) / 64;
-            style(
-              image,
-              'transform',
-              dr.angle
-                ? `translateY(${y - 332}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg)`
-                : 'none'
-            );
-            style(image, 'zIndex', String(20 - Math.round(ad * 4)));
             // As the reel leaves, the last picture becomes the bridge's drop, which takes its place exactly.
             const dropped = i === LAST && t >= K.dropGather[0];
-            style(
-              image,
-              'opacity',
-              String(
-                (dropped ? 0 : 1) *
-                  (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
-                  (1 - segmentProgress(ad, 2.15, 2.9))
-              )
-            );
-            const blur = Math.max(0, (ad - 1.1) * 5);
-            if (layers[1]) style(layers[1], 'opacity', String(clamp(blur / 4.5)));
-            if (layers[2]) style(layers[2], 'opacity', String(clamp((blur - 4.5) / 4.5)));
-            if (dim) style(dim, 'opacity', String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3))));
+            const pictureShown =
+              (dropped ? 0 : 1) *
+              (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
+              (1 - segmentProgress(ad, 2.15, 2.9));
+            style(image, 'opacity', String(pictureShown));
             style(image, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 && !dropped ? 'auto' : 'none');
-            colors.forEach((n) => {
-              style(n, 'opacity', String(colorFor(i)));
-            });
+            // A picture out of sight keeps what it last showed; the frame that brings it back writes the rest.
+            if (pictureShown > 0) {
+              const dr = reelDrum(d);
+              const y = Math.floor(Number((dr.y - 118).toFixed(1)) * 64) / 64;
+              style(
+                image,
+                'transform',
+                dr.angle
+                  ? `translateY(${y - 332}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg)`
+                  : 'none'
+              );
+              style(image, 'zIndex', String(20 - Math.round(ad * 4)));
+              const blur = Math.max(0, (ad - 1.1) * 5);
+              const layerShown = [1, clamp(blur / 4.5), clamp((blur - 4.5) / 4.5)];
+              if (layers[1]) style(layers[1], 'opacity', String(layerShown[1]));
+              if (layers[2]) style(layers[2], 'opacity', String(layerShown[2]));
+              if (dim) style(dim, 'opacity', String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3))));
+              // A blurred copy's colour matters only while the copy shows.
+              colors.forEach((nodes, layer) => {
+                if (layerShown[layer] > 0) nodes.forEach((n) => style(n, 'opacity', String(colorFor(i))));
+              });
+            }
           }
           const textY = Number(
             (450 + d * 236 - (23 + focus * (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)
@@ -360,10 +366,11 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           const baseY =
             Math.floor(Number((450 - (23 + (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) * 64) / 64;
           const deltaY = Math.floor(textY * 64) / 64 - baseY;
-          style(text, 'transform', deltaY ? `translateY(${deltaY}px)` : 'none');
           // The last project's text clears early as the reel leaves, so the drop its picture becomes is alone.
           const clearing = i === LAST ? 1 - segmentProgress(t, K.dropGather[0], K.dropGather[0] + 0.2) : 1;
-          style(text, 'opacity', String((1 - segmentProgress(ad, 1.4, 2)) * clearing));
+          const textShown = (1 - segmentProgress(ad, 1.4, 2)) * clearing;
+          style(text, 'opacity', String(textShown));
+          if (textShown > 0) style(text, 'transform', deltaY ? `translateY(${deltaY}px)` : 'none');
           style(text, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
           // The first project's text is whole from the moment the reel brings it in: no fade-up of its title and
           // no word-by-word reveal. It still dims like the others once another project takes over.
@@ -381,16 +388,19 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 : 0;
           const tc = Math.round(lerp(78, 255, lit)),
             yc = Math.round(lerp(58, 140, lit));
-          if (title) style(title, 'opacity', String(tc / 255));
-          if (year) style(year, 'opacity', String(yc / 255));
           const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
-          words.forEach((word, j) => {
-            style(
-              word,
-              'opacity',
-              String(settled ? 1 : i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
-            );
-          });
+          // A row's words out of sight keep what they last showed; its links stay inert or not regardless.
+          if (textShown > 0) {
+            if (title) style(title, 'opacity', String(tc / 255));
+            if (year) style(year, 'opacity', String(yc / 255));
+            words.forEach((word, j) => {
+              style(
+                word,
+                'opacity',
+                String(settled ? 1 : i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
+              );
+            });
+          }
           actions.forEach((action, j) => {
             const shown = settled
               ? 1

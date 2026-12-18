@@ -33,6 +33,8 @@ export function paintStreets(
   pointer: Point | null,
   fade: number
 ) {
+  // Faded out, there is nothing to draw.
+  if (fade <= 0) return;
   const bend = (point: Point): Point => {
     if (!pointer) return point;
     const dx = pointer.x - point.x;
