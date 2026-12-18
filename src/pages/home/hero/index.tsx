@@ -1,60 +1,65 @@
-import { ArrowDownRight } from 'lucide-react';
-
+import heroAvif from '@/assets/cinematic/images/portrait.avif';
+import heroWebp from '@/assets/cinematic/images/portrait.webp';
+import { hero } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { useScrollIntoView } from '@/hooks/use-scroll-into-view';
 
-import { PortraitSignal } from './portrait-signal';
-
+// The motion version's hero, held still: the name, the role, the same three links and the photo.
 export const Hero = () => {
   const scrollToSection = useScrollIntoView();
+  const [role, place] = hero.role.split('/').map((part) => part.trim());
 
   return (
-    <section id="hero" className="border-b border-current/25">
-      <div className="content-shell px-5 pt-16 md:min-h-[clamp(44rem,100svh,58rem)] md:px-8 lg:px-12">
-        <div className="flex min-h-14 items-center justify-between gap-6 border-b border-current/25 font-mono text-xs font-semibold uppercase tracking-[0.1em]">
-          <span>
-            Mykhailo Kloz <span className="hidden sm:inline">/ Portfolio</span>
-          </span>
-          <ExperienceSwitch className="mr-14 inline-flex min-h-11 items-center whitespace-nowrap underline-offset-4 hover:underline" />
-        </div>
-
-        <div className="grid lg:min-h-[calc(clamp(44rem,100svh,58rem)-7.5rem)] lg:grid-cols-12">
-          <div className="flex min-w-0 flex-col py-10 lg:col-span-7 lg:border-r lg:border-current/25 lg:py-16 lg:pr-10 xl:pr-14">
-            <div className="my-auto">
-              <h1 aria-label="Full-stack developer." className="hero-type interactive-type uppercase">
-                <span aria-hidden="true" className="interactive-type-line block" data-ghost="Full-stack">
-                  Full-stack
-                </span>
-                <span aria-hidden="true" className="interactive-type-line block" data-ghost="Developer.">
-                  developer<span className="text-[#ff583d]">.</span>
-                </span>
-              </h1>
-            </div>
-
-            <div className="mt-10 grid gap-6 border-t border-current/25 pt-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end lg:mt-16 lg:gap-8 lg:pt-6">
-              <p className="max-w-[33rem] text-lg font-semibold leading-snug md:text-2xl">
-                I design and build web products that feel clear to use and stay reliable behind the scenes.
-              </p>
-              <button
-                onClick={() => scrollToSection('projects')}
-                data-cursor="See work"
-                data-magnetic
-                data-signal
-                data-signal-color="#ff583d"
-                className="group/work hidden min-h-14 items-center gap-3 text-lg font-bold sm:flex sm:justify-self-end">
-                Selected work
-                <span className="flex size-11 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-300 group-hover/work:rotate-45 group-focus-visible/work:rotate-45 motion-reduce:transition-none">
-                  <ArrowDownRight aria-hidden="true" />
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center border-t border-current/25 py-8 lg:col-span-5 lg:border-t-0 lg:py-16 lg:pl-10 xl:pl-14">
-            <PortraitSignal />
-          </div>
-        </div>
+    <section id="hero" className="content-shell px-5 pb-16 pt-5 md:px-8 md:pb-24 lg:px-12">
+      {/* Above the name, whose tall capitals reach up into this row. */}
+      <div className="relative z-10 flex min-h-11 justify-end">
+        <ExperienceSwitch className="inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground" />
       </div>
+
+      <h1 aria-label={hero.name} className="simple-name">
+        <span aria-hidden="true">Mykhailo</span> <span aria-hidden="true">Kloz</span>
+      </h1>
+
+      <div className="mt-6 flex flex-col gap-4 border-t border-current/20 pt-5 md:mt-8 md:flex-row md:items-center md:justify-between">
+        <p className="text-base md:text-lg">
+          {role} <span className="text-muted-foreground">/ {place}</span>
+        </p>
+        <nav aria-label="Primary navigation" className="flex flex-wrap gap-x-7 gap-y-1 text-base md:text-lg">
+          {hero.navigation.map(([label, href, scene]) =>
+            scene ? (
+              <button
+                key={label}
+                type="button"
+                onClick={() => scrollToSection('projects')}
+                className="simple-link inline-flex min-h-11 items-center">
+                {label} ↓
+              </button>
+            ) : (
+              <a
+                key={label}
+                href={href}
+                target={href.startsWith('http') ? '_blank' : undefined}
+                rel={href.startsWith('http') ? 'noopener' : undefined}
+                className="simple-link inline-flex min-h-11 items-center">
+                {label} ↗
+              </a>
+            )
+          )}
+        </nav>
+      </div>
+
+      <picture>
+        <source srcSet={heroAvif} type="image/avif" />
+        <img
+          src={heroWebp}
+          width={1344}
+          height={896}
+          alt="Mykhailo Kloz, in a black T-shirt, looking to the side"
+          fetchPriority="high"
+          decoding="async"
+          className="mt-8 aspect-[3/2] w-full object-cover md:mt-12 lg:aspect-[21/9] lg:object-[50%_4%]"
+        />
+      </picture>
     </section>
   );
 };

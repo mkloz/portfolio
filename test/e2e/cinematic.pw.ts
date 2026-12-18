@@ -140,7 +140,7 @@ test('a window narrower than a desktop gets the simple version', async ({ page }
 
   await page.setViewportSize({ width: 900, height: 800 });
   await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
-  await expect(page.getByRole('heading', { name: 'Full-stack developer.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await settle(page);
@@ -152,7 +152,7 @@ test.describe('a phone with motion on', () => {
 
   test('gets the simple version with no switch', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Full-stack developer.', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
     await expect(page.getByTestId('cinematic-switch')).toHaveCount(0);
   });
@@ -163,7 +163,7 @@ test.describe('a desktop that asks for reduced motion', () => {
 
   test('starts on the simple version and can opt in', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Full-stack developer.', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
     await page.getByRole('button', { name: 'View with motion' }).first().click();
     await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });
@@ -214,10 +214,8 @@ test('zooming to 200% drops to a simple version that scrolls, and zooming out br
   await page.setViewportSize({ width: 720, height: 450 });
   await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
   await expect(page.locator('.cin-home, .cin-loader')).toHaveCount(0);
-  // The simple site's own intro holds the scroll for a moment, then lets go.
-  await expect
-    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow), { timeout: 6_000 })
-    .toBe('visible');
+  // Scroll once the simple home has arrived.
+  await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
   await page.mouse.move(360, 300);
   await page.mouse.wheel(0, 600);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
