@@ -88,6 +88,14 @@
 [data-experience='cinematic'] .cin-loader-color img {
   filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
 }
+/* The cards drawn as cloth: one canvas over the row, at the cards' own height. */
+[data-experience='cinematic'] .cin-loader-sheets {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  width: 100%;
+  height: 100%;
+}
 [data-experience='cinematic'] .cin-loader-mark {
   position: absolute;
   left: 0;

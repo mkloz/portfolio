@@ -6,7 +6,7 @@ import type { CinematicImageAsset } from '@/assets/cinematic/images';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
 
-import { type Cloth, createCloth } from '../cloth';
+import { createDrape, createSheetRenderer, type Drape, type Sheet, type SheetRenderer, stepDrape } from '../sheet-gl';
 import type { LoaderDestination } from './destination';
 import { loaderRowPicture } from './destination';
 
@@ -145,6 +145,24 @@ function placeCard(
   card.image.style.transform = `${undo} translate(${left}px,${top}px) scale(${iw / w},${ih / h})`;
 }
 
+/** Where a card's corners fall in its picture, as the DOM card crops it: offset and size in the picture's 0..1. */
+function cardCrop(
+  asset: { readonly width: number; readonly height: number; readonly focus?: readonly [number, number] },
+  width: number,
+  height: number,
+  cut: boolean
+): [number, number, number, number] {
+  const sx = width / asset.width;
+  const sy = height / asset.height;
+  const fit = cut ? Math.min(sx, sy) : Math.max(sx, sy);
+  const iw = asset.width * fit;
+  const ih = asset.height * fit;
+  const [across, down] = asset.focus ?? [0.5, cut ? 1 : 0.22];
+  const left = (width - iw) * across;
+  const top = (height - ih) * down;
+  return [-left / iw, -top / ih, width / iw, height / ih];
+}
+
 function maskPanel(element: HTMLElement, x: number, y: number, width: number, height: number) {
   element.style.transform = `translate(${x}px,${y}px) scale(${Math.max(0, width)},${Math.max(0, height)})`;
   element.style.opacity = '1';
@@ -182,19 +200,22 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
   const elements = useRef<LoaderElements | null>(null);
   const state = useRef<LoaderState>({ progress: 0, lock: true, done: false });
   const leave = useRef<HTMLDivElement>(null);
-  /** Each card bends like cloth as it moves, across and up and down, and remembers where it was. */
-  const drapes = useRef<{ across: Cloth; down: Cloth; at: { x: number; y: number; now: number } | null }[]>([]);
+  /** Each card bends like cloth as it moves; WebGL draws it as a lit sheet where it can. */
+  const drapes = useRef<Drape[]>([]);
+  const sheets = useRef<SheetRenderer | null>(null);
 
   useLayoutEffect(() => {
     const rootElement = root.current;
     if (!rootElement) return;
     const current = state.current;
     elements.current = cacheElements(rootElement);
-    drapes.current = (elements.current?.cards ?? []).map((_, index) => ({
-      across: createCloth(rootElement, `cin-loader-cloth-${index}-x`, 'horizontal', 0.14),
-      down: createCloth(rootElement, `cin-loader-cloth-${index}-y`, 'vertical', 0.14),
-      at: null
-    }));
+    drapes.current = (elements.current?.cards ?? []).map(() => createDrape());
+    const renderer = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSheetRenderer();
+    if (renderer) {
+      renderer.canvas.className = 'cin-loader-sheets';
+      rootElement.querySelector('.cin-loader-mark')?.before(renderer.canvas);
+    }
+    sheets.current = renderer;
     const stopScroll = (event: Event) => {
       if (current.lock) event.preventDefault();
     };
@@ -208,10 +229,8 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
     window.addEventListener('touchmove', stopScroll, { passive: false });
     return () => {
       elements.current = null;
-      for (const { across, down } of drapes.current) {
-        across.dispose();
-        down.dispose();
-      }
+      sheets.current?.dispose();
+      sheets.current = null;
       drapes.current = [];
       window.removeEventListener('keydown', stopScrollKey);
       window.removeEventListener('wheel', stopScroll);
@@ -229,6 +248,8 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         const settle = () => {
           current.done = true;
           current.lock = false;
+          sheets.current?.dispose();
+          sheets.current = null;
           onSettle();
           return false;
         };
@@ -283,6 +304,8 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         }
 
         const cut = target?.kind === 'footer';
+        const renderer = sheets.current;
+        const drawn: (Sheet & { z: number })[] = [];
         nodes.cards.forEach((card, index) => {
           const n = ROW_INDICES[index];
           const distance = Math.abs(n);
@@ -303,8 +326,9 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
                 ? 1 - smoothstep(clamp((frame.now - (current.landed ?? frame.now)) / 300))
                 : 0;
           }
+          let plain = 0;
           if (!n && target?.kind === 'process') {
-            const plain = smoothstep(clamp((flight - 0.3) / 0.55));
+            plain = smoothstep(clamp((flight - 0.3) / 0.55));
             card.image.style.opacity = String(1 - plain);
             if (card.plain) card.plain.style.opacity = plain > 0 ? '1' : '0';
             card.outline.forEach((edge, edgeIndex) => {
@@ -313,29 +337,44 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
                 edgeIndex < 2 ? `scaleY(${CARD_HEIGHT / height})` : `scaleX(${CARD_WIDTH / width})`;
             });
           }
-          // The cards bend with their motion as they gather and fly.
+          // The cards bend with their motion as they gather and fly, and lie flat once they land.
           const drape = drapes.current[index];
-          if (drape) {
-            const seconds = drape.at ? Math.min(0.05, (frame.now - drape.at.now) / 1000) : 0;
-            const across = seconds > 0 && drape.at ? (x - drape.at.x) / seconds / Math.max(1, width) : 0;
-            const down = seconds > 0 && drape.at ? (y - drape.at.y) / seconds / Math.max(1, height) : 0;
-            drape.at = { x, y, now: frame.now };
-            const straight = frame.reducedMotion;
-            drape.across.step(straight ? 0 : across, seconds, straight);
-            drape.down.step(straight ? 0 : down, seconds, straight);
-            const filters = [drape.across.filter, drape.down.filter].filter((value) => value !== 'none');
-            card.outer.style.filter = filters.length ? filters.join(' ') : '';
+          if (drape) stepDrape(drape, x, y, Math.max(width, height), frame.now, n === 0 && landed);
+          const cardCut = n === 0 && current.asset?.role === 'footer-portrait';
+          const visible = opening > 0 && opacity > 0;
+          if (renderer && drape && visible && card.image.src === asset.src && renderer.ready(card.image)) {
+            if (card.outer.style.visibility !== 'hidden') card.outer.style.visibility = 'hidden';
+            drawn.push({
+              z: 50 - Math.abs(n),
+              image: card.image,
+              x: x - width / 2,
+              y: y - height / 2,
+              width,
+              height,
+              crop: cardCrop(asset, width, height, cardCut),
+              flow: drape.flow,
+              bend: drape.bend,
+              phase: drape.phase,
+              opacity,
+              tone: card.outer.classList.contains('cin-loader-color') ? 1 : 0,
+              pictureOpacity: 1 - plain,
+              back:
+                plain > 0 ? [7 / 255, 7 / 255, 7 / 255, 1] : cardCut ? [0, 0, 0, 0] : [17 / 255, 17 / 255, 17 / 255, 1],
+              outline: plain,
+              open: opening,
+              openDown: n === 0,
+              radius: cardCut ? 0 : 2
+            });
+            return;
           }
-          placeCard(
-            card,
-            asset,
-            { x, y, width, height },
-            opening,
-            n === 0,
-            n === 0 && current.asset?.role === 'footer-portrait',
-            opacity
-          );
+          if (card.outer.style.visibility === 'hidden') card.outer.style.visibility = '';
+          placeCard(card, asset, { x, y, width, height }, opening, n === 0, cardCut, opacity);
         });
+        renderer?.draw(
+          drawn.sort((a, b) => a.z - b.z),
+          frame.width,
+          frame.height
+        );
 
         const rise = easeInOutCubic(clamp((sinceReady - 320) / 520));
         const formation = easeInOutCubic(clamp(sinceReady / 420));

@@ -132,16 +132,16 @@
   top: 0;
   max-width: none;
 }
-/* The figure scales from the frame's bottom centre (672, 896) in its own box, which starts at (333, 63). */
-[data-experience='cinematic'] .cin-hero-figure {
-  transform-origin: 339px 833px;
+/* The wall's shadow lies between the photo and the figure cut from it; the figure shows once it has arrived. */
+[data-experience='cinematic'] .cin-hero-shade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
 }
-[data-experience='cinematic'] .cin-hero-wall,
-[data-experience='cinematic'] .cin-hero-figure,
-[data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-flat {
+[data-experience='cinematic'] .cin-hero-figure {
   visibility: hidden;
 }
-[data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-wall,
 [data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-figure {
   visibility: visible;
 }

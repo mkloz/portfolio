@@ -216,7 +216,7 @@ export function CinematicHome({
       if (spot.current) {
         spot.current.style.opacity = (easeSegment(frame.t, SPOT_IN) * (1 - easeSegment(frame.t, SPOT_OUT))).toFixed(3);
       }
-      hero.current?.paint(frame, introNow());
+      const heroLighting = hero.current?.paint(frame, introNow()) ?? false;
       const reelPaint = reel.current?.paint(frame);
       const processDemand = process.current?.paint(frame, reelPaint?.process);
       bridge.current?.paint(frame, reelPaint?.lastColor);
@@ -230,7 +230,8 @@ export function CinematicHome({
       const started = introNow().startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
       const scrolling = units !== targetUnits;
-      const busy = loading || introPlaying || reelPaint?.active || scrolling || pointerMoving || ringMoving;
+      const busy =
+        loading || introPlaying || reelPaint?.active || scrolling || pointerMoving || ringMoving || heroLighting;
       return earliest(busy ? 'active' : undefined, processDemand, skillsDemand);
     };
     drawNow.current = () => {

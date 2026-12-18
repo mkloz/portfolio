@@ -4,6 +4,15 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 18 Dec 2026 (afternoon): Cloth in WebGL, a lifting hover, the hero's stage light
+
+| Decision | Reason | Source |
+|---|---|---|
+| The loader's cards are drawn as cloth in WebGL 2 (`home/sheet-gl.ts`): each picture is a 28 × 28 sheet whose middle runs ahead of its edges along the way it moves, with a wave travelling down its trailing half, lit from the upper left so the folds read as a surface, with a slight perspective. The bend follows the card's speed (full at 2.5 of its own sizes a second) and eases back without swinging past flat, so the portrait lands flat on the hero card. A card is drawn in WebGL once its picture has uploaded and stays a plain DOM picture until then, or where WebGL 2 is missing; the context is released when the loader settles. The SVG displacement bow (`cloth.ts`) is gone. | The user asked for the loading screen's pictures to bend like cloth in motion, as on surya-aditya.com. Its loader draws each picture as a sheet bowed along its travel with a trailing ripple and normal lighting; the technique is rebuilt here, not its code. | User request, with surya-aditya.com |
+| The reel's pictures, under a mouse, lift off their frame (4% inset) as the same cloth: full colour, a dome under the pointer, swinging the way the pointer moves, and lying back flat when it leaves (`reel/reel-hover.ts`). One WebGL context serves every row; its canvas moves into the picture pointed at and leaves the page when the picture settles. The 4.5% zoom on hover is gone. | The user found the project picture hover boring. | User request |
+| Hero photo: the user's second photograph (`redesign/references/hero-2026-12-18b.png`), unretouched, in the same 1344 × 896 crop. | The user supplied it for the hero. | User request |
+| The figure no longer drifts with the pointer or grows as the card opens. Instead, near the pointer the wall behind him falls into shadow (62% black between the photo and the figure cut from it) while he stays lit, as if a stage light found him, and comes back as the pointer leaves; it answers how near the pointer is (within 130 to 330 px of the card), not where it moves. The wall plate is gone; the figure is laid exactly over the photo. | The user asked to remove the moving layers and come up with something better; a change of light reads on a 96 px card where small movements do not. | User request |
+
 ## 18 Dec 2026 (late morning): The simple version in the motion version's style
 
 The simple version, shown to phones, reduced motion and anyone who switches, keeps its pages and sections but takes the motion version's look and drops what no visitor needs. Same structure: hero, projects, skills and contact on the home; overview, features, demo, build stages, tools, gallery and next project on a project page. Entry stylesheet 19.8 KB to 13.6 KB gzipped; the old cream-and-colour files (Cabinet Grotesk, IBM Plex Mono, the system illustrations) are gone.
