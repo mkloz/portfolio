@@ -14,6 +14,7 @@ import type { HomeFrame } from '@/lib/cinematic/types';
 import { setInert, style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
 import { READING_IDS } from '../reading-order';
+import { createReelHover, type ReelHover } from './reel-hover';
 
 const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
 function reelDrum(distance: number) {
@@ -101,6 +102,16 @@ function Arrow() {
 export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, onOpenFindafew, invalidate }, ref) {
   const root = useRef<HTMLElement>(null),
     band = useRef<HTMLDivElement>(null);
+  /** The picture under a mouse lifts off its frame as cloth. */
+  const hover = useRef<ReelHover | null>(null);
+  useEffect(() => {
+    const current = createReelHover();
+    hover.current = current;
+    return () => {
+      current.dispose();
+      hover.current = null;
+    };
+  }, []);
   const titles = useRef<(HTMLElement | null)[]>([]),
     links = useRef<(HTMLAnchorElement | null)[]>([]);
   const state = useRef({
@@ -456,7 +467,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               onClick={(event) => {
                 if (plain(event)) seek(i);
               }}
-              data-testid={`cinematic-reel-image-${i}`}>
+              data-testid={`cinematic-reel-image-${i}`}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'mouse') return;
+                const picture = event.currentTarget.querySelector<HTMLImageElement>('.reel-layer-0 img.c');
+                if (picture) hover.current?.enter(event.currentTarget, picture, 340, event.nativeEvent);
+              }}
+              onPointerMove={(event) => hover.current?.move(event.nativeEvent)}
+              onPointerLeave={() => hover.current?.leave()}>
               {[0, 1, 2].map((level) => (
                 <div className={`reel-layer reel-layer-${level}`} key={level}>
                   <img src={cinematicImages.reel[(i - 1) * 2].src} alt={level === 0 ? `${row[0]} screen` : ''} />

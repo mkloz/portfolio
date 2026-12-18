@@ -6,7 +6,15 @@ import { cinematicImages } from '@/assets/cinematic/images';
 import { RollText } from '@/components/motion/roll-text';
 import { hero } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
-import { clamp, easeInOutCubic, easeOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import {
+  clamp,
+  easeInOutCubic,
+  easeOutCubic,
+  easeSegment,
+  lerp,
+  segmentProgress,
+  smoothstep
+} from '@/lib/cinematic/easing';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
@@ -21,7 +29,8 @@ export interface HeroIntro {
 }
 
 export interface HeroHandle {
-  paint(frame: HomeFrame<unknown>, intro: HeroIntro): void;
+  /** Returns whether the card's light is still changing and needs another frame. */
+  paint(frame: HomeFrame<unknown>, intro: HeroIntro): boolean;
   /** Read only after the scene commits, including after the display font loads. */
   measure(): { portrait: DOMRect; mark: DOMRect } | null;
   /** Unprojected stage coordinates of the portrait window for adjacent scene rendering. */
@@ -34,7 +43,7 @@ interface HeroElements {
   readonly bits: readonly HTMLElement[];
   readonly photo: HTMLElement;
   readonly figure: HTMLImageElement;
-  readonly wall: HTMLImageElement;
+  readonly shade: HTMLElement;
   readonly photoClip: HTMLElement;
   readonly grid: HTMLElement;
   readonly edges: readonly HTMLElement[];
@@ -44,9 +53,15 @@ const CARD_START = { x: 672, y: 758, width: 96, height: 118 };
 const CARD_END = { x: 200, y: 150, width: 1040, height: 600 };
 const LETTER_LEFT = 24;
 const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
-// Where the figure sits in the photo, in the photo's pixels. Its last rows repeat 40 px below the frame, so it can rise
-// without opening a gap at the bottom.
-const FIGURE = { x: 333, y: 63 };
+// Where the figure sits in the photo, in the photo's pixels.
+const FIGURE = { x: 336, y: 60 };
+/** The card's centre at rest, and how near the pointer must come for the wall to fall into shadow. */
+const CARD_CENTER = { x: 720, y: 817 };
+const LIGHT_NEAR = 130;
+const LIGHT_FAR = 330;
+/** How dark the wall goes, and how quickly the light follows, per second. */
+const SHADE = 0.62;
+const LIGHT_RATE = 5;
 
 // Match the browser's layout precision before snapping the untransformed image paint box.
 const layoutCoordinate = (value: number) => Math.floor(value * 64) / 64;
@@ -66,25 +81,26 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
   const letterCenters = useRef<number[]>([]);
   const snapshot = useRef({ ...CARD_START, opacity: 1 });
   const layered = useRef(false);
+  const light = useRef({ value: 0, at: 0 });
 
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     const name = el.querySelector<HTMLElement>('.cin-hero-name');
     const photo = el.querySelector<HTMLElement>('.cin-hero-photo');
-    const wall = el.querySelector<HTMLImageElement>('.cin-hero-wall');
     const figure = el.querySelector<HTMLImageElement>('.cin-hero-figure');
+    const shade = el.querySelector<HTMLElement>('.cin-hero-shade');
     const photoClip = el.querySelector<HTMLElement>('.cin-hero-photo-clip');
     const grid = el.querySelector<HTMLElement>('.cin-hero-grid');
-    if (!name || !photo || !wall || !figure || !photoClip || !grid) return;
+    if (!name || !photo || !figure || !shade || !photoClip || !grid) return;
     const letters = Array.from(name.querySelectorAll<HTMLElement>('span'));
     const bits = Array.from(el.querySelectorAll<HTMLElement>('[data-hero-bit]'));
     const edges = Array.from(el.querySelectorAll<HTMLElement>('.cin-hero-edge'));
-    elements.current = { name, letters, bits, photo, wall, figure, photoClip, grid, edges };
+    elements.current = { name, letters, bits, photo, figure, shade, photoClip, grid, edges };
     letterCenters.current = letterPositions(letters);
-    // The flat photo shows until both layers can be drawn; at rest they give back the same picture.
+    // The figure lies exactly over the photo; the wall can only darken once it has arrived.
     let live = true;
-    Promise.all([wall.decode(), figure.decode()]).then(
+    figure.decode().then(
       () => {
         if (!live) return;
         layered.current = true;
@@ -112,7 +128,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
       paint(frame, intro) {
         const nodes = elements.current;
         const portrait = card.current;
-        if (!nodes || !portrait) return;
+        if (!nodes || !portrait) return false;
         const { t, now, pointer, reducedMotion } = frame;
         const enter = (delay: number, duration: number) => {
           if (reducedMotion || (intro.startedAt !== null && intro.startedAt < 0)) return 1;
@@ -193,21 +209,19 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         style(nodes.photo, 'transform', `translate(${px}px,${py}px) scale(${sx},${sy})`);
         const photoShown = Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000;
         style(nodes.photo, 'opacity', String(photoShown));
-        if (layered.current && photoShown > 0) {
-          // The figure stands off the wall: it drifts against the pointer, more while the card is small, and comes
-          // forward as the card opens. It rests on the flat photo until the intro lands, so the loader's picture hands
-          // over unseen.
-          const depth = reducedMotion ? 0 : enter(600, 900);
-          const reach = lerp(30, 16, morph) * depth;
-          const fx = -pointer.smoothed.x * reach;
-          const fy = -pointer.smoothed.y * reach * 0.45;
-          const grow = 1 + 0.045 * morph * depth;
-          style(
-            nodes.figure,
-            'transform',
-            `translate(${fx.toFixed(2)}px,${fy.toFixed(2)}px) scale(${grow.toFixed(4)})`
-          );
-        }
+        // Near the pointer the wall behind him falls into shadow while he stays lit, as if a stage light found him;
+        // away from it, the room comes back. It answers how near the pointer is, not where it moves.
+        const near = Math.hypot(pointer.stage.x - CARD_CENTER.x, pointer.stage.y - CARD_CENTER.y);
+        const wanted =
+          layered.current && !reducedMotion && pointer.on && photoShown > 0
+            ? hover * enter(600, 900) * (1 - smoothstep(clamp((near - LIGHT_NEAR) / (LIGHT_FAR - LIGHT_NEAR))))
+            : 0;
+        const lit = light.current;
+        const seconds = lit.at ? Math.min(0.05, Math.max(0, (now - lit.at) / 1000)) : 0;
+        lit.at = now;
+        lit.value += (wanted - lit.value) * (1 - Math.exp(-seconds * LIGHT_RATE));
+        if (Math.abs(wanted - lit.value) < 0.002) lit.value = wanted;
+        style(nodes.shade, 'opacity', (lit.value * SHADE).toFixed(3));
         const edgeOpacity = (0.11 * segmentProgress(t, 0.5, 0.9)).toFixed(3);
         nodes.edges.forEach((edge, i) => {
           style(edge, 'opacity', edgeOpacity);
@@ -221,6 +235,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         });
         // Counter-scale the grid so its 24px pitch remains steady while the window grows.
         style(nodes.grid, 'transform', `scale(${CARD_START.width / width},${CARD_START.height / height})`);
+        return lit.value !== wanted;
       }
     }),
     []
@@ -288,14 +303,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
               height={cinematicImages.heroPortrait.height}
               alt=""
             />
-            <img
-              className="cin-hero-wall"
-              src={cinematicImages.heroWall.src}
-              width={cinematicImages.heroWall.width}
-              height={cinematicImages.heroWall.height}
-              decoding="async"
-              alt=""
-            />
+            <div className="cin-hero-shade" />
             <img
               className="cin-hero-figure"
               src={cinematicImages.heroFigure.src}

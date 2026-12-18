@@ -340,11 +340,16 @@
 [data-experience='cinematic'] .cin-reel .wmenu a:focus-visible {
   background: #222;
 }
-[data-experience='cinematic'] .cin-reel .wimg img {
-  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+/* Under a mouse the picture is drawn as cloth on a canvas over its layers, which step aside while it shows. */
+[data-experience='cinematic'] .cin-reel .wimg .reel-sheet {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-[data-experience='cinematic'] .cin-reel .wimg:hover img {
-  transform: scale(1.045);
+[data-experience='cinematic'] .cin-reel .wimg.is-sheet .reel-layer img {
+  visibility: hidden;
 }
 [data-experience='cinematic'] .cin-reel .wt b {
   cursor: pointer;
