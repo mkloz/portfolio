@@ -4,6 +4,22 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 18 Dec 2026 (late morning): The simple version in the motion version's style
+
+The simple version, shown to phones, reduced motion and anyone who switches, keeps its pages and sections but takes the motion version's look and drops what no visitor needs. Same structure: hero, projects, skills and contact on the home; overview, features, demo, build stages, tools, gallery and next project on a project page. Entry stylesheet 19.8 KB to 13.6 KB gzipped; the old cream-and-colour files (Cabinet Grotesk, IBM Plex Mono, the system illustrations) are gone.
+
+| Decision | Reason | Source |
+|---|---|---|
+| One dark palette, the motion version's: black, off-white #f2f2f2, greys, and its film grain held still. The light theme and its toggle are gone. Findafew keeps its teal (#14b8a6) on its own page and links; every other project is black and white. | The user asked for the simple version to look like the motion version, which is dark only. The five section colours (coral, yellow, blue, mint, violet) appear nowhere in it. | User request |
+| Type: Anton in capitals for names and titles, DM Sans for text, from the motion version's own font files. The mono uppercase labels are gone. | Same faces as the motion version; the Anton file is preloaded for the simple version as Cabinet was. | User request |
+| Hero: the name, "Software engineer / Manchester, UK", the motion version's three links, and the new black-and-white photo, in place of "Full-stack developer." and the particle portrait. | Same opening as the motion version. | User request |
+| "One product. Every layer." and its four cards become "The build": Findafew's data, backend, interface and ship stages, in the words the motion version gives screen readers, with the order of the film (build before projects). | The cards were general claims; the stages are facts from the build, and the motion version opens on them. | User request |
+| Projects: a still list in place of the coloured accordion. Each row has a picture (black and white until pointed at with a mouse; in colour on touch), the name, year, scope and lines of code, the description, five tools and the source link. | The motion version's reel, without its motion. | User request |
+| Skills: every group shown at once, without tabs, illustrations or canvas effects. "Used in" is dropped, as every group named all six projects. | A still page has nothing to hide behind tabs. | User request |
+| Contact: the motion version's footer: Let's talk, Reach me (email that copies, phone, Manchester), Elsewhere, On this page, © and the switch. | Same close as the motion version. | User request |
+| Removed: the 2.8 s opening loader on phones; the coloured section dots; the scroll progress bar; the colour pulses and magnetic pointer; the three scrolling keyword tickers; numbered colour chips; "Code-rendered portrait / Static signal", "@mykhailo.kloz" and an Instagram icon; "Questions first. Tools second."; "Made with care. Tested in code."; the "Step inside" block repeating Findafew; "Case study 01 / 06", "Viewed 01 / 06" and its bar; the "Thank you" screen after all six projects, which sent visitors to the contact after 3.6 s; "Coverage: 6 parts of the product"; "Frame 16:9 / Run time / View / Audio"; "12 items"; the browser traffic lights on the demo. | Template filler and progress indicators nobody acts on. | User request |
+| The demo surface's name now carries "Preparing recording" and "Buffering recording" while they show. | Without the loader in front, axe met the surface while it loaded, its visible words missing from its name (label-content-name-mismatch). | Accessibility check |
+
 ## 18 Dec 2026: No needless work, the footer portrait reversed, plain percentage
 
 An audit of every React commit, DOM write and canvas call, phase by phase. After the page loads, React does no work at all through the film except where an interaction asks for it (a skill opening). At rest, no section draws or writes anything except the footer clock's text and the visible drifts (the skills' ribbons, the Findafew features). Every canvas call lands on a canvas that can be seen. Writes to things nobody can see fell from 4,783 to about 2,700 in one scroll; the rest are the writes that hide an element and writes to zero-size elements, which are needed.

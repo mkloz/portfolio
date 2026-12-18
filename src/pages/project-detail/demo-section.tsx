@@ -18,17 +18,14 @@ import { getSmallImageSrc } from '@/data/project-summaries';
 import type { Project } from '@/data/projects';
 import type { Demo } from '@/data/projects';
 import { useIsMobile } from '@/hooks/use-breakpoint';
-import type { ProjectAccent } from '@/lib/project-accent';
 import { cn } from '@/lib/utils';
 
 import { type DemoMediaStatus, formatPlaybackTime, parseDemoLength } from './playback';
-import { SIGNAL_COLORS } from './signal-colors';
 
 interface ProjectDemoSectionProps {
   project: Project;
   /** The project's recordings; the page renders this section only when there is at least one. */
   demos: Demo[];
-  accent: ProjectAccent;
   /** Shown before a recording loads when it has no preview of its own. */
   fallbackPoster: string;
 }
@@ -40,7 +37,7 @@ const DEVICE_CONFIG = {
   mobile: { icon: Smartphone, frame: 'w-[min(19rem,85%)]', ratio: 'aspect-[9/16]', ratioLabel: '9:16' }
 } as const;
 
-export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: ProjectDemoSectionProps) => {
+export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDemoSectionProps) => {
   const isMobile = useIsMobile();
   const [activeDemo, setActiveDemo] = useState(0);
   const [isDemoPlaying, setIsDemoPlaying] = useState(false);
@@ -207,12 +204,22 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
     []
   );
 
+  // What the surface says while the recording loads; its name carries the same words.
+  const waitingLabel =
+    demoMediaStatus === 'loading' || demoMediaStatus === 'buffering'
+      ? pendingDemoIndex !== null
+        ? `Switching to ${demos[pendingDemoIndex]?.device ?? 'recording'}`
+        : demoMediaStatus === 'buffering'
+          ? 'Buffering recording'
+          : 'Preparing recording'
+      : undefined;
+
   return (
-    <section id="demo" className="bg-foreground py-16 text-background md:py-32">
+    <section id="demo" className="py-16 md:py-28">
       <div className="content-shell px-5 md:px-8 lg:px-12">
-        <div className="mb-8 grid gap-4 border-t-2 border-current pt-5 md:mb-12 md:gap-8 lg:grid-cols-12 lg:items-end">
-          <h2 className="case-study-primary-type max-w-[11ch] lg:col-span-8">See it in action.</h2>
-          <p className="max-w-lg text-lg leading-relaxed text-background/65 lg:col-span-4">
+        <div className="mb-8 grid gap-4 md:mb-12 md:gap-8 lg:grid-cols-12 lg:items-end">
+          <h2 className="case-study-primary-type max-w-[11ch] lg:col-span-8">See it in action</h2>
+          <p className="max-w-lg text-lg leading-relaxed text-muted-foreground lg:col-span-4">
             {demos.length > 1
               ? 'Choose a screen size and watch the product being used.'
               : 'Watch the product being used.'}
@@ -233,13 +240,11 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                       type="button"
                       onClick={() => selectDemo(index)}
                       data-cursor={`Show ${item.device}`}
-                      data-signal
-                      data-signal-color={accent.background}
                       aria-pressed={activeDemo === index}
                       aria-busy={pendingDemoIndex === index}
                       className={cn(
                         'reactive-tab flex min-h-14 min-w-[6.5rem] flex-1 snap-start items-center justify-center gap-2 border-r border-current/25 px-2 text-left text-sm font-bold capitalize last:border-r-0 sm:min-w-[7rem] lg:min-h-16 lg:min-w-0 lg:justify-start lg:gap-3 lg:border-b lg:border-r-0 lg:px-3 lg:text-base lg:last:border-b-0',
-                        activeDemo === index && 'bg-background text-foreground'
+                        activeDemo === index && 'bg-foreground text-background'
                       )}>
                       {pendingDemoIndex === index ? (
                         <span className="demo-switch-indicator" aria-hidden="true" />
@@ -248,50 +253,30 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                       )}
                       <span>
                         <span>{item.device}</span>
-                        <span className="mt-0.5 block font-mono text-xs opacity-60">{item.length}</span>
+                        <span className="mt-0.5 block text-xs opacity-60">{item.length}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
             ) : singleDemo ? (
-              <div className="flex min-h-16 items-center gap-3 bg-background px-4 font-bold capitalize text-foreground">
+              <div className="flex min-h-16 items-center gap-3 px-4 font-medium capitalize">
                 <SingleDemoIcon
                   className={cn('size-5', singleDemo.device === 'tablet' && '-rotate-90')}
                   aria-hidden="true"
                 />
                 <span>
                   {singleDemo.device} recording
-                  <span className="mt-0.5 block font-mono text-xs opacity-60">{singleDemo.length}</span>
+                  <span className="mt-0.5 block text-xs opacity-60">{singleDemo.length}</span>
                 </span>
               </div>
             ) : null}
-            {demo && (
-              <dl className="hidden grid-cols-2 border-t border-current/25 text-sm sm:grid">
-                <div className="border-b border-r border-current/25 p-4">
-                  <dt className="font-mono text-xs uppercase tracking-[0.08em] text-background/65">Frame</dt>
-                  <dd className="mt-1 font-bold">{deviceConfig.ratioLabel}</dd>
-                </div>
-                <div className="border-b border-current/25 p-4">
-                  <dt className="font-mono text-xs uppercase tracking-[0.08em] text-background/65">Run time</dt>
-                  <dd className="mt-1 font-bold">{demo.length}</dd>
-                </div>
-                <div className="border-r border-current/25 p-4">
-                  <dt className="font-mono text-xs uppercase tracking-[0.08em] text-background/65">View</dt>
-                  <dd className="mt-1 font-bold capitalize">{demo.device}</dd>
-                </div>
-                <div className="p-4">
-                  <dt className="font-mono text-xs uppercase tracking-[0.08em] text-background/65">Audio</dt>
-                  <dd className="mt-1 font-bold">{isDemoMuted ? 'Muted' : 'On'}</dd>
-                </div>
-              </dl>
-            )}
             {project.website && (
               <a
                 href={project.website}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex min-h-14 items-center justify-between border-t border-current/25 px-4 font-bold">
+                className="group flex min-h-14 items-center justify-between border-t border-current/20 px-4 font-medium">
                 Try the live product
                 <ArrowUpRight
                   className="size-4 transition-transform duration-200 group-hover:rotate-45 motion-reduce:transition-none"
@@ -306,15 +291,12 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                 ref={demoFrameRef}
                 data-demo-fullscreen={isDemoFullscreen ? 'true' : 'false'}
                 className={cn(
-                  'demo-player-frame max-w-full origin-center border border-background bg-background p-2 text-foreground transition-[width,opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none md:p-3',
+                  'demo-player-frame max-w-full origin-center border border-current/20 bg-card p-2 text-foreground transition-[width,opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none md:p-3',
                   deviceConfig.frame,
                   isDemoTransitioning ? 'scale-[0.985] opacity-0' : 'scale-100 opacity-100'
                 )}>
                 <div className="demo-player-chrome mb-2 flex items-center gap-2">
-                  <span className="size-2.5 rounded-full bg-[#ff583d]" aria-hidden="true" />
-                  <span className="size-2.5 rounded-full bg-[#465bff]" aria-hidden="true" />
-                  <span className="size-2.5 rounded-full bg-[#ffd400]" aria-hidden="true" />
-                  <span className="ml-3 truncate font-mono text-xs text-foreground/75">
+                  <span className="truncate text-xs text-muted-foreground">
                     {project.liveDemo?.replace('https://', '') ?? project.title}
                   </span>
                 </div>
@@ -325,9 +307,11 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                   aria-label={
                     demoMediaStatus === 'error'
                       ? 'Recording unavailable, select to retry'
-                      : isDemoPlaying
-                        ? 'Pause video'
-                        : `Play ${demo.device} demo`
+                      : waitingLabel
+                        ? `${waitingLabel}, play ${demo.device} demo`
+                        : isDemoPlaying
+                          ? 'Pause video'
+                          : `Play ${demo.device} demo`
                   }
                   onClick={handleDemoSurfaceClick}
                   onDoubleClick={handleDemoSurfaceDoubleClick}
@@ -396,17 +380,11 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                       role="status"
                       aria-live="polite">
                       <span className="demo-buffering-indicator" aria-hidden="true">
-                        {SIGNAL_COLORS.slice(0, 4).map((color) => (
-                          <span key={color} style={{ backgroundColor: color }} />
+                        {[0, 1, 2, 3].map((bar) => (
+                          <span key={bar} className="bg-white" />
                         ))}
                       </span>
-                      <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-[0.12em]">
-                        {pendingDemoIndex !== null
-                          ? `Switching to ${demos[pendingDemoIndex]?.device ?? 'recording'}`
-                          : demoMediaStatus === 'buffering'
-                            ? 'Buffering recording'
-                            : 'Preparing recording'}
-                      </span>
+                      <span className="text-sm">{waitingLabel}</span>
                     </span>
                   )}
                   {demoMediaStatus === 'error' && (
@@ -414,9 +392,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                       className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 px-6 text-center text-white"
                       role="alert">
                       <RefreshCw className="size-6" aria-hidden="true" />
-                      <span className="font-mono text-[0.65rem] font-semibold uppercase tracking-[0.12em]">
-                        Recording unavailable, select to retry
-                      </span>
+                      <span className="text-sm">Recording unavailable, select to retry</span>
                     </span>
                   )}
                 </div>
@@ -449,7 +425,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                       aria-label="Seek video"
                       className="h-5 min-w-0 w-full cursor-pointer accent-white"
                     />
-                    <span className="font-mono text-[0.65rem] tracking-[0.04em] text-white/65">
+                    <span className="text-xs text-white/65">
                       {formatPlaybackTime(demoProgress)} / {formatPlaybackTime(playbackDuration)}
                     </span>
                   </div>

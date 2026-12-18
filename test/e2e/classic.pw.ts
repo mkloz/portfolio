@@ -12,8 +12,7 @@ test('mobile Classic home and project routes', async ({ page }, testInfo) => {
   page.on('pageerror', (error) => errors.push(error.message));
   const home = await page.goto('/');
   expect(home?.ok()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Full-stack developer.', level: 1 })).toBeVisible();
-  await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
   await expect(page.getByTestId('cinematic-switch')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('classic-390x844.png') });
 
