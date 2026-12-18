@@ -122,10 +122,28 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 480px;
-  height: 678px;
-  max-width: none;
+  width: 1344px;
+  height: 896px;
   transform-origin: 0 0;
+}
+[data-experience='cinematic'] .cin-hero-photo img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+}
+/* The figure scales from the frame's bottom centre (672, 896) in its own box, which starts at (333, 63). */
+[data-experience='cinematic'] .cin-hero-figure {
+  transform-origin: 339px 833px;
+}
+[data-experience='cinematic'] .cin-hero-wall,
+[data-experience='cinematic'] .cin-hero-figure,
+[data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-flat {
+  visibility: hidden;
+}
+[data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-wall,
+[data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-figure {
+  visibility: visible;
 }
 [data-experience='cinematic'] .cin-hero-edge {
   position: absolute;
@@ -151,21 +169,4 @@
   inset: 0 0 0 auto;
   width: 1px;
   transform-origin: right;
-}
-[data-experience='cinematic'] .cin-hero-glare {
-  position: absolute;
-  inset: -59px auto auto -48px;
-  width: 192px;
-  height: 236px;
-  pointer-events: none;
-  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.35), transparent 31%);
-  mix-blend-mode: soft-light;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-experience='cinematic'] .cin-hero-glare {
-    transition: none;
-  }
 }

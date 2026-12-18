@@ -32,18 +32,21 @@ interface HeroElements {
   readonly name: HTMLElement;
   readonly letters: readonly HTMLElement[];
   readonly bits: readonly HTMLElement[];
-  readonly photo: HTMLImageElement;
+  readonly photo: HTMLElement;
+  readonly figure: HTMLImageElement;
+  readonly wall: HTMLImageElement;
   readonly photoClip: HTMLElement;
   readonly grid: HTMLElement;
-  readonly glare: HTMLElement;
   readonly edges: readonly HTMLElement[];
 }
 
 const CARD_START = { x: 672, y: 758, width: 96, height: 118 };
 const CARD_END = { x: 200, y: 150, width: 1040, height: 600 };
-const CARD_CENTER = { x: 720, y: 817 };
 const LETTER_LEFT = 24;
 const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
+// Where the figure sits in the photo, in the photo's pixels. Its last rows repeat 40 px below the frame, so it can rise
+// without opening a gap at the bottom.
+const FIGURE = { x: 333, y: 63 };
 
 // Match the browser's layout precision before snapping the untransformed image paint box.
 const layoutCoordinate = (value: number) => Math.floor(value * 64) / 64;
@@ -62,22 +65,35 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
   const elements = useRef<HeroElements | null>(null);
   const letterCenters = useRef<number[]>([]);
   const snapshot = useRef({ ...CARD_START, opacity: 1 });
+  const layered = useRef(false);
 
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     const name = el.querySelector<HTMLElement>('.cin-hero-name');
-    const photo = el.querySelector<HTMLImageElement>('.cin-hero-photo');
+    const photo = el.querySelector<HTMLElement>('.cin-hero-photo');
+    const wall = el.querySelector<HTMLImageElement>('.cin-hero-wall');
+    const figure = el.querySelector<HTMLImageElement>('.cin-hero-figure');
     const photoClip = el.querySelector<HTMLElement>('.cin-hero-photo-clip');
     const grid = el.querySelector<HTMLElement>('.cin-hero-grid');
-    const glare = el.querySelector<HTMLElement>('.cin-hero-glare');
-    if (!name || !photo || !photoClip || !grid || !glare) return;
+    if (!name || !photo || !wall || !figure || !photoClip || !grid) return;
     const letters = Array.from(name.querySelectorAll<HTMLElement>('span'));
     const bits = Array.from(el.querySelectorAll<HTMLElement>('[data-hero-bit]'));
     const edges = Array.from(el.querySelectorAll<HTMLElement>('.cin-hero-edge'));
-    elements.current = { name, letters, bits, photo, photoClip, grid, glare, edges };
+    elements.current = { name, letters, bits, photo, wall, figure, photoClip, grid, edges };
     letterCenters.current = letterPositions(letters);
+    // The flat photo shows until both layers can be drawn; at rest they give back the same picture.
+    let live = true;
+    Promise.all([wall.decode(), figure.decode()]).then(
+      () => {
+        if (!live) return;
+        layered.current = true;
+        card.current?.classList.add('is-layered');
+      },
+      () => undefined
+    );
     return () => {
+      live = false;
       elements.current = null;
     };
   }, []);
@@ -134,25 +150,19 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         });
 
         const morph = easeSegment(t, HOME_TIMELINE.morph);
-        // Match the source layout's tenth-pixel card rounding before applying tilt and intro.
+        // Match the source layout's tenth-pixel card rounding before applying the intro. The card stays still under
+        // the pointer; only the name and the mark answer it.
         const width = Number(lerp(CARD_START.width, CARD_END.width, morph).toFixed(1));
         const height = Number(lerp(CARD_START.height, CARD_END.height, morph).toFixed(1));
         const x = Number(lerp(CARD_START.x, CARD_END.x, morph).toFixed(1));
         const y = Number(lerp(CARD_START.y, CARD_END.y, morph).toFixed(1));
-        const tilt = reducedMotion ? 0 : 1 - segmentProgress(t, 0.04, 0.26);
-        const dx = clamp((pointer.stage.x - CARD_CENTER.x) / 420, -1, 1);
-        const dy = clamp((pointer.stage.y - CARD_CENTER.y) / 320, -1, 1);
         const entry = intro.handedAt === undefined ? enter(560, 900) : 1;
         const opacity = (1 - segmentProgress(t, 1, 1.08)) * (intro.handedAt === undefined ? entry : handed);
         snapshot.current = { x, y, width, height, opacity };
-        const tiltTransform =
-          tilt > 0
-            ? ` perspective(700px) rotateX(${(-dy * 11 * tilt).toFixed(2)}deg) rotateY(${(dx * 13 * tilt).toFixed(2)}deg)`
-            : '';
         style(
           portrait,
           'transform',
-          `translate(${x + width / 2}px,${y + height / 2 + Number(((1 - entry) * 34).toFixed(1))}px) scale(${(0.9 + 0.1 * entry).toFixed(3)})${tiltTransform} translate(${-width / 2}px,${-height / 2}px) scale(${width / CARD_START.width},${height / CARD_START.height})`
+          `translate(${x + width / 2}px,${y + height / 2 + Number(((1 - entry) * 34).toFixed(1))}px) scale(${(0.9 + 0.1 * entry).toFixed(3)}) translate(${-width / 2}px,${-height / 2}px) scale(${width / CARD_START.width},${height / CARD_START.height})`
         );
         style(portrait, 'opacity', String(Math.round(opacity * 1000) / 1000));
 
@@ -181,7 +191,23 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const sx = ((right - left) * CARD_START.width) / (asset.width * iw);
         const sy = ((bottom - top) * CARD_START.height) / (asset.height * ih);
         style(nodes.photo, 'transform', `translate(${px}px,${py}px) scale(${sx},${sy})`);
-        style(nodes.photo, 'opacity', String(Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000));
+        const photoShown = Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000;
+        style(nodes.photo, 'opacity', String(photoShown));
+        if (layered.current && photoShown > 0) {
+          // The figure stands off the wall: it drifts against the pointer, more while the card is small, and comes
+          // forward as the card opens. It rests on the flat photo until the intro lands, so the loader's picture hands
+          // over unseen.
+          const depth = reducedMotion ? 0 : enter(600, 900);
+          const reach = lerp(30, 16, morph) * depth;
+          const fx = -pointer.smoothed.x * reach;
+          const fy = -pointer.smoothed.y * reach * 0.45;
+          const grow = 1 + 0.045 * morph * depth;
+          style(
+            nodes.figure,
+            'transform',
+            `translate(${fx.toFixed(2)}px,${fy.toFixed(2)}px) scale(${grow.toFixed(4)})`
+          );
+        }
         const edgeOpacity = (0.11 * segmentProgress(t, 0.5, 0.9)).toFixed(3);
         nodes.edges.forEach((edge, i) => {
           style(edge, 'opacity', edgeOpacity);
@@ -195,22 +221,6 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         });
         // Counter-scale the grid so its 24px pitch remains steady while the window grows.
         style(nodes.grid, 'transform', `scale(${CARD_START.width / width},${CARD_START.height / height})`);
-
-        const near = pointer.on && Math.hypot(pointer.stage.x - CARD_CENTER.x, pointer.stage.y - CARD_CENTER.y) < 300;
-        if (near && tilt > 0.5) {
-          // A shifted CSS radial gradient also expands to reach the farthest corner.
-          const gx = (CARD_START.width * dx * 45) / 100;
-          const gy = (CARD_START.height * dy * 45) / 100;
-          const halfWidth = CARD_START.width / 2;
-          const halfHeight = CARD_START.height / 2;
-          const radius = Math.hypot(halfWidth + Math.abs(gx), halfHeight + Math.abs(gy));
-          style(
-            nodes.glare,
-            'transform',
-            `translate(${gx}px,${gy}px) scale(${radius / Math.hypot(halfWidth, halfHeight)})`
-          );
-        }
-        style(nodes.glare, 'opacity', near && tilt > 0.5 ? '1' : '0');
       }
     }),
     []
@@ -270,18 +280,36 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
       <div className="cin-hero-card" ref={card} aria-hidden="true">
         <div className="cin-hero-grid" />
         <div className="cin-hero-photo-clip">
-          <img
-            className="cin-hero-photo"
-            src={cinematicImages.heroPortrait.src}
-            width={cinematicImages.heroPortrait.width}
-            height={cinematicImages.heroPortrait.height}
-            alt=""
-          />
+          <div className="cin-hero-photo">
+            <img
+              className="cin-hero-flat"
+              src={cinematicImages.heroPortrait.src}
+              width={cinematicImages.heroPortrait.width}
+              height={cinematicImages.heroPortrait.height}
+              alt=""
+            />
+            <img
+              className="cin-hero-wall"
+              src={cinematicImages.heroWall.src}
+              width={cinematicImages.heroWall.width}
+              height={cinematicImages.heroWall.height}
+              decoding="async"
+              alt=""
+            />
+            <img
+              className="cin-hero-figure"
+              src={cinematicImages.heroFigure.src}
+              width={cinematicImages.heroFigure.width}
+              height={cinematicImages.heroFigure.height}
+              style={{ left: FIGURE.x, top: FIGURE.y }}
+              decoding="async"
+              alt=""
+            />
+          </div>
         </div>
         {WINDOW_EDGES.map((edge) => (
           <div key={edge} className="cin-hero-edge" data-edge={edge} />
         ))}
-        <div className="cin-hero-glare" />
       </div>
     </section>
   );
