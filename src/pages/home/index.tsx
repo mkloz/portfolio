@@ -1,12 +1,12 @@
+import { SectionNavigator } from '@/components/common/section-navigator';
 import { useRouteScroll } from '@/hooks/use-route-scroll';
 
-import { Build } from './build';
 import { Contact } from './contact';
 import { Hero } from './hero';
+import { Lab } from './lab';
 import { Projects } from './projects';
 import { Skills } from './skills';
 
-// The motion version's order: who, the build, the projects, the skills, then how to reach me.
 export const HomePage = () => {
   useRouteScroll('home');
 
@@ -19,11 +19,20 @@ export const HomePage = () => {
       </a>
       <main>
         <Hero />
-        <Build />
         <Projects />
+        <Lab />
         <Skills />
+        <Contact />
       </main>
-      <Contact />
+      <SectionNavigator
+        items={[
+          { id: 'hero', label: 'Mykhailo Kloz', color: '#f2f2f2' },
+          { id: 'projects', label: 'Projects', color: '#f2f2f2' },
+          { id: 'lab', label: 'The build', color: '#f2f2f2' },
+          { id: 'skills', label: 'Skills', color: '#f2f2f2' },
+          { id: 'contact', label: "Let's talk", color: '#f2f2f2' }
+        ]}
+      />
     </>
   );
 };

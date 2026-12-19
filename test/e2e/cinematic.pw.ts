@@ -214,8 +214,10 @@ test('zooming to 200% drops to a simple version that scrolls, and zooming out br
   await page.setViewportSize({ width: 720, height: 450 });
   await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
   await expect(page.locator('.cin-home, .cin-loader')).toHaveCount(0);
-  // Scroll once the simple home has arrived.
-  await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
+  // The simple site's own intro holds the scroll for a moment, then lets go.
+  await expect
+    .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow), { timeout: 6_000 })
+    .toBe('visible');
   await page.mouse.move(360, 300);
   await page.mouse.wheel(0, 600);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);

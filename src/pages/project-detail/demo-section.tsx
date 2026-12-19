@@ -18,14 +18,17 @@ import { getSmallImageSrc } from '@/data/project-summaries';
 import type { Project } from '@/data/projects';
 import type { Demo } from '@/data/projects';
 import { useIsMobile } from '@/hooks/use-breakpoint';
+import type { ProjectAccent } from '@/lib/project-accent';
 import { cn } from '@/lib/utils';
 
 import { type DemoMediaStatus, formatPlaybackTime, parseDemoLength } from './playback';
+import { SIGNAL_COLORS } from './signal-colors';
 
 interface ProjectDemoSectionProps {
   project: Project;
   /** The project's recordings; the page renders this section only when there is at least one. */
   demos: Demo[];
+  accent: ProjectAccent;
   /** Shown before a recording loads when it has no preview of its own. */
   fallbackPoster: string;
 }
@@ -37,7 +40,7 @@ const DEVICE_CONFIG = {
   mobile: { icon: Smartphone, frame: 'w-[min(19rem,85%)]', ratio: 'aspect-[9/16]', ratioLabel: '9:16' }
 } as const;
 
-export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDemoSectionProps) => {
+export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: ProjectDemoSectionProps) => {
   const isMobile = useIsMobile();
   const [activeDemo, setActiveDemo] = useState(0);
   const [isDemoPlaying, setIsDemoPlaying] = useState(false);
@@ -215,18 +218,17 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
       : undefined;
 
   return (
-    <section id="demo" className="py-16 md:py-28">
+    <section id="demo" className="border-y border-current/20 py-16 md:py-32">
       <div className="content-shell px-5 md:px-8 lg:px-12">
-        <div className="mb-8 grid gap-4 md:mb-12 md:gap-8 lg:grid-cols-12 lg:items-end">
-          <h2 className="case-study-primary-type max-w-[11ch] lg:col-span-8">See it in action</h2>
-          <p className="max-w-lg text-lg leading-relaxed text-muted-foreground lg:col-span-4">
-            {demos.length > 1
-              ? 'Choose a screen size and watch the product being used.'
-              : 'Watch the product being used.'}
-          </p>
+        <div className="mb-8 border-t-2 border-current pt-5 md:mb-12">
+          <h2 className="case-study-primary-type">Screen recordings</h2>
         </div>
         <div className="grid min-w-0 gap-6 lg:grid-cols-12 lg:gap-8 lg:items-stretch">
-          <div className="order-2 min-w-0 border-y border-current/25 lg:order-1 lg:col-span-3">
+          <div
+            className={cn(
+              'order-2 min-w-0 border-y border-current/25',
+              singleDemo ? 'sm:flex sm:items-stretch sm:justify-between lg:col-span-12' : 'lg:order-1 lg:col-span-3'
+            )}>
             {demos.length > 1 ? (
               <div
                 className="mobile-scroll-strip flex snap-x snap-mandatory overflow-x-auto lg:grid lg:grid-cols-1 lg:overflow-visible"
@@ -240,6 +242,8 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                       type="button"
                       onClick={() => selectDemo(index)}
                       data-cursor={`Show ${item.device}`}
+                      data-signal
+                      data-signal-color={accent.background}
                       aria-pressed={activeDemo === index}
                       aria-busy={pendingDemoIndex === index}
                       className={cn(
@@ -253,21 +257,21 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                       )}
                       <span>
                         <span>{item.device}</span>
-                        <span className="mt-0.5 block text-xs opacity-60">{item.length}</span>
+                        <span className="mt-0.5 block text-xs font-normal tabular-nums opacity-60">{item.length}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
             ) : singleDemo ? (
-              <div className="flex min-h-16 items-center gap-3 px-4 font-medium capitalize">
+              <div className="flex min-h-14 items-center gap-3 px-4 font-semibold">
                 <SingleDemoIcon
                   className={cn('size-5', singleDemo.device === 'tablet' && '-rotate-90')}
                   aria-hidden="true"
                 />
                 <span>
-                  {singleDemo.device} recording
-                  <span className="mt-0.5 block text-xs opacity-60">{singleDemo.length}</span>
+                  <span className="capitalize">{singleDemo.device}</span> recording
+                  <span className="ml-2 font-normal tabular-nums text-muted-foreground">{singleDemo.length}</span>
                 </span>
               </div>
             ) : null}
@@ -276,7 +280,10 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                 href={project.website}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex min-h-14 items-center justify-between border-t border-current/20 px-4 font-medium">
+                className={cn(
+                  'group flex min-h-14 items-center justify-between gap-4 border-t border-current/25 px-4 font-bold',
+                  singleDemo && 'sm:border-l sm:border-t-0'
+                )}>
                 Try the live product
                 <ArrowUpRight
                   className="size-4 transition-transform duration-200 group-hover:rotate-45 motion-reduce:transition-none"
@@ -286,17 +293,21 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
             )}
           </div>
           {demo && (
-            <div className="order-1 flex min-h-[15rem] min-w-0 items-center justify-center md:min-h-[32rem] lg:order-2 lg:col-span-9">
+            <div
+              className={cn(
+                'order-1 flex min-h-[15rem] min-w-0 items-center justify-center md:min-h-[32rem]',
+                singleDemo ? 'lg:col-span-12' : 'lg:order-2 lg:col-span-9'
+              )}>
               <div
                 ref={demoFrameRef}
                 data-demo-fullscreen={isDemoFullscreen ? 'true' : 'false'}
                 className={cn(
-                  'demo-player-frame max-w-full origin-center border border-current/20 bg-card p-2 text-foreground transition-[width,opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none md:p-3',
+                  'demo-player-frame max-w-full origin-center border border-current/25 bg-card p-2 text-foreground transition-[width,opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none md:p-3',
                   deviceConfig.frame,
                   isDemoTransitioning ? 'scale-[0.985] opacity-0' : 'scale-100 opacity-100'
                 )}>
                 <div className="demo-player-chrome mb-2 flex items-center gap-2">
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className="truncate px-1 text-xs text-muted-foreground">
                     {project.liveDemo?.replace('https://', '') ?? project.title}
                   </span>
                 </div>
@@ -380,11 +391,11 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                       role="status"
                       aria-live="polite">
                       <span className="demo-buffering-indicator" aria-hidden="true">
-                        {[0, 1, 2, 3].map((bar) => (
-                          <span key={bar} className="bg-white" />
+                        {SIGNAL_COLORS.slice(0, 4).map((color) => (
+                          <span key={color} style={{ backgroundColor: color }} />
                         ))}
                       </span>
-                      <span className="text-sm">{waitingLabel}</span>
+                      <span className="text-sm font-medium">{waitingLabel}</span>
                     </span>
                   )}
                   {demoMediaStatus === 'error' && (
@@ -392,11 +403,11 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                       className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/80 px-6 text-center text-white"
                       role="alert">
                       <RefreshCw className="size-6" aria-hidden="true" />
-                      <span className="text-sm">Recording unavailable, select to retry</span>
+                      <span className="text-sm font-medium">Recording unavailable, select to retry</span>
                     </span>
                   )}
                 </div>
-                <div className="demo-player-controls grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 border-t border-white/20 bg-[#080808] px-2 py-2 text-white sm:gap-3 sm:px-3">
+                <div className="demo-player-controls grid grid-cols-[auto_1fr_auto_auto] items-center gap-2 border-t border-white/20 bg-[#0b0b0b] px-2 py-2 text-white sm:gap-3 sm:px-3">
                   <button
                     type="button"
                     onClick={toggleDemoPlayback}
@@ -425,7 +436,7 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                       aria-label="Seek video"
                       className="h-5 min-w-0 w-full cursor-pointer accent-white"
                     />
-                    <span className="text-xs text-white/65">
+                    <span className="text-xs tabular-nums text-white/65">
                       {formatPlaybackTime(demoProgress)} / {formatPlaybackTime(playbackDuration)}
                     </span>
                   </div>

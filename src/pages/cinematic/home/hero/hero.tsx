@@ -54,7 +54,9 @@ const CARD_END = { x: 200, y: 150, width: 1040, height: 600 };
 const LETTER_LEFT = 24;
 const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
 // Where the figure sits in the photo, in the photo's pixels.
-const FIGURE = { x: 336, y: 60 };
+const FIGURE = { x: 492, y: 252 };
+/** Where the photo sits in the card when the card crops it top to bottom: 0 keeps the top, 1 the foot. */
+const PHOTO_ANCHOR_Y = 0.9;
 /** The card's centre at rest, and how near the pointer must come for the wall to fall into shadow. */
 const CARD_CENTER = { x: 720, y: 817 };
 const LIGHT_NEAR = 130;
@@ -192,7 +194,8 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const asset = cinematicImages.heroPortrait;
         const cover = Math.max(iw / asset.width, ih / asset.height);
         const paintedX = clipX + (iw - asset.width * cover) / 2;
-        const paintedY = clipY + (ih - asset.height * cover) * 0.22;
+        // Anchored low: he sits near the photo's foot, so the open card trims the sky, not his feet.
+        const paintedY = clipY + (ih - asset.height * cover) * PHOTO_ANCHOR_Y;
         const left = snap ? Math.round(paintedX) : paintedX;
         const top = snap ? Math.round(paintedY) : paintedY;
         const right = snap ? Math.round(paintedX + asset.width * cover) : paintedX + asset.width * cover;

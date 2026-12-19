@@ -4,6 +4,51 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 19 Dec 2026: Polish before shipping, and the Manchester photo
+
+| Decision | Reason | Source |
+|---|---|---|
+| Motion version hero: the user's Manchester photo, on the MCR sign under the giant knitted hat (`redesign/references/hero-2026-12-19-mcr.jpg`), cropped 2000 × 1333 from its foot and scaled to 1344 × 896. The figure for the stage light is cut with the u2net human-segmentation model from the user's computer, refined with GrabCut and a guided filter, its edge colours carried out from inside so no wall light rides on it; 363 × 644 at (492, 252). The open card now crops the photo from the top (anchor 0.9, was 0.22), because he sits near its foot. | User request. The white trousers on the white platform needed a real model, not seeds by hand. | User request |
+| Simple version's particle portrait: drawn from the motion version's footer photo (`me-cut.webp`), lifted on black, 600 × 480. | User request: the close portrait reads in dots; the Manchester photo, where he is small, would not. | User request |
+| Names grow on one-column layouts (768 to 1023 px): the hero name 19vw, a project's title 15vw. From 1024 to 1279 px the open project takes two thirds of the accordion, so its picture and text are not squeezed. | Seen at 768 and 1024 px. | My review |
+| One recording (Webster and others): the player takes the full width, with "Desktop recording 3:17" and the live link in a row under it, in place of a narrow side column. "Desktop Recording" is "Desktop recording". | Seen at 1024 px. | My review |
+| The home's small labels follow the project page: DM Sans, sentence case, no numbers (the role line, "Full-Stack, 2026, 565k lines of code", "Seen in", "Reach me", "Elsewhere", the footer, the build stages, the 404 and message pages, the section dots' names). The tickers and the loader's counter keep the mono. | The user called numbered, mono-capital labels AI tells on the project page; the home should not keep them. | Follows the user's request |
+| Tools on a project page sit in two columns from 1024 to 1279 px; the gallery is two columns on phones; less space between a project's tagline and its description on phones; the phone number and the footer no longer wrap. | Seen at 1024 and 360 px. | My review |
+| Keyboard: the section dots come after the page in the tab order (they were first, before the hero), and the whole-card link in each project, there for the pointer, leaves the tab order; "Explore the build" is its keyboard way in. | One tab stop per destination, in reading order. | Accessibility check |
+
+## 18 Dec 2026 (near midnight): Less explaining in the simple version
+
+| Decision | Reason | Source |
+|---|---|---|
+| Section headings stand alone. Gone: "Six projects, 2023 to now", "Pick an area to see the tools I use and the projects where I used them.", "One product, every layer of it…", "Swipe through the stages", "Choose a screen size and watch the product being used.", "The main choices, trade-offs, and results from each stage of the build.", "Pick an area to see the tools I used there.", "Open any screen or diagram for a full-size view." "The build" keeps one line, "Findafew, from a table to a live app.", which says what it is about. | The user asked to stop over-explaining; the controls and content show what to do. | User request |
+| The four build stages keep their headline and tools; the paragraph under each is gone, so the cards are shorter. The figures it held stay in the ticker below. | "Descriptions are not necessary everywhere." | User request |
+| The particle portrait loses its "Press and hold" caption and running status ("Signal stable", "Displacing"); its button's name still tells screen readers what pressing does. The status no longer re-renders the component. | Same. | User request |
+| The 404 says "This page doesn't exist." The message page loses "Message received", "Delivered" and its "Message sent / Manchester / UK" footer and says "I'll get back to you soon." | Same. | User request |
+| Kept: each project's description and tagline, each feature's line in "What it does", and the build stages' choices and reasons. They are the content, not instructions. | — | My judgement |
+
+## 18 Dec 2026 (late night): The project page without the template tells
+
+| Decision | Reason | Source |
+|---|---|---|
+| "What the product needed to do." becomes "What it does": a plain list of each feature's name and what it does, with lines between them. The numbers 01 to 06, the icons, the card grid and the sticky heading are gone. | The user called the numbered, iconned card grid AI slop. The features are not a sequence, and the icons repeated the names. | User request |
+| Other headings lose their full stops and their slogans: "See it in action." becomes "Screen recordings", "Look closer." becomes "Screens and diagrams", "Tools behind the project." becomes "Tools", "How I built it." becomes "How I built it". The section dots use the same names. | Clipped slogans that end in a full stop read as template copy. | User request |
+| Removed: "Case study 01 / 06" (the row now names the site), the coloured full stop after the title, the coloured square before the links, "Coverage: 6 parts of the product", the Frame / Run time / View / Audio panel, the browser's three dots on the recording, "12 items", the step numbers on the build stages (their dates give the order), the coloured squares on lists, and the ticker that repeated the feature names just above them. | Indicators and decoration that tell the visitor nothing. | User request |
+| Small labels on the project page and its gallery are in DM Sans and sentence case, not mono capitals ("Private" becomes "(private)", "Next project" and "Full-Stack, 2025", tools joined by commas). The tools ticker stays as it was. | Mono capitals on every label are another tell. | User request |
+
+## 18 Dec 2026 (night): The earlier simple version back, in the motion version's style
+
+This replaces the late-morning redesign of the simple version below. The user found it redesigned too heavily and stripped of motion: the earlier layout was fine and only needed the motion version's style, and only scroll-driven animation and parallax should go. The earlier pages and components come back from ca8cd7e, restyled; the late-morning palette, type and copy stay.
+
+| Decision | Reason | Source |
+|---|---|---|
+| Layout of ca8cd7e restored: the hero split with the particle portrait, the project accordion, the four-card build section with its two tickers, the skill tabs with their pictures and canvas effects, the large contact block, and the earlier project page (features, demo, build stages, tools, gallery, next project) with its tickers and section dots. | "The previous design wasn't too bad but should have been adapted into our style." | User request |
+| Style: dark only (black, #f2f2f2, greys, still grain); Anton in capitals for names, titles and section heads, DM Sans for text, JetBrains Mono for small labels; every former section colour is white; Findafew keeps its teal on its own row, stripe and page. Inverse off-white bands (tickers, demo block, next project) are now dark with hairlines; the frames around pictures are hairlines, not 2 px white. Display sizes go up, as Anton is narrower than the old grotesk. | The motion version's look; user chose dark only. | User choice |
+| Copy: today's. The name hero ("Mykhailo Kloz", "Software engineer / Manchester, UK", GitHub and Get in touch), "Selected work / Six projects, 2023 to now", "The build" with Findafew's data, backend, interface and ship stages, "Skills", and "Let's talk" with Reach me and Elsewhere. | User choice. | User choice |
+| Kept motion: the opening loader (now a centred "MK", a thin bar and a counter), magnetic buttons, pointer pulses (white), the hover reveal of each project, the picture magnifier, the canvas effects on the skill pictures, the tickers, the section dots, the accordion stripe that grows under the pointer, the next-project line that runs across on hover. Reduced motion still turns these off. | "You should not get rid of all of the motion." | User request |
+| Removed: everything driven by scrolling (the project page's progress bar, the scroll streaks in the pointer canvas, the home button gliding with the scroll) and the pointer tilt of the project pictures; the "Viewed 01 / 06" counter, its bar and the "Thank you" screen; the slogans ("Questions first. Tools second.", "Made with care. Tested in code."), the "Step inside" block, the Instagram strip and the fake loading stages. | "Just stop using scroll based animations and parallax"; the rest are extras that don't fit. | User request; my judgement where the user said extras stay "if fit" |
+| The particle portrait samples a new cut-out of the hero photo on black (`public/editorial/portrait-signal.webp`), preloaded on the home for the simple version. | The earlier screen-print was the old photo on paper. | Follows the new hero photo |
+| The demo surface's name still carries "Preparing recording" and "Buffering recording" while they show. | axe: label-content-name-mismatch, fixed in the late-morning pass and re-applied to the restored file. | Accessibility check |
+
 ## 18 Dec 2026 (afternoon): Cloth in WebGL, a lifting hover, the hero's stage light
 
 | Decision | Reason | Source |

@@ -10,8 +10,8 @@ export type ButtonAccent = 'default' | 'marker' | 'muted';
 
 export const buttonAccents: Record<ButtonAccent, string> = {
   default: '',
-  marker: 'bg-marker text-[#080808] hover:bg-[#ffe04a]',
-  muted: 'bg-muted text-foreground hover:bg-accent hover:text-[#080808]'
+  marker: 'bg-marker text-[#0b0b0b] hover:bg-[#f2f2f2]',
+  muted: 'bg-muted text-foreground hover:bg-accent hover:text-[#0b0b0b]'
 };
 
 const buttonVariants = cva(
@@ -24,7 +24,7 @@ const buttonVariants = cva(
         destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/85',
         outline:
           'border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-background active:translate-y-px',
-        ghost: 'bg-transparent text-foreground hover:bg-accent hover:text-[#080808]',
+        ghost: 'bg-transparent text-foreground hover:bg-accent hover:text-[#0b0b0b]',
         link: 'min-h-fit min-w-fit p-0 text-primary underline-offset-4 hover:underline'
       },
       size: {

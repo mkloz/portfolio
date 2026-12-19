@@ -7,6 +7,8 @@ import { getSmallImageSrc } from '@/data/project-summaries';
 import type { GalleryItem } from '@/data/projects';
 import { cn } from '@/lib/utils';
 
+import { SIGNAL_COLORS } from './signal-colors';
+
 const GALLERY_ZOOM_LEVELS = [1, 1.5, 2, 3] as const;
 const GALLERY_ZOOM_MIN = GALLERY_ZOOM_LEVELS[0];
 const GALLERY_ZOOM_MAX = GALLERY_ZOOM_LEVELS[GALLERY_ZOOM_LEVELS.length - 1];
@@ -357,10 +359,10 @@ export const GalleryDialog = ({
       aria-modal="true"
       aria-label={`Gallery image: ${item.title}`}
       data-state={isClosing ? 'closing' : 'open'}
-      className="gallery-dialog fixed inset-0 z-[200] grid min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-black text-white">
+      className="gallery-dialog fixed inset-0 z-[200] grid min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-[#0b0b0b] text-white">
       <header className="gallery-dialog-header grid min-h-16 grid-cols-[1fr_auto] items-center gap-4 border-b border-white/25 px-4 md:min-h-20 md:grid-cols-[1fr_auto_auto] md:px-8">
         <p className="min-w-0 truncate font-semibold md:text-lg">
-          <span className="mr-3 text-xs text-white/50 md:text-sm">
+          <span className="mr-3 text-sm font-normal tabular-nums text-white/50">
             {String(index + 1).padStart(2, '0')} / {String(gallery.length).padStart(2, '0')}
           </span>
           {item.title}
@@ -374,7 +376,7 @@ export const GalleryDialog = ({
             aria-label="Zoom out">
             <ZoomOut className="size-4" aria-hidden="true" />
           </button>
-          <span className="w-16 text-center font-mono text-xs font-semibold tabular-nums" aria-live="polite">
+          <span className="w-16 text-center text-xs font-semibold tabular-nums" aria-live="polite">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -417,7 +419,7 @@ export const GalleryDialog = ({
             if (!window.matchMedia('(pointer: coarse)').matches) toggleGalleryZoom();
           }}
           className={cn(
-            'gallery-dialog-stage min-h-0 overflow-auto bg-[#0d0d0d] p-2 md:p-5',
+            'gallery-dialog-stage min-h-0 overflow-auto bg-black p-2 md:p-5',
             zoom > GALLERY_ZOOM_MIN + 0.01 ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
           )}>
           <div className="flex h-full min-h-full min-w-full items-center justify-center">
@@ -447,7 +449,7 @@ export const GalleryDialog = ({
         </button>
 
         <div
-          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center border border-white/40 bg-[#080808] shadow-[0_0_0_1px_rgba(0,0,0,0.35)] md:hidden"
+          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center border border-white/40 bg-[#0b0b0b] shadow-[0_0_0_1px_rgba(0,0,0,0.35)] md:hidden"
           role="group"
           aria-label="Image zoom">
           <button
@@ -458,7 +460,7 @@ export const GalleryDialog = ({
             aria-label="Zoom out">
             <ZoomOut className="size-4" aria-hidden="true" />
           </button>
-          <span className="w-14 text-center text-xs tabular-nums" aria-live="polite">
+          <span className="w-14 text-center text-xs font-semibold tabular-nums" aria-live="polite">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -473,7 +475,7 @@ export const GalleryDialog = ({
 
         <div
           className={cn(
-            'pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 whitespace-nowrap border border-white/35 bg-[#080808] px-3 py-2 text-xs text-white transition-[opacity,transform] duration-300 motion-reduce:transition-none md:hidden',
+            'pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 whitespace-nowrap border border-white/35 bg-[#0b0b0b] px-3 py-2 text-xs font-medium text-white transition-[opacity,transform] duration-300 motion-reduce:transition-none md:hidden',
             showGestureHint ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
           )}
           aria-hidden="true">
@@ -507,7 +509,7 @@ export const GalleryDialog = ({
                   'absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 transition-transform duration-150',
                   thumbnailIndex === index && 'scale-x-100'
                 )}
-                style={{ backgroundColor: '#f2f2f2' }}
+                style={{ backgroundColor: SIGNAL_COLORS[thumbnailIndex % SIGNAL_COLORS.length] }}
                 aria-hidden="true"
               />
             </button>

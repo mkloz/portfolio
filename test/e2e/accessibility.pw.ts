@@ -32,12 +32,14 @@ test.describe('the simple version', () => {
   test('home', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
+    await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0, { timeout: SETTLE_MS });
     expect(await failures(page)).toEqual([]);
   });
 
   test('a project page', async ({ page }) => {
     await page.goto('/projects/findafew');
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/Findafew/i);
+    await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0, { timeout: SETTLE_MS });
     expect(await failures(page)).toEqual([]);
   });
 });
