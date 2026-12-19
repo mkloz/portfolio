@@ -188,6 +188,35 @@
   }
 }
 
+/* The animated version selects only the words a visitor reads: the scenes' drawn text, the marks, the counters and
+   the pictures belong to the film. */
+[data-experience='cinematic'] :is([aria-hidden='true'], img, canvas, video) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Text split into letters or words for an animation draws its pieces from an attribute, so the page holds the text
+   once: in a whole copy laid over the pieces, unseen, which a selection highlights as one block and copies as
+   written. Without the animation the copy is simply the text. */
+[data-piece]::before {
+  content: attr(data-piece);
+}
+
+:root:not([data-experience='cinematic']) [data-piece] {
+  display: none;
+}
+
+[data-experience='cinematic'] .selection-copy {
+  display: inline;
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: transparent;
+  pointer-events: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 @layer utilities {
   .display-type {
     font-size: clamp(3.5rem, 8vw, 6rem);

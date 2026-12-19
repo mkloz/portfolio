@@ -11,7 +11,7 @@ import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib
 import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
-import { setInert, style } from '../frame-dom';
+import { attribute, setInert, style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
 import { READING_IDS } from '../reading-order';
 import { createReelHover, type ReelHover } from './reel-hover';
@@ -133,6 +133,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       title: HTMLElement | null;
       year: HTMLElement | null;
       words: HTMLElement[];
+      /** The description itself, unseen over the words drawn for its reveal; it highlights once every word shows. */
+      copy: HTMLElement | null;
       actions: HTMLElement[];
       act: HTMLElement | null;
       /** Each layer's colour picture and vignette: the sharp one, then the two blurred copies. */
@@ -157,7 +159,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             text,
             title: text.querySelector('b'),
             year: text.querySelector('em'),
-            words: Array.from(text.querySelectorAll('p span')),
+            words: Array.from(text.querySelectorAll('.wt-word')),
+            copy: text.querySelector('p .selection-copy'),
             actions: Array.from(text.querySelectorAll('.wact > a, .wact .wib')),
             act: text.querySelector('.wact'),
             colors: image
@@ -338,7 +341,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             ad = Math.abs(d),
             focus = clamp(1 - ad),
             data = projectRows[i];
-          const { image, text, title, year, words, actions, act, colors, dim, layers } = row;
+          const { image, text, title, year, words, copy, actions, act, colors, dim, layers } = row;
           if (image) {
             // As the reel leaves, the last picture becomes the bridge's drop, which takes its place exactly.
             const dropped = i === LAST && t >= K.dropGather[0];
@@ -402,8 +405,9 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
           // A row's words out of sight keep what they last showed; its links stay inert or not regardless.
           if (textShown > 0) {
-            if (title) style(title, 'opacity', String(tc / 255));
-            if (year) style(year, 'opacity', String(yc / 255));
+            // Dimmed by colour rather than transparency, so a selection over them is as bright as anywhere.
+            if (title) style(title, 'color', `rgb(${tc} ${tc} ${tc})`);
+            if (year) style(year, 'color', `rgb(${yc} ${yc} ${yc})`);
             words.forEach((word, j) => {
               style(
                 word,
@@ -411,6 +415,9 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 String(settled ? 1 : i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
               );
             });
+            const whole =
+              settled || (i === s.current && (reducedMotion || now - s.since >= (words.length - 1) * 32 + 420));
+            if (copy) attribute(copy, 'data-hold', String(!whole));
           }
           actions.forEach((action, j) => {
             const shown = settled
@@ -507,8 +514,9 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             </div>
             <p>
               {row[2].split(' ').map((word, j) => (
-                <span key={j}>{word} </span>
+                <span className="wt-word" data-piece={word + ' '} aria-hidden="true" key={j} />
               ))}
+              <span className="selection-copy">{row[2]}</span>
             </p>
             <div className="wact">
               <a

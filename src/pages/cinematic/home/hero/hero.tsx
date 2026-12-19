@@ -40,6 +40,8 @@ export interface HeroHandle {
 interface HeroElements {
   readonly name: HTMLElement;
   readonly letters: readonly HTMLElement[];
+  /** The name whole and unseen over its letters, for selecting; it shows only while the letters are at rest. */
+  readonly copy: HTMLElement | null;
   readonly bits: readonly HTMLElement[];
   readonly photo: HTMLElement;
   readonly figure: HTMLImageElement;
@@ -95,10 +97,11 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
     const photoClip = el.querySelector<HTMLElement>('.cin-hero-photo-clip');
     const grid = el.querySelector<HTMLElement>('.cin-hero-grid');
     if (!name || !photo || !figure || !shade || !photoClip || !grid) return;
-    const letters = Array.from(name.querySelectorAll<HTMLElement>('span'));
+    const letters = Array.from(name.querySelectorAll<HTMLElement>('.cin-hero-letter'));
+    const copy = name.querySelector<HTMLElement>('.selection-copy');
     const bits = Array.from(el.querySelectorAll<HTMLElement>('[data-hero-bit]'));
     const edges = Array.from(el.querySelectorAll<HTMLElement>('.cin-hero-edge'));
-    elements.current = { name, letters, bits, photo, figure, shade, photoClip, grid, edges };
+    elements.current = { name, letters, copy, bits, photo, figure, shade, photoClip, grid, edges };
     letterCenters.current = letterPositions(letters);
     // The figure lies exactly over the photo; the wall can only darken once it has arrived.
     let live = true;
@@ -149,6 +152,10 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           );
         });
         style(nodes.name, 'opacity', up < 1 ? '1' : '0');
+        if (nodes.copy) {
+          const atRest = up <= 0 && enter((nodes.letters.length - 1) * 42, 820) >= 1;
+          style(nodes.copy, 'visibility', atRest ? 'visible' : 'hidden');
+        }
 
         const bio = 1 - easeSegment(t, HOME_TIMELINE.bioOut);
         const handed = intro.handedAt === undefined || now >= intro.handedAt || reducedMotion ? 1 : 0;
@@ -251,10 +258,11 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           .toUpperCase()
           .split('')
           .map((letter, i) => (
-            <span aria-hidden="true" key={i}>
-              {letter}
-            </span>
+            <span className="cin-hero-letter" data-piece={letter} aria-hidden="true" key={i} />
           ))}
+        <span className="selection-copy" aria-hidden="true">
+          {hero.name.toUpperCase()}
+        </span>
       </h1>
       <div className="cin-hero-meta" data-hero-bit>
         <div className="cin-hero-role">{hero.role}</div>

@@ -5,7 +5,7 @@ export const SITE_URL = 'https://www.mkloz.com';
 export const SITE_NAME = 'Mykhailo Kloz';
 export const SITE_DESCRIPTION =
   'Mykhailo Kloz designs and builds clear, reliable web products, from accessible interfaces to the systems behind them.';
-export const SITE_IMAGE = `${SITE_URL}/social-card.png`;
+export const SITE_IMAGE = `${SITE_URL}/social-card.jpg`;
 const PERSON_IMAGE = `${SITE_URL}/editorial/portrait-screenprint-480.webp`;
 
 export interface DiscoveryRoute {

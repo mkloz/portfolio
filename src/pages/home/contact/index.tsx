@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
+import { cn } from '@/lib/utils';
 
 const CLOSING_WORDS = footer.heading.split(' ');
 
@@ -41,34 +42,47 @@ export const Contact = () => {
             ))}
           </h2>
 
-          <div className="grid gap-6 border-t border-current/30 pt-6 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-2">
+          {/* On a phone the details sit in a hairline grid like the email row below: number and city on one row,
+              the four links as two by two cells. From the small tablet up they are two plain lists. */}
+          <div className="grid gap-8 border-t border-current/30 pt-6 sm:grid-cols-2 sm:gap-6 lg:col-span-4 lg:grid-cols-2">
             <div>
               <h3 className="text-sm text-muted-foreground">Reach me</h3>
-              <ul className="mt-3 space-y-1 text-base">
-                <li>
+              <ul className="mt-3 grid grid-cols-2 border-y border-current/25 text-base sm:block sm:space-y-1 sm:border-0">
+                <li className="min-w-0 border-r border-current/25 pr-4 sm:border-0 sm:pr-0">
                   <a
                     href={footer.phoneHref}
-                    className="reactive-link inline-flex min-h-11 items-center whitespace-nowrap">
+                    className="reactive-link flex min-h-14 items-center whitespace-nowrap sm:inline-flex sm:min-h-11">
                     {footer.phone}
                   </a>
                 </li>
-                <li className="flex min-h-11 items-center text-foreground/70">{footer.location}</li>
+                <li className="flex min-h-14 min-w-0 items-center pl-4 text-foreground/70 sm:min-h-11 sm:pl-0">
+                  {footer.location}
+                </li>
               </ul>
             </div>
             <div>
               <h3 className="text-sm text-muted-foreground">Elsewhere</h3>
-              <ul className="mt-3 space-y-1 text-base">
-                {footer.elsewhere.map(([label, href]) => (
-                  <li key={href}>
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="reactive-link inline-flex min-h-11 items-center text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground">
-                      {label}
-                    </a>
-                  </li>
-                ))}
+              <ul className="mt-3 grid grid-cols-2 border-t border-current/25 text-base sm:block sm:space-y-1 sm:border-0">
+                {footer.elsewhere.map(([label, href], index) => {
+                  const name = label.replace(/\s*↗$/, '');
+                  return (
+                    <li
+                      key={href}
+                      className={cn(
+                        'min-w-0 border-b border-current/25 sm:border-0 sm:p-0',
+                        index % 2 === 0 ? 'border-r pr-4' : 'pl-4'
+                      )}>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="reactive-link flex min-h-14 items-center justify-between gap-2 text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground sm:inline-flex sm:min-h-11 sm:justify-start sm:gap-[0.3em]">
+                        {name}
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>

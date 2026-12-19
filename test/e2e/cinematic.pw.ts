@@ -95,6 +95,8 @@ test('skip links land focus inside their section, and Back and Forward close and
 test('the hero menu link to the projects keeps keyboard focus', async ({ page }) => {
   await page.goto('/');
   await settle(page);
+  // The menu fades in just after the loader hands over, and takes focus once it shows.
+  await expect(page.locator('.cin-hero-meta')).toHaveJSProperty('inert', false);
   await page.locator('.cin-hero-nav a', { hasText: 'Projects' }).focus();
   await page.keyboard.press('Enter');
   await expect(rowLink(page)).toBeFocused({ timeout: 5_000 });

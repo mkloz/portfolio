@@ -109,7 +109,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                   rel="noopener noreferrer"
                   data-signal
                   data-signal-color={accent.background}
-                  className="group col-span-2 inline-flex min-h-14 items-center justify-between gap-2 border-b border-current/25 px-3 font-bold md:min-h-12 md:justify-start md:border-current/50 md:px-0">
+                  className="group col-span-2 inline-flex min-h-14 items-center justify-between gap-2 whitespace-nowrap border-b border-current/25 px-3 font-bold md:min-h-12 md:justify-start md:border-current/50 md:px-0">
                   Visit the live product
                   <ArrowUpRight
                     className="size-4 transition-transform group-hover:rotate-45 motion-reduce:transition-none"
@@ -121,7 +121,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                 repo.private ? (
                   <span
                     key={repo.link}
-                    className="inline-flex min-h-14 items-center gap-2 border-r border-current/25 px-3 font-bold text-muted-foreground last:border-r-0 md:min-h-12 md:border-r-0 md:px-0">
+                    className="inline-flex min-h-14 items-center gap-2 whitespace-nowrap border-r border-current/25 px-3 font-bold text-muted-foreground last:border-r-0 md:min-h-12 md:border-r-0 md:px-0">
                     <LockKeyhole className="size-4" aria-hidden="true" />
                     {repo.name}
                     <span className="font-normal">(private)</span>
@@ -134,7 +134,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                     rel="noopener noreferrer"
                     data-signal
                     data-signal-color={accent.background}
-                    className="group inline-flex min-h-14 items-center gap-2 border-r border-current/25 px-3 font-bold text-muted-foreground last:border-r-0 hover:text-foreground md:min-h-12 md:border-r-0 md:px-0">
+                    className="group inline-flex min-h-14 items-center gap-2 whitespace-nowrap border-r border-current/25 px-3 font-bold text-muted-foreground last:border-r-0 hover:text-foreground md:min-h-12 md:border-r-0 md:px-0">
                     <GitHubOutline className="size-4" aria-hidden="true" />
                     {repo.name}
                     <ArrowUpRight
@@ -151,7 +151,8 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
         <section id="overview" className="border-b border-current/25 py-16 md:py-32">
           <div className="content-shell px-5 md:px-8 lg:px-12">
             <div className="grid gap-8 lg:grid-cols-12 lg:gap-12">
-              <h2 className="case-study-primary-type lg:col-span-4">What it does</h2>
+              {/* Beside its list the heading stays in view, under the home button, until the list has passed. */}
+              <h2 className="case-study-primary-type lg:sticky lg:top-28 lg:col-span-4 lg:self-start">What it does</h2>
               <dl className="border-t border-current/25 lg:col-span-8">
                 {project.highlights.map(({ title, description }) => (
                   <div
@@ -253,7 +254,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                 }>
                 {nextProject.title}
               </h2>
-              <span className="inline-flex min-h-12 items-center gap-2 justify-self-start border-b border-current text-lg font-bold">
+              <span className="inline-flex min-h-12 items-center gap-2 justify-self-start whitespace-nowrap border-b border-current text-lg font-bold">
                 View next project
                 <ArrowUpRight className="transition-transform duration-200 group-hover:rotate-45" aria-hidden="true" />
               </span>

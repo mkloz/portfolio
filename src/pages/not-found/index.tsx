@@ -54,10 +54,14 @@ export const NotFound = () => {
         </div>
 
         <div className="flex flex-wrap gap-5 border-t border-white/25 pt-5">
-          <button onClick={() => navigate('/#projects')} className="inline-flex min-h-12 items-center gap-2 font-bold">
+          <button
+            onClick={() => navigate('/#projects')}
+            className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap font-bold">
             See all projects <ArrowUpRight aria-hidden="true" />
           </button>
-          <button onClick={goBack} className="inline-flex min-h-12 items-center gap-2 text-white/65 hover:text-white">
+          <button
+            onClick={goBack}
+            className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap text-white/65 hover:text-white">
             <ArrowLeft aria-hidden="true" /> Go back
           </button>
         </div>

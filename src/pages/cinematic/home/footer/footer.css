@@ -179,7 +179,7 @@
     sans-serif;
 }
 
-[data-experience='cinematic'] .cin-foot-bottom span {
+[data-experience='cinematic'] .cin-foot-bottom span:not(.selection-copy) {
   position: relative;
 }
 

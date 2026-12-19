@@ -51,7 +51,7 @@ export const Hero = () => {
                 data-cursor="See work"
                 data-magnetic
                 data-signal
-                className="group/work hidden min-h-14 items-center gap-3 text-lg font-medium sm:flex sm:justify-self-end">
+                className="group/work hidden min-h-14 shrink-0 items-center gap-3 whitespace-nowrap text-lg font-medium sm:flex sm:justify-self-end">
                 Selected work
                 <span className="flex size-11 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-300 group-hover/work:rotate-45 group-focus-visible/work:rotate-45 motion-reduce:transition-none">
                   <ArrowDownRight aria-hidden="true" />

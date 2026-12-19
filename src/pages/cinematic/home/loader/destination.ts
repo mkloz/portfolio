@@ -27,12 +27,15 @@ export interface LoaderDestination {
   readonly image: CinematicImageAsset;
   readonly color?: boolean;
   readonly soft?: boolean;
+  /** Where the page crops the picture, across and down from 0 to 1, when it is not the loader's own crop. */
+  readonly focus?: readonly [number, number];
 }
 
-interface ReelTarget {
+export interface ReelTarget {
   readonly rect: LoaderRect;
   readonly image: CinematicImageAsset;
   readonly color: boolean;
+  readonly focus?: readonly [number, number];
 }
 
 export interface LoaderDestinationInputs {

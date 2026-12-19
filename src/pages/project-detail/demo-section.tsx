@@ -281,7 +281,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  'group flex min-h-14 items-center justify-between gap-4 border-t border-current/25 px-4 font-bold',
+                  'group flex min-h-14 items-center justify-between gap-4 whitespace-nowrap border-t border-current/25 px-4 font-bold',
                   singleDemo && 'sm:border-l sm:border-t-0'
                 )}>
                 Try the live product

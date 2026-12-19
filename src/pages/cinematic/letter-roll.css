@@ -14,6 +14,13 @@
   display: inline-block;
   white-space: pre;
 }
+/* The selectable copy sits on the letters' line; set without kerning or ligatures it is as wide as they are. */
+[data-experience='cinematic'] .roll .selection-copy {
+  top: 0.15em;
+  white-space: pre;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
 /* The hover roll: each letter steps up out of its line and the copy below takes its place, one after another. */
 [data-experience='cinematic'] .roll[data-roll-hover] .roll-ch {
   text-shadow: 0 calc(1lh + 0.3em) 0 currentColor;

@@ -16,7 +16,7 @@ export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) =
   return (
     <section id="journey" className="border-b border-current/25 py-16 md:py-32">
       <div className="content-shell grid gap-8 px-5 md:px-8 lg:grid-cols-12 lg:gap-14 lg:px-12">
-        <div className="lg:col-span-4">
+        <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
           <h2 className="case-study-primary-type">How I built it</h2>
         </div>
         <div className="border-t-2 border-current lg:col-span-8">

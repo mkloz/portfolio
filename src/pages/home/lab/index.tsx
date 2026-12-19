@@ -119,7 +119,7 @@ export const Lab = () => (
         <Link
           to="/projects/findafew"
           unstyled
-          className="reactive-link group inline-flex min-h-12 items-center gap-2 justify-self-start border-b border-current/50 font-medium hover:border-current">
+          className="reactive-link group inline-flex min-h-12 shrink-0 items-center gap-2 justify-self-start whitespace-nowrap border-b border-current/50 font-medium hover:border-current">
           How I built Findafew
           <ArrowUpRight className="size-4 transition-transform duration-200 group-hover:rotate-45" aria-hidden="true" />
         </Link>
