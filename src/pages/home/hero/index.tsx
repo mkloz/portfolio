@@ -1,5 +1,6 @@
 import { ArrowDownRight } from 'lucide-react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { hero } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { useScrollIntoView } from '@/hooks/use-scroll-into-view';
@@ -42,7 +43,7 @@ export const Hero = () => {
                     rel={href.startsWith('http') ? 'noopener' : undefined}
                     data-signal
                     className="reactive-link inline-flex min-h-11 items-center">
-                    {label} ↗
+                    <RollText text={`${label} ↗`} hover />
                   </a>
                 ))}
               </nav>
@@ -52,7 +53,7 @@ export const Hero = () => {
                 data-magnetic
                 data-signal
                 className="group/work hidden min-h-14 shrink-0 items-center gap-3 whitespace-nowrap text-lg font-medium sm:flex sm:justify-self-end">
-                Selected work
+                <RollText text="Selected work" hover />
                 <span className="flex size-11 items-center justify-center rounded-full bg-foreground text-background transition-transform duration-300 group-hover/work:rotate-45 group-focus-visible/work:rotate-45 motion-reduce:transition-none">
                   <ArrowDownRight aria-hidden="true" />
                 </span>

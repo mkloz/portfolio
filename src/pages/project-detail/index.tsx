@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link } from '@/components/common/link';
 import { SectionNavigator } from '@/components/common/section-navigator';
 import { GitHubOutline } from '@/components/icons/lucide-brands';
+import { RollText } from '@/components/motion/roll-text';
 import { getNextPriorityProject, getResponsiveImageSrcSet } from '@/data/project-summaries';
 import type { Project } from '@/data/projects';
 import { useTheme } from '@/hooks/theme.store';
@@ -110,7 +111,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                   data-signal
                   data-signal-color={accent.background}
                   className="group col-span-2 inline-flex min-h-14 items-center justify-between gap-2 whitespace-nowrap border-b border-current/25 px-3 font-bold md:min-h-12 md:justify-start md:border-current/50 md:px-0">
-                  Visit the live product
+                  <RollText text="Visit the live product" hover />
                   <ArrowUpRight
                     className="size-4 transition-transform group-hover:rotate-45 motion-reduce:transition-none"
                     aria-hidden="true"
@@ -136,7 +137,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                     data-signal-color={accent.background}
                     className="group inline-flex min-h-14 items-center gap-2 whitespace-nowrap border-r border-current/25 px-3 font-bold text-muted-foreground last:border-r-0 hover:text-foreground md:min-h-12 md:border-r-0 md:px-0">
                     <GitHubOutline className="size-4" aria-hidden="true" />
-                    {repo.name}
+                    <RollText text={repo.name} hover />
                     <ArrowUpRight
                       className="size-3.5 transition-transform group-hover:rotate-45 motion-reduce:transition-none"
                       aria-hidden="true"
@@ -255,7 +256,7 @@ export const ProjectDetailPage = ({ project }: { project: Project }) => {
                 {nextProject.title}
               </h2>
               <span className="inline-flex min-h-12 items-center gap-2 justify-self-start whitespace-nowrap border-b border-current text-lg font-bold">
-                View next project
+                <RollText text="View next project" hover />
                 <ArrowUpRight className="transition-transform duration-200 group-hover:rotate-45" aria-hidden="true" />
               </span>
             </Link>

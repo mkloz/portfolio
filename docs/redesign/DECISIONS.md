@@ -4,6 +4,14 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 19 Dec 2026 (evening): Buttons without outlines, one hover for both
+
+| Decision | Reason | Source |
+|---|---|---|
+| The simple version keeps its separation lines. A pass that took most of them out was undone; only the outlines round buttons went, and the phone tab cells lost their dividers while the desktop tab lists kept their row lines. | "Most of it was valid." | User |
+| No button has an outline: not the player's controls, the step toggles, the Explore the build pill, the GitHub cell, the lightbox's zoom, close and arrows, or the home button (now a black disc that turns white under the pointer). The big play mark is a filled white disc. The outline that boxed buttons and links under the pointer, and the corner brackets drawn round the nearest one, are gone; the side rail's labels still answer the pointer and a click still sends its ripple. Pictures keep their thin frames, which mark where a dark screenshot ends. | "I especially [mean] those buttons with borders." | User request |
+| Both versions' links and buttons share the letter step: each letter rolls up out of its line and the copy below takes its place, one after another. The roll's styles now live beside the global stylesheet. Its letters are hidden from assistive technology and the whole copy over them is the text that is read, selected and copied, so a rolled label needs no separate name. The simple version's hover underline and nudge are gone. | "Text hover effect should be the same for both versions (text steps)." | User request |
+
 ## 19 Dec 2026 (late afternoon): A blade for the portrait, headings that stay, a row that opens, contacts in a grid
 
 | Decision | Reason | Source |

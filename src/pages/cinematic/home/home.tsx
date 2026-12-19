@@ -1,5 +1,4 @@
 import '@/assets/cinematic/fonts/runtime.css';
-import '../letter-roll.css';
 import './home.css';
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';

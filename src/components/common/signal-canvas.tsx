@@ -83,41 +83,7 @@ export const SignalCanvas = () => {
       context.globalAlpha = 1;
       while (pulses[0]?.life <= 0) pulses.shift();
 
-      if (activeTarget && pointer.active) {
-        const bounds = activeTarget.getBoundingClientRect();
-        const nearestX = Math.min(Math.max(pointer.x, bounds.left), bounds.right);
-        const nearestY = Math.min(Math.max(pointer.y, bounds.top), bounds.bottom);
-        const distance = Math.hypot(pointer.x - nearestX, pointer.y - nearestY);
-        if (distance < PROXIMITY_RADIUS) {
-          const alpha = Math.max(0, 1 - distance / PROXIMITY_RADIUS) * 0.62;
-          const inset = 5;
-          const left = bounds.left - inset;
-          const right = bounds.right + inset;
-          const top = bounds.top - inset;
-          const bottom = bounds.bottom + inset;
-          const corner = Math.min(18, Math.max(8, Math.min(bounds.width, bounds.height) * 0.16));
-          context.beginPath();
-          context.moveTo(left, top + corner);
-          context.lineTo(left, top);
-          context.lineTo(left + corner, top);
-          context.moveTo(right - corner, top);
-          context.lineTo(right, top);
-          context.lineTo(right, top + corner);
-          context.moveTo(right, bottom - corner);
-          context.lineTo(right, bottom);
-          context.lineTo(right - corner, bottom);
-          context.moveTo(left + corner, bottom);
-          context.lineTo(left, bottom);
-          context.lineTo(left, bottom - corner);
-          context.strokeStyle = colorForElement(activeTarget, colorIndex);
-          context.globalAlpha = alpha;
-          context.lineWidth = 1.5;
-          context.stroke();
-          context.globalAlpha = 1;
-        }
-      }
-
-      if (pulses.length || (activeTarget && pointer.active)) wake();
+      if (pulses.length) wake();
     };
 
     const updateNearestTarget = () => {

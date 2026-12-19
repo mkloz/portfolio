@@ -54,10 +54,8 @@ export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) =
                   </span>
                   <span
                     className={cn(
-                      'flex size-11 items-center justify-center border transition-[background-color,color,transform] duration-300 motion-reduce:transition-none',
-                      isExpanded
-                        ? 'rotate-180 border-background bg-background text-foreground'
-                        : 'border-current text-foreground'
+                      'flex size-11 items-center justify-center transition-[background-color,color,transform] duration-300 motion-reduce:transition-none',
+                      isExpanded ? 'rotate-180 bg-background text-foreground' : 'text-foreground'
                     )}>
                     <ChevronDown className="size-5" aria-hidden="true" />
                   </span>

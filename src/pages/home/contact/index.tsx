@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,6 @@ const CLOSING_WORDS = footer.heading.split(' ');
 export const Contact = () => {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'fallback'>('idle');
   const copyTimerRef = useRef<number | undefined>(undefined);
-  const [emailName, emailDomain] = footer.email.split('@');
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
@@ -52,7 +52,7 @@ export const Contact = () => {
                   <a
                     href={footer.phoneHref}
                     className="reactive-link flex min-h-14 items-center whitespace-nowrap sm:inline-flex sm:min-h-11">
-                    {footer.phone}
+                    <RollText text={footer.phone} hover />
                   </a>
                 </li>
                 <li className="flex min-h-14 min-w-0 items-center pl-4 text-foreground/70 sm:min-h-11 sm:pl-0">
@@ -77,7 +77,7 @@ export const Contact = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="reactive-link flex min-h-14 items-center justify-between gap-2 text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground sm:inline-flex sm:min-h-11 sm:justify-start sm:gap-[0.3em]">
-                        {name}
+                        <RollText text={name} hover />
                         <span aria-hidden="true">↗</span>
                       </a>
                     </li>
@@ -95,7 +95,7 @@ export const Contact = () => {
             data-signal
             className="group/email flex min-h-16 min-w-0 items-center justify-between gap-5 overflow-hidden py-3 pr-5 sm:min-h-20 sm:py-4 md:min-h-32 md:py-5 md:pr-8">
             <span className="contact-email min-w-0 whitespace-nowrap">
-              {emailName}@{emailDomain}
+              <RollText text={footer.email} hover />
             </span>
             <ArrowUpRight
               className="hidden size-10 shrink-0 stroke-[1.25] transition-transform duration-300 group-hover/email:rotate-45 group-focus-visible/email:rotate-45 sm:block"
@@ -114,7 +114,7 @@ export const Contact = () => {
             className="copy-email-control flex min-h-14 min-w-40 items-center justify-center gap-2 border-t border-current/40 bg-foreground px-5 font-medium text-background sm:min-h-16 md:min-h-full md:border-l md:border-t-0"
             aria-live="polite">
             {copyStatus === 'idle' ? <Copy aria-hidden="true" /> : <Check aria-hidden="true" />}
-            {copyLabel}
+            <RollText text={copyLabel} hover />
           </button>
         </div>
       </div>
@@ -126,7 +126,7 @@ export const Contact = () => {
           <a
             href="#hero"
             className="group inline-flex min-h-11 items-center gap-2 justify-self-end text-foreground/80 hover:text-foreground">
-            Back to the top
+            <RollText text="Back to the top" hover />
             <ArrowUpRight
               className="size-4 -rotate-45 transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none"
               aria-hidden="true"

@@ -75,7 +75,7 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                     }
                   }}
                   className={cn(
-                    'reactive-tab flex min-h-14 min-w-0 flex-1 items-center justify-center border-r border-current/20 px-2 last:border-r-0 lg:w-full lg:justify-between lg:gap-4 lg:border-b lg:border-r-0 lg:px-5 lg:text-left lg:text-xl lg:font-bold lg:tracking-[-0.025em] lg:last:border-b-0 xl:text-2xl',
+                    'reactive-tab flex min-h-14 min-w-0 flex-1 items-center justify-center px-2 lg:w-full lg:justify-between lg:gap-4 lg:border-b lg:border-current/20 lg:px-5 lg:text-left lg:text-xl lg:font-bold lg:tracking-[-0.025em] lg:last:border-b-0 xl:text-2xl',
                     activeTechnologyGroup === index
                       ? 'bg-foreground text-background'
                       : 'hover:bg-foreground hover:text-background'

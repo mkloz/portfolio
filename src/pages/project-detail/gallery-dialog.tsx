@@ -367,12 +367,12 @@ export const GalleryDialog = ({
           </span>
           {item.title}
         </p>
-        <div className="hidden items-center border border-white/30 md:flex" role="group" aria-label="Image zoom">
+        <div className="hidden items-center md:flex" role="group" aria-label="Image zoom">
           <button
             type="button"
             onClick={zoomOut}
             disabled={zoom <= GALLERY_ZOOM_MIN}
-            className="gallery-tool-control flex size-11 items-center justify-center border-r border-white/30 disabled:cursor-not-allowed disabled:opacity-30"
+            className="gallery-tool-control flex size-11 items-center justify-center disabled:cursor-not-allowed disabled:opacity-30"
             aria-label="Zoom out">
             <ZoomOut className="size-4" aria-hidden="true" />
           </button>
@@ -383,7 +383,7 @@ export const GalleryDialog = ({
             type="button"
             onClick={zoomIn}
             disabled={zoom >= GALLERY_ZOOM_MAX}
-            className="gallery-tool-control flex size-11 items-center justify-center border-l border-white/30 disabled:cursor-not-allowed disabled:opacity-30"
+            className="gallery-tool-control flex size-11 items-center justify-center disabled:cursor-not-allowed disabled:opacity-30"
             aria-label="Zoom in">
             <ZoomIn className="size-4" aria-hidden="true" />
           </button>
@@ -391,7 +391,7 @@ export const GalleryDialog = ({
         <button
           ref={closeButtonRef}
           onClick={requestClose}
-          className="gallery-tool-control flex size-11 items-center justify-center rounded-full border border-white/60 md:size-12"
+          className="gallery-tool-control flex size-11 items-center justify-center rounded-full md:size-12"
           aria-label="Close gallery">
           <X className="size-5" aria-hidden="true" />
         </button>
@@ -401,7 +401,7 @@ export const GalleryDialog = ({
         <button
           type="button"
           onClick={showPrevious}
-          className="gallery-direction-control group flex min-h-11 items-center justify-center border-r border-white/20"
+          className="gallery-direction-control group flex min-h-11 items-center justify-center"
           aria-label="Previous image">
           <ChevronLeft
             className="size-5 transition-transform duration-150 group-hover:-translate-x-1"
@@ -440,7 +440,7 @@ export const GalleryDialog = ({
         <button
           type="button"
           onClick={showNext}
-          className="gallery-direction-control group flex min-h-11 items-center justify-center border-l border-white/20"
+          className="gallery-direction-control group flex min-h-11 items-center justify-center"
           aria-label="Next image">
           <ChevronRight
             className="size-5 transition-transform duration-150 group-hover:translate-x-1"
@@ -449,14 +449,14 @@ export const GalleryDialog = ({
         </button>
 
         <div
-          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center border border-white/40 bg-[#0b0b0b] shadow-[0_0_0_1px_rgba(0,0,0,0.35)] md:hidden"
+          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center bg-[#0b0b0b] shadow-[0_0_0_1px_rgba(0,0,0,0.35)] md:hidden"
           role="group"
           aria-label="Image zoom">
           <button
             type="button"
             onClick={zoomOut}
             disabled={zoom <= GALLERY_ZOOM_MIN}
-            className="gallery-tool-control flex size-11 items-center justify-center border-r border-white/30 disabled:cursor-not-allowed disabled:opacity-30"
+            className="gallery-tool-control flex size-11 items-center justify-center disabled:cursor-not-allowed disabled:opacity-30"
             aria-label="Zoom out">
             <ZoomOut className="size-4" aria-hidden="true" />
           </button>
@@ -467,7 +467,7 @@ export const GalleryDialog = ({
             type="button"
             onClick={zoomIn}
             disabled={zoom >= GALLERY_ZOOM_MAX}
-            className="gallery-tool-control flex size-11 items-center justify-center border-l border-white/30 disabled:cursor-not-allowed disabled:opacity-30"
+            className="gallery-tool-control flex size-11 items-center justify-center disabled:cursor-not-allowed disabled:opacity-30"
             aria-label="Zoom in">
             <ZoomIn className="size-4" aria-hidden="true" />
           </button>

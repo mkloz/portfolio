@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 
 import { SystemCanvasEffect } from '@/components/common/canvas-effects';
 import { Link } from '@/components/common/link';
+import { RollText } from '@/components/motion/roll-text';
 import { projectSummaries } from '@/data/project-summaries';
 import { SYSTEM_EFFECT_META } from '@/data/system-effects';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
@@ -177,7 +178,7 @@ export const Skills = () => {
                   }
                 }}
                 className={cn(
-                  'reactive-tab group flex min-h-14 items-center justify-center border-r border-current/25 px-2 last:border-r-0 lg:grid lg:min-h-20 lg:w-full lg:grid-cols-[1fr_auto] lg:justify-stretch lg:gap-4 lg:border-b lg:border-r-0 lg:px-5 lg:text-left lg:font-display lg:text-4xl lg:uppercase lg:leading-none lg:last:border-b-0 xl:min-h-24 xl:text-5xl',
+                  'reactive-tab group flex min-h-14 items-center justify-center px-2 lg:grid lg:min-h-20 lg:w-full lg:grid-cols-[1fr_auto] lg:justify-stretch lg:gap-4 lg:border-b lg:border-current/25 lg:px-5 lg:text-left lg:font-display lg:text-4xl lg:uppercase lg:leading-none lg:last:border-b-0 xl:min-h-24 xl:text-5xl',
                   activeCategory === category.name
                     ? 'bg-foreground text-background'
                     : 'hover:bg-foreground hover:text-background'
@@ -265,7 +266,7 @@ export const Skills = () => {
                     data-signal
                     data-signal-color={active.color}
                     className="reactive-link group flex min-h-10 items-center gap-1.5 font-semibold">
-                    {project.title}
+                    <RollText text={project.title} hover />
                     <ArrowUpRight
                       className="size-3.5 transition-transform duration-200 group-hover:rotate-45"
                       aria-hidden="true"

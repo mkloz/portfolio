@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { EvidenceMagnifier } from '@/components/common/canvas-effects';
 import { Link } from '@/components/common/link';
 import { GitHubOutline } from '@/components/icons/lucide-brands';
+import { RollText } from '@/components/motion/roll-text';
 import { reelHeading } from '@/data/cinematic/home-copy';
 import { getResponsiveImageSrcSet, projectSummaries, type ProjectSummary } from '@/data/project-summaries';
 import { useTheme } from '@/hooks/theme.store';
@@ -199,13 +200,14 @@ export const Projects = () => {
                           </li>
                         ))}
                       </ul>
-                      <div className="relative z-20 mt-6 grid grid-cols-[1fr_auto] border-y border-current/25">
+                      <div className="relative z-20 mt-6 grid grid-cols-[1fr_auto]">
                         <Link
                           to={`/projects/${project.slug}`}
                           unstyled
                           tabIndex={active ? 0 : -1}
-                          className="flex min-h-14 items-center justify-between gap-3 whitespace-nowrap pr-4 font-semibold">
-                          Explore the build <ArrowUpRight className="size-4" aria-hidden="true" />
+                          className="inline-flex min-h-14 items-center gap-2 whitespace-nowrap pr-4 font-semibold">
+                          <RollText text="Explore the build" hover />
+                          <ArrowUpRight className="size-4" aria-hidden="true" />
                         </Link>
                         {getPublicRepository(project) && (
                           <a
@@ -214,7 +216,7 @@ export const Projects = () => {
                             rel="noopener noreferrer"
                             aria-label={`${project.title} source code`}
                             tabIndex={active ? 0 : -1}
-                            className="flex size-14 items-center justify-center border-l border-current/25">
+                            className="flex size-14 items-center justify-center">
                             <GitHubOutline className="size-5" aria-hidden="true" />
                           </a>
                         )}
@@ -286,7 +288,9 @@ export const Projects = () => {
                   />
                   {active ? (
                     <>
-                      <span className="text-lg tracking-[-0.025em]">Explore this build</span>
+                      <span className="text-lg tracking-[-0.025em]">
+                        <RollText text="Explore this build" hover />
+                      </span>
                       <span className="flex items-center gap-3">
                         <ArrowUpRight className="size-5" style={{ color: accent.background }} aria-hidden="true" />
                       </span>
@@ -346,8 +350,8 @@ export const Projects = () => {
                             data-magnetic
                             data-signal
                             data-signal-color={accent.background}
-                            className="group/cta inline-flex min-h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full border border-current/60 pl-5 pr-4 font-semibold leading-none transition-colors duration-200 hover:border-foreground hover:bg-foreground hover:text-background focus-visible:bg-foreground focus-visible:text-background motion-reduce:transition-none">
-                            Explore the build
+                            className="group/cta inline-flex min-h-12 shrink-0 items-center gap-2.5 whitespace-nowrap font-semibold leading-none">
+                            <RollText text="Explore the build" hover />
                             <ArrowUpRight
                               className="size-4 transition-transform duration-200 group-hover/cta:rotate-45 group-focus-visible/cta:rotate-45 motion-reduce:transition-none"
                               aria-hidden="true"
@@ -360,7 +364,7 @@ export const Projects = () => {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap px-1 font-semibold text-foreground/80 transition-colors hover:text-foreground">
-                              <GitHubOutline className="size-4" aria-hidden="true" /> Source
+                              <GitHubOutline className="size-4" aria-hidden="true" /> <RollText text="Source" hover />
                             </a>
                           )}
                         </div>
