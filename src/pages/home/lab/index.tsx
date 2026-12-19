@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 
 import { Link } from '@/components/common/link';
+import { RollText } from '@/components/motion/roll-text';
 
 // Findafew's build, stage by stage: the motion version's build section, read instead of watched. Every figure is
 // from its accessible description in data/cinematic/home-copy.
@@ -113,14 +114,14 @@ export const Lab = () => (
         <p className="max-w-3xl font-display text-2xl uppercase leading-tight md:text-4xl">
           Live at{' '}
           <a href="https://findafew.today" target="_blank" rel="noopener" className="reactive-link">
-            findafew.today
+            <RollText text="findafew.today" hover />
           </a>
         </p>
         <Link
           to="/projects/findafew"
           unstyled
-          className="reactive-link group inline-flex min-h-12 items-center gap-2 justify-self-start border-b border-current/50 font-medium hover:border-current">
-          How I built Findafew
+          className="reactive-link group inline-flex min-h-12 shrink-0 items-center gap-2 justify-self-start whitespace-nowrap border-b border-current/50 font-medium hover:border-current">
+          <RollText text="How I built Findafew" hover />
           <ArrowUpRight className="size-4 transition-transform duration-200 group-hover:rotate-45" aria-hidden="true" />
         </Link>
       </div>

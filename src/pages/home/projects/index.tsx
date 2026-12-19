@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { EvidenceMagnifier } from '@/components/common/canvas-effects';
 import { Link } from '@/components/common/link';
 import { GitHubOutline } from '@/components/icons/lucide-brands';
+import { RollText } from '@/components/motion/roll-text';
 import { reelHeading } from '@/data/cinematic/home-copy';
 import { getResponsiveImageSrcSet, projectSummaries, type ProjectSummary } from '@/data/project-summaries';
 import { useTheme } from '@/hooks/theme.store';
@@ -121,8 +122,13 @@ export const Projects = () => {
                   type="button"
                   aria-expanded={active}
                   aria-controls={panelId}
-                  aria-label={`${String(index + 1).padStart(2, '0')} ${project.title}`}
-                  onClick={() => setActiveIndex(index)}
+                  aria-label={
+                    active
+                      ? `Explore this build: ${project.title} case study`
+                      : `${String(index + 1).padStart(2, '0')} ${project.title}`
+                  }
+                  // The open row's arrow points on to the build, as the wide layout's open panel does.
+                  onClick={() => (active ? navigate(`/projects/${project.slug}`) : setActiveIndex(index))}
                   onKeyDown={(event) => {
                     if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
                       event.preventDefault();
@@ -194,13 +200,14 @@ export const Projects = () => {
                           </li>
                         ))}
                       </ul>
-                      <div className="relative z-20 mt-6 grid grid-cols-[1fr_auto] border-y border-current/25">
+                      <div className="relative z-20 mt-6 grid grid-cols-[1fr_auto]">
                         <Link
                           to={`/projects/${project.slug}`}
                           unstyled
                           tabIndex={active ? 0 : -1}
-                          className="flex min-h-14 items-center justify-between gap-3 pr-4 font-bold">
-                          Explore the build <ArrowUpRight className="size-4" aria-hidden="true" />
+                          className="inline-flex min-h-14 items-center gap-2 whitespace-nowrap pr-4 font-semibold">
+                          <RollText text="Explore the build" hover />
+                          <ArrowUpRight className="size-4" aria-hidden="true" />
                         </Link>
                         {getPublicRepository(project) && (
                           <a
@@ -209,7 +216,7 @@ export const Projects = () => {
                             rel="noopener noreferrer"
                             aria-label={`${project.title} source code`}
                             tabIndex={active ? 0 : -1}
-                            className="flex size-14 items-center justify-center border-l border-current/25">
+                            className="flex size-14 items-center justify-center">
                             <GitHubOutline className="size-5" aria-hidden="true" />
                           </a>
                         )}
@@ -281,7 +288,9 @@ export const Projects = () => {
                   />
                   {active ? (
                     <>
-                      <span className="text-lg tracking-[-0.025em]">Explore this build</span>
+                      <span className="text-lg tracking-[-0.025em]">
+                        <RollText text="Explore this build" hover />
+                      </span>
                       <span className="flex items-center gap-3">
                         <ArrowUpRight className="size-5" style={{ color: accent.background }} aria-hidden="true" />
                       </span>
@@ -333,7 +342,7 @@ export const Projects = () => {
                             </li>
                           ))}
                         </ul>
-                        <div className="relative z-20 mt-7 flex flex-wrap gap-3">
+                        <div className="relative z-20 mt-7 flex flex-wrap items-center gap-x-4 gap-y-3">
                           <Link
                             to={`/projects/${project.slug}`}
                             unstyled
@@ -341,8 +350,12 @@ export const Projects = () => {
                             data-magnetic
                             data-signal
                             data-signal-color={accent.background}
-                            className="inline-flex min-h-12 items-center gap-2 rounded-full border-2 border-current px-5 font-bold transition-transform hover:-translate-y-1">
-                            Explore the build <ArrowUpRight className="size-4" aria-hidden="true" />
+                            className="group/cta inline-flex min-h-12 shrink-0 items-center gap-2.5 whitespace-nowrap font-semibold leading-none">
+                            <RollText text="Explore the build" hover />
+                            <ArrowUpRight
+                              className="size-4 transition-transform duration-200 group-hover/cta:rotate-45 group-focus-visible/cta:rotate-45 motion-reduce:transition-none"
+                              aria-hidden="true"
+                            />
                           </Link>
                           {getPublicRepository(project) && (
                             <a
@@ -350,8 +363,8 @@ export const Projects = () => {
                               data-cursor="Source"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex min-h-12 items-center gap-2 px-3 font-bold">
-                              <GitHubOutline className="size-4" aria-hidden="true" /> Source
+                              className="inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap px-1 font-semibold text-foreground/80 transition-colors hover:text-foreground">
+                              <GitHubOutline className="size-4" aria-hidden="true" /> <RollText text="Source" hover />
                             </a>
                           )}
                         </div>

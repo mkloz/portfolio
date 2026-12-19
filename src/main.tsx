@@ -1,4 +1,5 @@
 import './styles/style.css';
+import './styles/letter-roll.css';
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';

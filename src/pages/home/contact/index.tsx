@@ -1,15 +1,16 @@
 import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
+import { cn } from '@/lib/utils';
 
 const CLOSING_WORDS = footer.heading.split(' ');
 
 export const Contact = () => {
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'fallback'>('idle');
   const copyTimerRef = useRef<number | undefined>(undefined);
-  const [emailName, emailDomain] = footer.email.split('@');
 
   useEffect(() => () => window.clearTimeout(copyTimerRef.current), []);
 
@@ -41,34 +42,47 @@ export const Contact = () => {
             ))}
           </h2>
 
-          <div className="grid gap-6 border-t border-current/30 pt-6 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-2">
+          {/* On a phone the details sit in a hairline grid like the email row below: number and city on one row,
+              the four links as two by two cells. From the small tablet up they are two plain lists. */}
+          <div className="grid gap-8 border-t border-current/30 pt-6 sm:grid-cols-2 sm:gap-6 lg:col-span-4 lg:grid-cols-2">
             <div>
               <h3 className="text-sm text-muted-foreground">Reach me</h3>
-              <ul className="mt-3 space-y-1 text-base">
-                <li>
+              <ul className="mt-3 grid grid-cols-2 border-y border-current/25 text-base sm:block sm:space-y-1 sm:border-0">
+                <li className="min-w-0 border-r border-current/25 pr-4 sm:border-0 sm:pr-0">
                   <a
                     href={footer.phoneHref}
-                    className="reactive-link inline-flex min-h-11 items-center whitespace-nowrap">
-                    {footer.phone}
+                    className="reactive-link flex min-h-14 items-center whitespace-nowrap sm:inline-flex sm:min-h-11">
+                    <RollText text={footer.phone} hover />
                   </a>
                 </li>
-                <li className="flex min-h-11 items-center text-foreground/70">{footer.location}</li>
+                <li className="flex min-h-14 min-w-0 items-center pl-4 text-foreground/70 sm:min-h-11 sm:pl-0">
+                  {footer.location}
+                </li>
               </ul>
             </div>
             <div>
               <h3 className="text-sm text-muted-foreground">Elsewhere</h3>
-              <ul className="mt-3 space-y-1 text-base">
-                {footer.elsewhere.map(([label, href]) => (
-                  <li key={href}>
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="reactive-link inline-flex min-h-11 items-center text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground">
-                      {label}
-                    </a>
-                  </li>
-                ))}
+              <ul className="mt-3 grid grid-cols-2 border-t border-current/25 text-base sm:block sm:space-y-1 sm:border-0">
+                {footer.elsewhere.map(([label, href], index) => {
+                  const name = label.replace(/\s*↗$/, '');
+                  return (
+                    <li
+                      key={href}
+                      className={cn(
+                        'min-w-0 border-b border-current/25 sm:border-0 sm:p-0',
+                        index % 2 === 0 ? 'border-r pr-4' : 'pl-4'
+                      )}>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="reactive-link flex min-h-14 items-center justify-between gap-2 text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground sm:inline-flex sm:min-h-11 sm:justify-start sm:gap-[0.3em]">
+                        <RollText text={name} hover />
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -81,7 +95,7 @@ export const Contact = () => {
             data-signal
             className="group/email flex min-h-16 min-w-0 items-center justify-between gap-5 overflow-hidden py-3 pr-5 sm:min-h-20 sm:py-4 md:min-h-32 md:py-5 md:pr-8">
             <span className="contact-email min-w-0 whitespace-nowrap">
-              {emailName}@{emailDomain}
+              <RollText text={footer.email} hover />
             </span>
             <ArrowUpRight
               className="hidden size-10 shrink-0 stroke-[1.25] transition-transform duration-300 group-hover/email:rotate-45 group-focus-visible/email:rotate-45 sm:block"
@@ -100,7 +114,7 @@ export const Contact = () => {
             className="copy-email-control flex min-h-14 min-w-40 items-center justify-center gap-2 border-t border-current/40 bg-foreground px-5 font-medium text-background sm:min-h-16 md:min-h-full md:border-l md:border-t-0"
             aria-live="polite">
             {copyStatus === 'idle' ? <Copy aria-hidden="true" /> : <Check aria-hidden="true" />}
-            {copyLabel}
+            <RollText text={copyLabel} hover />
           </button>
         </div>
       </div>
@@ -112,7 +126,7 @@ export const Contact = () => {
           <a
             href="#hero"
             className="group inline-flex min-h-11 items-center gap-2 justify-self-end text-foreground/80 hover:text-foreground">
-            Back to the top
+            <RollText text="Back to the top" hover />
             <ArrowUpRight
               className="size-4 -rotate-45 transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none"
               aria-hidden="true"

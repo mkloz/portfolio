@@ -31,7 +31,8 @@ export function useLoaderHandoff({ loader, showLoader, measure, invalidate, onDo
   return {
     /** Where the hero's intro is: held, playing from a time, or settled. */
     heroIntro: () => intro.current,
-    destination: () => destination.current ?? resolve(),
+    // Measured again each time the loader asks (as it opens and as it flies), so it lands where the page is now.
+    destination: () => resolve(),
     /** Load what the landing needs; returns how to cancel, or nothing when the loader does not show. */
     start: () =>
       showLoader

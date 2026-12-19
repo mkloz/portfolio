@@ -7,6 +7,12 @@
   color: #f2f2f2;
   font: 16px/1.5 var(--process-text);
 }
+/* The build is a diagram in motion, so none of it selects: the summary read to screen readers gives its words. */
+[data-experience='cinematic'] .cin-process,
+[data-experience='cinematic'] .cin-process .selection-copy {
+  -webkit-user-select: none;
+  user-select: none;
+}
 :where([data-experience='cinematic'] .cin-process *) {
   position: absolute;
   box-sizing: border-box;

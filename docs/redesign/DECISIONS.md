@@ -4,6 +4,53 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 19 Dec 2026 (evening): Buttons without outlines, one hover for both
+
+| Decision | Reason | Source |
+|---|---|---|
+| The simple version keeps its separation lines. A pass that took most of them out was undone; only the outlines round buttons went, and the phone tab cells lost their dividers while the desktop tab lists kept their row lines. | "Most of it was valid." | User |
+| No button has an outline: not the player's controls, the step toggles, the Explore the build pill, the GitHub cell, the lightbox's zoom, close and arrows, or the home button (now a black disc that turns white under the pointer). The big play mark is a filled white disc. The outline that boxed buttons and links under the pointer, and the corner brackets drawn round the nearest one, are gone; the side rail's labels still answer the pointer and a click still sends its ripple. Pictures keep their thin frames, which mark where a dark screenshot ends. | "I especially [mean] those buttons with borders." | User request |
+| Both versions' links and buttons share the letter step: each letter rolls up out of its line and the copy below takes its place, one after another. The roll's styles now live beside the global stylesheet. Its letters are hidden from assistive technology and the whole copy over them is the text that is read, selected and copied, so a rolled label needs no separate name. The simple version's hover underline and nudge are gone. | "Text hover effect should be the same for both versions (text steps)." | User request |
+
+## 19 Dec 2026 (late afternoon): A blade for the portrait, headings that stay, a row that opens, contacts in a grid
+
+| Decision | Reason | Source |
+|---|---|---|
+| The simple version's particle portrait is cut, not pushed. A stroke faster than about 1.1 px per ms leaves a thin white blade that tapers as it fades, and cuts the portrait along its line just behind the blade. The two halves part (about 3.4% of the portrait's width each way, 10 to 22 px), turn slightly apart so the cut opens wider where the blade left, and are carried a little along the blade. The fresh edge flashes white, and a few dots fly from where the blade crosses the figure and fall. After about 0.6 s the halves knit back over 0.7 s. A stroke that stops short opens only as far as it went, closing over 90 px like a crack. A curving stroke becomes a chain of straight cuts. A slow hover does nothing. On a phone, a finger that moves off at once slices. Reduced motion keeps it still. | "Slice the image rather than push particles away, like Fruit Ninja." | User request |
+| Pressing and holding brings back the old push: the particles part around the pointer and swirl, split into greys near it, with the dashed ring, following a drag; on release they spring home, and a short click pushes for 0.22 s. On a phone a finger that stays 0.16 s pushes. This replaces the gather. | "On click hold it should have the old effect." | User request |
+| On a project page, "What it does" and "How I built it" stay in view beside their lists in the two-column layout, 112 px from the top, clear of the home button (39 to 83 px). On a phone they sit above their lists as before. | Asked for. | User request |
+| In the phone layout's project list, tapping the open row (white, with the arrow turned to point on) opens the project, as the open panel does in the wide layout; its name says so. | Tapping it did nothing. | User report |
+| On a phone the contact details sit in a hairline grid like the email row under them: the number and the city on one row, the four links as two by two cells with their arrows at the cells' edge. From the small tablet up they are the two lists they were. The arrows are no longer part of the links' names. | The single loose column ran to six spaced lines. | User request |
+
+## 19 Dec 2026 (afternoon, selection): Selected text reads as one even block
+
+| Decision | Reason | Source |
+|---|---|---|
+| Text split into pieces for an animation (the link and button labels' letter roll, the name in the hero, the project descriptions' word-by-word reveal) draws its pieces from an attribute, and holds its text once, in a whole copy laid over the pieces, unseen. A selection highlights that copy as one block per line, and copying gives the words as written. The copy of a description only highlights once all its words have come in; the name's only while its letters are at rest. | Each piece was highlighted on its own. With the film scaled to the window, the edges fell between pixels and left a seam at every word or letter. | User report |
+| In the animated version the scenes do not select: the build's diagrams, matching panel and stage titles, the counters, the MK marks and the pictures. What does select is what a visitor reads: names, descriptions, years, links and contact details. | Their highlight boxes broke up the scenes. Screen readers already get their words in full from the summaries. | User report |
+| The project titles and years dim by colour, not transparency. | A transparent year or title also dimmed its highlight. | User report |
+| The test of the hero's Projects link waits for the menu to show before focusing it. | Since the page takes over at the last landing, the menu fades in just after the loader leaves, and an unseen link does not take focus. | Test |
+
+## 19 Dec 2026 (afternoon, later): Smooth landings everywhere, one MK, a calm hover, buttons that hold
+
+| Decision | Reason | Source |
+|---|---|---|
+| The page takes over when the last card is down (1.86 s into the flight), not when the middle one lands: its own picture and MK appear at that moment, the loader's MK and side cards go in the same frame, and the middle card dissolves over 0.2 s into the identical picture beneath. The black is gone by then (from 0.6 s, over 1.2 s). | Two MKs showed layered for a moment: the page's mark, which drifts with the pointer, was already showing under the loader's. | User report |
+| A load in the middle of the page lands on what is there. In Selected work the cards land on the row in view, in its own grey picture and crop (the hidden row stacked behind it had been chosen before, with another project's colour picture). Where nothing on the page matches a card (the build stages, the skills, the footer's portrait in points) the cards gather towards it at a card's size and fade on the way. The flat box that used to sit over the build stages is gone. | "There is no smooth transition for other sections." | User report |
+| Where the loader lands is measured again as it opens and as it flies, so it goes where the page is at that moment. | Measurements taken before the first paint were stale. | Bug |
+| The project-picture hover is calm: the print lifts and comes up in colour as before, but the cloth only stirs (at most about 1.5% of the width, following a smoothed pointer speed, easing in and out); the next picture waits for the last to lie flat instead of the last one snapping flat. | The user's recording showed the picture lurching sideways out of its frame. | User report |
+| Buttons never wrap: "Explore the build" is one line, with a 1 px outline that fills on hover and an arrow that turns; every call to action keeps its words on one line. | It broke onto two lines where its column was narrow. | User report |
+
+## 19 Dec 2026 (afternoon): The reference loader's cloth, one to one; no box at the end; new preview and icons
+
+| Decision | Reason | Source |
+|---|---|---|
+| The loader's pictures now deform as surya-aditya.com's do, read from its own shaders and timing: sliding out, a card bows sideways along its height (`sin(πy)`, 14% of its width at most, a hump over the reveal), its picture settling from 8% closer, from three quarters of its size and 65% of its width nearer the middle, opening from its centre, easeOutExpo over 1.3 s, 60 ms per step out; in flight, a card billows forward along its path like a sail (13% of its width in the middle, 28% towards the viewer for the light) with a ripple along its trailing half, the amount `sin²` of the flight, flat over the last fifth, less on a short hop; every card flies to the landing over 1.5 s (easeInOutExpo), the middle first, 60 ms per step out. Light from the upper left with a sheen; drawn flat (no perspective), 24 × 32 cells. | The user asked for the deformation captured and recreated one to one. The constants are the reference's; the row's size, spacing and pictures stay ours. | User request, with surya-aditya.com |
+| The side cards were never drawn as cloth: their picture address (relative) was compared with the image's (absolute), so they always fell back to flat DOM cards. Fixed. | Found while filming the loader. | Bug |
+| The loader no longer opens a window on four panels with rounded corner masks. The black fades while the cards are in the air (from 0.75 s into the flight, over 1.5 s); the landing spot stays black until the middle card is on it; the side cards go once the last one lands; the middle card and the MK mark then dissolve into the page's own picture and mark, which sit exactly under them. The page is no longer zoomed at the hand-off. | The user found the four-sided opening poor and asked for a whole-box reveal or a smooth hand-off into the page element; the smooth one is taken. | User request |
+| The project-picture hover keeps its look on the new sheet: its billow is scaled up by 1.5 to match the old amount, and it alone keeps the gentle perspective. | The hover was approved as it was. | Keeps the approved hover |
+| Link preview: `social-card.jpg` (1200 × 630): the name in Anton, "Software engineer / Manchester, UK", the MK mark, and the Manchester photo as a card, black with still grain; a new file name so platforms fetch it again. Icons: MK in Archivo Black, stretched as the loader's mark, white on black, at 64 (favicon), 180 (Apple), 192 and 512 (manifest, maskable); `logo.png` likewise. Manifest colours black. | The user asked for the preview and logo to match the site. | User request |
+
 ## 19 Dec 2026: Polish before shipping, and the Manchester photo
 
 | Decision | Reason | Source |

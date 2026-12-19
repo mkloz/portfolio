@@ -1,10 +1,12 @@
 /**
- * Sheets: pictures drawn as cloth in WebGL. Each picture is a finely divided sheet whose middle runs ahead of its
- * edges along the way it moves, with a wave travelling down its trailing half; the folds are lit, so the bend
- * reads as a surface and not a warp. A sheet at rest is drawn flat and matches the picture the page shows.
+ * Sheets: pictures drawn as cloth in WebGL, after the loader on surya-aditya.com. A card that slides out bows
+ * sideways along its height; a card in flight billows forward along its path like a sail, its middle ahead of its
+ * edges, with a ripple running along its trailing half. Both are lit from the upper left, so the bend reads as a
+ * surface and not a warp. A sheet at rest is drawn flat and matches the picture the page shows.
  */
 
-const GRID = 28;
+const COLUMNS = 24;
+const ROWS = 32;
 
 const VERTEX = `#version 300 es
 precision highp float;
@@ -12,45 +14,54 @@ in vec2 aUv;
 uniform vec4 uRect;
 uniform vec2 uView;
 uniform vec4 uCloth;
+uniform vec3 uReveal;
 uniform vec4 uLift;
+uniform float uDepth;
 out vec2 vUv;
 out vec3 vNormal;
 const float PI = 3.14159265;
 
-// A point of the sheet around its centre, in CSS pixels, y down; z comes towards the viewer.
-vec3 drape(vec2 p) {
-  vec3 q = vec3((p.x - 0.5) * uRect.z, (p.y - 0.5) * uRect.w, 0.0);
-  float amount = uCloth.z;
-  if (amount > 0.0001) {
+// A point of the sheet around its centre, in CSS pixels, y down; z comes towards the viewer and only lights it.
+vec3 sheet(vec2 p) {
+  vec3 rest = vec3((p.x - 0.5) * uRect.z, (p.y - 0.5) * uRect.w, 0.0);
+  // Sliding out: the middle of its height runs ahead, sideways.
+  float bend = uReveal.y * sin(p.y * PI);
+  rest.x += uReveal.z * bend * uRect.z * 0.14;
+  rest.z = bend * uRect.z * 0.06;
+  // In flight: a billow forward along the path, widest in the middle, and a ripple along the trailing half.
+  if (uCloth.z >= 0.0001) {
     vec2 flow = uCloth.xy;
-    vec2 side = vec2(-flow.y, flow.x);
-    float length_ = max(dot(abs(flow), uRect.zw), 1.0);
-    float width_ = max(dot(abs(side), uRect.zw), 1.0);
-    float along = clamp(dot(q.xy, flow) / length_ + 0.5, 0.0, 1.0);
-    float across = dot(q.xy, side) / width_;
-    float belly = cos(across * PI);
-    float sail = belly * (0.3 + 0.7 * sin(along * PI));
-    float tail = 1.0 - smoothstep(0.05, 0.85, along);
-    float wave = sin(along * 2.0 * PI - uCloth.w + across * 1.3) * tail * belly;
-    q.xy += flow * amount * length_ * (sail * 0.2 + wave * 0.035);
-    q.z += amount * length_ * (sail * 0.38 + wave * 0.09);
+    vec2 crossFlow = vec2(-flow.y, flow.x);
+    float span = max(dot(abs(flow), uRect.zw), 0.001);
+    float crossSpan = max(dot(abs(crossFlow), uRect.zw), 0.001);
+    float along = clamp(dot(rest.xy, flow) / span + 0.5, 0.0, 1.0);
+    float across = dot(rest.xy, crossFlow) / crossSpan;
+    float widthWave = cos(across * PI);
+    float billow = widthWave * (0.35 + 0.65 * sin(along * PI));
+    float trailing = 1.0 - smoothstep(0.1, 0.9, along);
+    float ripple = sin(along * 2.0 * PI - uCloth.w + across * 1.2) * trailing * widthWave;
+    rest.xy += flow * uCloth.z * uRect.z * (billow * 0.13 + ripple * 0.022);
+    rest.z += uCloth.z * uRect.z * (billow * 0.28 + ripple * 0.07);
   }
   // A lifted sheet: a soft dome under the pointer, for the pictures that answer it.
   if (uLift.x > 0.0001) {
     vec2 d = (p - uLift.yz) * vec2(uRect.z / max(uRect.w, 1.0), 1.0);
-    q.z += uLift.x * uRect.w * 0.12 * exp(-dot(d, d) * 4.0);
+    rest.z += uLift.x * uRect.w * 0.12 * exp(-dot(d, d) * 4.0);
   }
-  return q;
+  return rest;
 }
 
 void main() {
   vUv = aUv;
-  vec3 q = drape(aUv);
-  vec3 dx = drape(aUv + vec2(0.002, 0.0)) - q;
-  vec3 dy = drape(aUv + vec2(0.0, 0.002)) - q;
-  vNormal = normalize(cross(dx, dy));
-  // A gentle perspective, so the part that comes forward also grows.
-  float near = 1400.0 / (1400.0 - q.z);
+  vNormal = vec3(0.0, 0.0, 1.0);
+  vec3 q = sheet(aUv);
+  if (max(max(uReveal.y, uCloth.z), uLift.x) >= 0.0001) {
+    vec3 dx = sheet(aUv + vec2(0.001, 0.0)) - q;
+    vec3 dy = sheet(aUv + vec2(0.0, 0.001)) - q;
+    vNormal = normalize(cross(dx, dy));
+  }
+  // Flat on the page; a lifted picture alone gets a gentle perspective, so the part that comes forward grows.
+  float near = uDepth > 0.0 ? uDepth / (uDepth - q.z) : 1.0;
   vec2 pixel = uRect.xy + uRect.zw * 0.5 + q.xy * near;
   gl_Position = vec4(pixel.x / uView.x * 2.0 - 1.0, 1.0 - pixel.y / uView.y * 2.0, 0.0, 1.0);
 }`;
@@ -65,6 +76,10 @@ uniform vec4 uRect;
 uniform vec4 uBack;
 uniform vec4 uLook;
 uniform vec4 uOpen;
+uniform vec4 uCloth;
+uniform vec3 uReveal;
+uniform vec4 uLift;
+uniform float uMedia;
 uniform float uOpacity;
 out vec4 outColor;
 
@@ -80,15 +95,18 @@ vec3 reelTone(vec3 c) {
 void main() {
   // The card opens from its middle, across or down.
   float reach = abs((uOpen.y < 0.5 ? vUv.x : vUv.y) - 0.5) * 2.0;
-  float open = 1.0 - smoothstep(uOpen.x - 0.004, uOpen.x, reach);
+  float feather = max(fwidth(reach), 0.003);
+  float open = 1.0 - smoothstep(uOpen.x - feather, uOpen.x + feather, reach);
   if (uOpen.x >= 1.0) open = 1.0;
+  if (uOpen.x <= 0.0) open = 0.0;
   // Rounded corners, radius uOpen.z in pixels.
   vec2 pixel = vUv * uRect.zw;
   vec2 corner = max(abs(pixel - uRect.zw * 0.5) - (uRect.zw * 0.5 - uOpen.z), 0.0);
   float round_ = 1.0 - smoothstep(uOpen.z - 0.75, uOpen.z + 0.25, length(corner));
   if (uOpen.z <= 0.0) round_ = 1.0;
 
-  vec2 uv = uCrop.xy + vUv * uCrop.zw;
+  // The picture sits a little closer while the card slides out, and settles to its own crop.
+  vec2 uv = uCrop.xy + ((vUv - 0.5) / uMedia + 0.5) * uCrop.zw;
   vec4 picture = vec4(0.0);
   if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) picture = texture(uTexture, uv);
   vec3 c = picture.a > 0.0 ? picture.rgb / picture.a : vec3(0.0);
@@ -103,14 +121,14 @@ void main() {
   float edge = min(min(pixel.x, uRect.z - pixel.x), min(pixel.y, uRect.w - pixel.y));
   rgb = mix(rgb, vec3(1.0), 0.11 * uLook.z * (1.0 - step(1.0, edge)));
 
-  // Light from the upper left: flat stays as it was, folds turn towards or away from it.
-  vec3 light = normalize(vec3(-0.35, -0.45, 1.0));
-  float flat_ = light.z;
-  float diffuse = max(dot(normalize(vNormal), light), 0.0);
-  float shade = (0.3 + 0.7 * diffuse) / (0.3 + 0.7 * flat_);
+  // Light from the upper left: a flat sheet stays as it was, folds turn towards or away from it, with a sheen.
+  vec3 normal = normalize(vNormal);
+  vec3 light = normalize(vec3(-0.25, -0.35, 1.0));
   vec3 halfway = normalize(light + vec3(0.0, 0.0, 1.0));
-  float sheen = pow(max(dot(normalize(vNormal), halfway), 0.0), 28.0) - pow(halfway.z, 28.0);
-  rgb = rgb * shade + sheen * 0.05;
+  float diffuse = max(dot(normal, light), 0.0);
+  float sheen = pow(max(dot(normal, halfway), 0.0), 24.0) - pow(halfway.z, 24.0);
+  float shade = (0.32 + 0.68 * diffuse) / (0.32 + 0.68 * light.z) + sheen * (uReveal.y * 0.12 + uCloth.z * 0.04 + uLift.x * 0.05);
+  rgb *= shade;
 
   float a = alpha * open * round_ * uOpacity;
   outColor = vec4(rgb * a, a);
@@ -126,7 +144,7 @@ export interface Sheet {
   readonly height: number;
   /** Where the sheet's corners fall in the picture: offset and size in the picture's own 0..1. */
   readonly crop: readonly [number, number, number, number];
-  /** The way it moves (unit vector), how much it bends (0..1), and where the wave is. */
+  /** In flight: the way it moves (unit vector, y down), how much it billows (0..1), and the ripple's angle. */
   readonly flow: readonly [number, number];
   readonly bend: number;
   readonly phase: number;
@@ -141,10 +159,17 @@ export interface Sheet {
   readonly open?: number;
   readonly openDown?: boolean;
   readonly radius?: number;
+  /** Sliding out: how far its height bows (0..1), and which way (-1 left, 1 right). */
+  readonly curve?: number;
+  readonly direction?: number;
+  /** How much closer the picture sits inside the card: 1 is its own crop. */
+  readonly media?: number;
   /** A dome under the pointer: height 0..1 and its place on the sheet, 0..1 across and down. */
   readonly lift?: number;
   readonly liftAt?: readonly [number, number];
   readonly saturate?: number;
+  /** Viewing distance in CSS pixels for a perspective; flat when left out. */
+  readonly depth?: number;
 }
 
 export interface SheetRenderer {
@@ -159,12 +184,15 @@ const UNIFORMS = [
   'uRect',
   'uView',
   'uCloth',
+  'uReveal',
   'uLift',
+  'uDepth',
   'uTexture',
   'uCrop',
   'uBack',
   'uLook',
   'uOpen',
+  'uMedia',
   'uOpacity'
 ] as const;
 
@@ -196,14 +224,14 @@ export function createSheetRenderer(): SheetRenderer | null {
   gl.deleteShader(fragment);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
 
-  // One grid, drawn as triangles, shared by every sheet.
+  // One grid, 24 by 32 cells, drawn as triangles and shared by every sheet.
   const points: number[] = [];
-  for (let y = 0; y <= GRID; y++) for (let x = 0; x <= GRID; x++) points.push(x / GRID, y / GRID);
+  for (let y = 0; y <= ROWS; y++) for (let x = 0; x <= COLUMNS; x++) points.push(x / COLUMNS, y / ROWS);
   const indices: number[] = [];
-  for (let y = 0; y < GRID; y++) {
-    for (let x = 0; x < GRID; x++) {
-      const i = y * (GRID + 1) + x;
-      indices.push(i, i + 1, i + GRID + 1, i + 1, i + GRID + 2, i + GRID + 1);
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLUMNS; x++) {
+      const i = y * (COLUMNS + 1) + x;
+      indices.push(i, i + 1, i + COLUMNS + 1, i + 1, i + COLUMNS + 2, i + COLUMNS + 1);
     }
   }
   const vao = gl.createVertexArray();
@@ -273,11 +301,14 @@ export function createSheetRenderer(): SheetRenderer | null {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.uniform4f(uniforms.uRect, sheet.x, sheet.y, sheet.width, sheet.height);
         gl.uniform4f(uniforms.uCloth, sheet.flow[0], sheet.flow[1], sheet.bend, sheet.phase);
+        gl.uniform3f(uniforms.uReveal, 0, sheet.curve ?? 0, sheet.direction ?? 0);
         gl.uniform4f(uniforms.uLift, sheet.lift ?? 0, sheet.liftAt?.[0] ?? 0.5, sheet.liftAt?.[1] ?? 0.5, 0);
+        gl.uniform1f(uniforms.uDepth, sheet.depth ?? 0);
         gl.uniform4f(uniforms.uCrop, ...sheet.crop);
         gl.uniform4f(uniforms.uBack, ...(sheet.back ?? ([0, 0, 0, 0] as const)));
         gl.uniform4f(uniforms.uLook, sheet.tone, sheet.pictureOpacity ?? 1, sheet.outline ?? 0, sheet.saturate ?? 0);
         gl.uniform4f(uniforms.uOpen, sheet.open ?? 1, sheet.openDown ? 1 : 0, sheet.radius ?? 0, 0);
+        gl.uniform1f(uniforms.uMedia, sheet.media ?? 1);
         gl.uniform1f(uniforms.uOpacity, sheet.opacity);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       }
@@ -294,6 +325,30 @@ export function createSheetRenderer(): SheetRenderer | null {
       canvas.remove();
     }
   };
+}
+
+/** How far round the ripple turns over a whole flight: five eighths of a turn. */
+const RIPPLE_TURN = 3.9269908;
+
+/**
+ * A card's cloth on a flight from one place to another, as the reference times it: it billows in and out once
+ * (sin² of the flight), lies flat over the last fifth of the eased path, and billows less on a short hop than on a
+ * trip of its own height or more. The ripple's angle runs with the flight.
+ */
+export function flightCloth(
+  progress: number,
+  eased: number,
+  dx: number,
+  dy: number,
+  height: number
+): { flow: [number, number]; bend: number; phase: number } {
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 0.001 || progress <= 0 || progress >= 1)
+    return { flow: [0, 1], bend: 0, phase: progress * RIPPLE_TURN };
+  const settle = Math.min(1, Math.max(0, (eased - 0.8) / 0.2));
+  const bend =
+    Math.sin(Math.PI * progress) ** 2 * (1 - settle * settle * (3 - 2 * settle)) * Math.min(1, distance / height);
+  return { flow: [dx / distance, dy / distance], bend, phase: progress * RIPPLE_TURN };
 }
 
 /** Follows a picture's motion and turns it into a bend: direction, amount and the wave's place. */

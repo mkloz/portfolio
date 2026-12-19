@@ -1,5 +1,4 @@
 import '@/assets/cinematic/fonts/runtime.css';
-import '../letter-roll.css';
 import './home.css';
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
@@ -27,7 +26,12 @@ import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry, when
 import { useFilmLoop } from './film-loop';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
-import { resolveLoaderDestination, restingHomeScroll } from './loader/destination';
+import {
+  focusedLoaderReelTarget,
+  type ReelTarget,
+  resolveLoaderDestination,
+  restingHomeScroll
+} from './loader/destination';
 import { Loader, type LoaderHandle } from './loader/loader';
 import { restoreHomeScroll } from './loader/scroll-restore';
 import { useLoaderHandoff } from './loader/use-loader-handoff';
@@ -147,6 +151,23 @@ export function CinematicHome({
     return box ? loaderRect(box, 0) : undefined;
   };
 
+  // The reel's pictures as they stand: the loader lands on the one nearest the middle, cropped as the page crops it.
+  const reelTargets = (): ReelTarget[] =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="cinematic-reel-image-"]'))
+      // Rows waiting off stage are laid out where the focused one is, but hidden: skip them.
+      .filter((element) => element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
+      .map((element) => {
+        const index = Number(element.dataset.testid?.split('-').pop());
+        return {
+          rect: loaderRect(element.getBoundingClientRect(), 0),
+          // The row's own picture, as it shows until it is pointed at.
+          image: cinematicImages.reel[(index - 1) * 2],
+          color: false,
+          focus: [0.5, 0] as const
+        };
+      })
+      .filter((target) => Boolean(target.image));
+
   // Where the loader lands, with the hero painted at the given point of its intro.
   const measureDestination = (heroIntro: HeroIntro) => {
     const units = homeScrollUnits(window.scrollY, 0);
@@ -158,6 +179,7 @@ export function CinematicHome({
       scene: frame.T,
       geometry: geometry.current,
       hero: boxes ? { rect: loaderRect(boxes.portrait, 2 * scale), mark: loaderRect(boxes.mark, 0) } : undefined,
+      reel: focusedLoaderReelTarget(reelTargets(), innerHeight),
       projectMark: projectMarkRect()
     });
   };

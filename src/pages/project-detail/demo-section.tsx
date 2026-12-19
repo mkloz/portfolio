@@ -14,6 +14,7 @@ import {
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+import { RollText } from '@/components/motion/roll-text';
 import { getSmallImageSrc } from '@/data/project-summaries';
 import type { Project } from '@/data/projects';
 import type { Demo } from '@/data/projects';
@@ -247,7 +248,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                       aria-pressed={activeDemo === index}
                       aria-busy={pendingDemoIndex === index}
                       className={cn(
-                        'reactive-tab flex min-h-14 min-w-[6.5rem] flex-1 snap-start items-center justify-center gap-2 border-r border-current/25 px-2 text-left text-sm font-bold capitalize last:border-r-0 sm:min-w-[7rem] lg:min-h-16 lg:min-w-0 lg:justify-start lg:gap-3 lg:border-b lg:border-r-0 lg:px-3 lg:text-base lg:last:border-b-0',
+                        'reactive-tab flex min-h-14 min-w-[6.5rem] flex-1 snap-start items-center justify-center gap-2 px-2 text-left text-sm font-bold capitalize sm:min-w-[7rem] lg:min-h-16 lg:min-w-0 lg:justify-start lg:gap-3 lg:border-b lg:border-current/25 lg:px-3 lg:text-base lg:last:border-b-0',
                         activeDemo === index && 'bg-foreground text-background'
                       )}>
                       {pendingDemoIndex === index ? (
@@ -281,10 +282,10 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  'group flex min-h-14 items-center justify-between gap-4 border-t border-current/25 px-4 font-bold',
+                  'group flex min-h-14 items-center justify-between gap-4 whitespace-nowrap border-t border-current/25 px-4 font-bold',
                   singleDemo && 'sm:border-l sm:border-t-0'
                 )}>
-                Try the live product
+                <RollText text="Try the live product" hover />
                 <ArrowUpRight
                   className="size-4 transition-transform duration-200 group-hover:rotate-45 motion-reduce:transition-none"
                   aria-hidden="true"
@@ -380,7 +381,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                     <span
                       className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 text-white transition-colors duration-200 group-hover:bg-black/25 motion-reduce:transition-none"
                       aria-hidden="true">
-                      <span className="flex size-16 items-center justify-center rounded-full border-2 border-white bg-black/60">
+                      <span className="flex size-16 items-center justify-center rounded-full bg-white text-black">
                         <Play className="ml-1 size-6" aria-hidden="true" />
                       </span>
                     </span>
@@ -411,7 +412,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                   <button
                     type="button"
                     onClick={toggleDemoPlayback}
-                    className="flex size-11 items-center justify-center border border-white/25 transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black"
+                    className="flex size-11 items-center justify-center transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black"
                     aria-label={
                       demoMediaStatus === 'error' ? 'Retry video' : isDemoPlaying ? 'Pause video' : 'Play video'
                     }>
@@ -444,7 +445,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                   <button
                     type="button"
                     onClick={() => setIsDemoMuted((muted) => !muted)}
-                    className="flex size-11 items-center justify-center border border-white/25 transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black"
+                    className="flex size-11 items-center justify-center transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black"
                     aria-label={isDemoMuted ? 'Unmute video' : 'Mute video'}
                     aria-keyshortcuts="M"
                     title={isDemoMuted ? 'Unmute video (M)' : 'Mute video (M)'}>
@@ -458,7 +459,7 @@ export const ProjectDemoSection = ({ project, demos, accent, fallbackPoster }: P
                   <button
                     type="button"
                     onClick={() => void toggleDemoFullscreen()}
-                    className="flex size-11 items-center justify-center border border-white/25 transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black"
+                    className="flex size-11 items-center justify-center transition-colors hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black"
                     aria-label={isDemoFullscreen ? 'Exit full screen' : 'Enter full screen'}
                     aria-keyshortcuts="F"
                     title={isDemoFullscreen ? 'Exit full screen (F)' : 'Enter full screen (F)'}>

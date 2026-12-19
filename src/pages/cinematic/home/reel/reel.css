@@ -146,8 +146,16 @@
   font: 400 13px/1.6 var(--reel-text);
   color: #cfcfcf;
 }
-[data-experience='cinematic'] .cin-reel .wt p span {
+[data-experience='cinematic'] .cin-reel .wt .wt-word {
   position: relative;
+}
+[data-experience='cinematic'] .cin-reel .wt p .selection-copy {
+  width: 100%;
+}
+/* While the words are still coming or going, a selection over the description stays unseen. */
+[data-experience='cinematic'] .cin-reel .wt p .selection-copy[data-hold='true']::selection {
+  background: transparent;
+  color: transparent;
 }
 [data-experience='cinematic'] .cin-reel .wact {
   position: relative;

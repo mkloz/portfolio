@@ -24,6 +24,13 @@ export function easeOutExpo(progress: number): number {
   return progress >= 1 ? 1 : 1 - Math.pow(2, -10 * progress);
 }
 
+/** Slow out of rest, fast through the middle, slow into place: the reference loader's flight. */
+export function easeInOutExpo(progress: number): number {
+  if (progress <= 0) return 0;
+  if (progress >= 1) return 1;
+  return progress < 0.5 ? Math.pow(2, 20 * progress - 10) / 2 : (2 - Math.pow(2, -20 * progress + 10)) / 2;
+}
+
 export function smoothstep(progress: number): number {
   return progress * progress * (3 - 2 * progress);
 }

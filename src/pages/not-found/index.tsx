@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 import { Link } from '@/components/common/link';
+import { RollText } from '@/components/motion/roll-text';
 import { projectSummaries } from '@/data/project-summaries';
 
 export const NotFound = () => {
@@ -43,7 +44,9 @@ export const NotFound = () => {
                 to={`/projects/${project.slug}`}
                 unstyled
                 className="group grid min-h-20 grid-cols-[1fr_auto] items-center gap-3 border-b border-white/25 last:border-b-0">
-                <span className="font-display text-3xl uppercase leading-none">{project.title}</span>
+                <span className="font-display text-3xl uppercase leading-none">
+                  <RollText text={project.title} hover />
+                </span>
                 <ArrowUpRight
                   className="size-5 transition-transform duration-200 group-hover:rotate-45"
                   aria-hidden="true"
@@ -54,11 +57,15 @@ export const NotFound = () => {
         </div>
 
         <div className="flex flex-wrap gap-5 border-t border-white/25 pt-5">
-          <button onClick={() => navigate('/#projects')} className="inline-flex min-h-12 items-center gap-2 font-bold">
-            See all projects <ArrowUpRight aria-hidden="true" />
+          <button
+            onClick={() => navigate('/#projects')}
+            className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap font-bold">
+            <RollText text="See all projects" hover /> <ArrowUpRight aria-hidden="true" />
           </button>
-          <button onClick={goBack} className="inline-flex min-h-12 items-center gap-2 text-white/65 hover:text-white">
-            <ArrowLeft aria-hidden="true" /> Go back
+          <button
+            onClick={goBack}
+            className="inline-flex min-h-12 items-center gap-2 whitespace-nowrap text-white/65 hover:text-white">
+            <ArrowLeft aria-hidden="true" /> <RollText text="Go back" hover />
           </button>
         </div>
       </div>

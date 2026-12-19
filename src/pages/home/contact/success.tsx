@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 
 import { Link } from '@/components/common/link';
+import { RollText } from '@/components/motion/roll-text';
 
 const Success = () => {
   return (
@@ -28,7 +29,7 @@ const Success = () => {
                 to="/#hero"
                 unstyled
                 className="group flex min-h-16 items-center justify-between gap-5 border-b border-white/25 py-3 font-bold">
-                Return home
+                <RollText text="Return home" hover />
                 <ArrowUpRight
                   className="size-5 transition-transform duration-200 group-hover:rotate-45 group-focus-visible:rotate-45 motion-reduce:transition-none"
                   aria-hidden="true"
@@ -38,7 +39,7 @@ const Success = () => {
                 to="/#projects"
                 unstyled
                 className="group flex min-h-16 items-center justify-between gap-5 py-3 font-bold text-white/70 transition-colors hover:text-white focus-visible:text-white">
-                Review selected work
+                <RollText text="Review selected work" hover />
                 <ArrowUpRight
                   className="size-5 transition-transform duration-200 group-hover:rotate-45 group-focus-visible:rotate-45 motion-reduce:transition-none"
                   aria-hidden="true"
