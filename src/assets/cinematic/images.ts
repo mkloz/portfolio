@@ -60,8 +60,8 @@ export const cinematicImages = {
   heroFigure: picture({
     avif: new URL('./images/hero-figure.avif', import.meta.url).href,
     fallback: new URL('./images/hero-figure.webp', import.meta.url).href,
-    width: 792,
-    height: 836,
+    width: 363,
+    height: 644,
     role: 'hero-portrait',
     loading: 'eager'
   }),
