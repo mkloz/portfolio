@@ -6,7 +6,7 @@ export const projectRows = [
     'Sep 2025 to now',
     'A social planning app that forms small groups of 3 to 8 around a plan.',
     null,
-    0,
+    -58,
     [],
     'https://findafew.today'
   ],

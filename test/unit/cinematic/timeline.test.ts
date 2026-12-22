@@ -17,10 +17,8 @@ import {
   snapReducedHome
 } from '@/lib/cinematic/timeline';
 
-// MAP knots copied from the approved prototype, with the bridge from the projects to the skills inserted after
-// 12.25: 2.8 scroll units and 1.4 of scene time, everything after it moved on by both. The skills' title card then
-// gets half as much scroll again for its growth and hold (outer 12.9 to 13.36), which moves everything after it on by
-// 0.46 units. Exact values matter at discrete phase boundaries.
+// The reading passage ends at outer 12.81, before the full stop starts moving.
+// Keep the other scene boundaries exact in both directions.
 const referenceKnots = [
   [0, 0],
   [1.3, 1],
@@ -36,17 +34,18 @@ const referenceKnots = [
   [17.2, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
-  [22.5, 12.9],
-  [23.88, 13.36],
-  [24.46, 13.65],
-  [27.36, 15.1],
-  [28.56, 15.7],
-  [31.56, 17.15],
-  [32.16, 17.4]
+  [21.6, 12.45],
+  [23.6, 12.81],
+  [25.48, 13.36],
+  [26.06, 13.65],
+  [28.96, 15.1],
+  [30.16, 15.7],
+  [33.16, 17.15],
+  [33.76, 17.4]
 ] as const;
 
 describe('home timeline', () => {
-  it('maps all 21 knots and their inverses exactly', () => {
+  it('maps all knots and their inverses exactly', () => {
     expect(HOME_SCROLL_MAP).toEqual(referenceKnots);
 
     for (const [scroll, time] of referenceKnots) {
@@ -71,10 +70,10 @@ describe('home timeline', () => {
     expect(homeScrollToScene(-1)).toBe(0);
     expect(homeScrollToScene(40)).toBe(17.4);
     expect(homeSceneToScroll(-1)).toBe(0);
-    expect(homeSceneToScroll(99.1)).toBe(32.16);
+    expect(homeSceneToScroll(99.1)).toBe(33.76);
     expect(homeScrollUnits(75, 120)).toBe(0);
     expect(homeScrollUnits(10_320, 120)).toBe(10.2);
-    expect(homeScrollUnits(42_120, 120)).toBe(32.16);
+    expect(homeScrollUnits(42_120, 120)).toBe(33.76);
   });
 
   it('holds the logical clock during the outer focus window and preserves warp arithmetic at its edges', () => {
@@ -99,7 +98,9 @@ describe('home timeline', () => {
       ['Ship', 6.12, 7.64],
       ['Live', 7.64, 8.18]
     ]);
-    expect(easeSegment(homeLogicalTime(0.64), HOME_TIMELINE.morph)).toBeCloseTo(0.5, 14);
+    expect(easeSegment(homeLogicalTime(0.54), HOME_TIMELINE.morph)).toBeCloseTo(0.5, 14);
+    expect(HOME_TIMELINE.morph[0]).toBeLessThan(HOME_TIMELINE.nameUp[1]);
+    expect(HOME_TIMELINE.dataIn[1]).toBeLessThan(HOME_TIMELINE.portraitOut[1]);
     expect(easeSegment(homeLogicalTime(4.5), HOME_TIMELINE.match)).toBeCloseTo(0.5, 14);
     expect(easeSegment(homeLogicalTime(4.72), HOME_TIMELINE.match)).toBe(1);
     expect(HOME_TIMELINE.ship0).toBe(6.3);
@@ -111,10 +112,18 @@ describe('home timeline', () => {
     expect(segmentProgress(homeLogicalTime(17.4), ...HOME_TIMELINE.wm)).toBe(1);
   });
 
+  it('brings the paragraph in as the plus recedes, before the reading highlight advances', () => {
+    const { bridgeTextIn, bridgeMorph, bridgeRead } = HOME_TIMELINE;
+    expect(bridgeTextIn[0]).toBeLessThan(bridgeMorph[1]);
+    expect(bridgeTextIn[1]).toBeLessThanOrEqual(bridgeRead[0]);
+    const [start, end] = bridgeTextIn.map((t) => homeSceneToScroll(homeExternalTime(t)));
+    expect(end - start).toBeGreaterThan(0.45);
+  });
+
   it('selects the earlier reduced-motion key with the source tolerance and then applies the warp', () => {
     const expected = [
-      0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 13.25, 15.3,
-      17.35
+      0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 12.47, 13.25,
+      15.3, 17.35
     ];
     expect(HOME_REDUCED_KEYS).toEqual(expected);
     for (let i = 1; i < expected.length; i++) {

@@ -3,7 +3,7 @@ import './ruler.css';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
-import { processActs } from '@/data/cinematic/home-process';
+import { buildCaptions, processActs } from '@/data/cinematic/home-process';
 import {
   clamp,
   dampingFactor,
@@ -61,6 +61,7 @@ function cacheRuler(root: HTMLDivElement) {
     hit: required<HTMLDivElement>(root, '.proc-rhit'),
     acts: all<HTMLDivElement>(root, '.act').map((element) => ({
       element,
+      caption: element.querySelector('small'),
       letters: all<HTMLSpanElement>(element, 'span')
     }))
   };
@@ -153,7 +154,7 @@ export const Ruler = forwardRef<RulerHandle, RulerProps>(function Ruler({ onSeek
         const hud = easeSegment(t, HOME_TIMELINE.hudIn) * (1 - easeSegment(t, HOME_TIMELINE.hudOut));
         const active = hud > 0.5;
         opacity(dom.progress, hud);
-        opacity(dom.ruler, hud);
+        opacity(dom.ruler, hud * (current.on ? 1 : 0.55));
         opacity(dom.labels, hud);
         style(dom.hit, 'pointerEvents', active ? 'auto' : 'none');
         style(dom.hit, 'visibility', active ? 'visible' : 'hidden');
@@ -194,7 +195,7 @@ export const Ruler = forwardRef<RulerHandle, RulerProps>(function Ruler({ onSeek
         content(dom.amount, percentage(progress));
         attribute(dom.hit, 'aria-valuenow', Math.round((current.pendingKeyboard ?? progress) * 100));
         style(dom.marker, 'transform', 'translateY(' + (progress * TRACK_LENGTH - 2).toFixed(1) + 'px)');
-        dom.acts.forEach(({ element, letters }, i) => {
+        dom.acts.forEach(({ element, letters, caption }, i) => {
           const [, start, end] = processActs[i];
           const enter = segmentProgress(t, start, start + 0.12);
           const exit =
@@ -203,6 +204,11 @@ export const Ruler = forwardRef<RulerHandle, RulerProps>(function Ruler({ onSeek
               : segmentProgress(t, end - 0.1, end);
           opacity(element, enter > 0 && exit < 1 ? 1 : 0);
           if (enter === 0 || exit === 1) return;
+          if (caption) {
+            const reveal = easeOutCubic(clamp((enter - 0.35) / 0.65)) * (1 - exit);
+            opacity(caption, reveal);
+            style(caption, 'transform', 'translateY(' + (8 * (1 - reveal)).toFixed(1) + 'px)');
+          }
           letters.forEach((letter, j) => {
             const from = easeOutCubic(clamp(enter * 1.8 - j * 0.08));
             const to = easeInOutCubic(clamp(exit * 1.8 - j * 0.08));
@@ -291,11 +297,12 @@ export const Ruler = forwardRef<RulerHandle, RulerProps>(function Ruler({ onSeek
         }}
         onKeyDown={keyDown}
       />
-      {processActs.map(([title]) => (
+      {processActs.map(([title], index) => (
         <div className="act" key={title} aria-hidden="true">
           {Array.from(title, (letter, i) => (
             <span key={i}>{letter}</span>
           ))}
+          {buildCaptions[index] && <small>{buildCaptions[index]}</small>}
         </div>
       ))}
     </div>

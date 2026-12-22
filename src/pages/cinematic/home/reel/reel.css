@@ -29,22 +29,20 @@
 }
 [data-experience='cinematic'] .cin-reel .reel-band {
   left: 40px;
-  top: 332px;
   width: 1360px;
-  height: 236px;
   border-top: 1px solid rgba(255, 255, 255, 0.15);
   border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   pointer-events: none;
 }
 [data-experience='cinematic'] .cin-reel .reel-label {
   left: 40px;
-  top: 262px;
+  top: 216px;
   width: 300px;
 }
 [data-experience='cinematic'] .cin-reel .reel-label b {
   position: relative;
   display: block;
-  font: 400 17px/1.1 var(--reel-disp);
+  font: 400 19px/1.1 var(--reel-disp);
   text-transform: uppercase;
   letter-spacing: 0.01em;
   color: #fff;
@@ -52,7 +50,7 @@
 [data-experience='cinematic'] .cin-reel .reel-label > span {
   position: relative;
   display: block;
-  font: 400 12px/1.5 var(--reel-text);
+  font: 400 14px/1.5 var(--reel-text);
   color: #fff;
 }
 [data-experience='cinematic'] .cin-reel .reel-index {
@@ -83,11 +81,9 @@
   left: 120px;
   top: 466px;
   font: 500 12px/1 var(--reel-text);
-  color: #5a5a5a;
+  color: #989898;
 }
 [data-experience='cinematic'] .cin-reel .wimg {
-  width: 340px;
-  height: 236px;
   overflow: hidden;
   background: #111;
 }
@@ -112,8 +108,9 @@
   pointer-events: none;
 }
 [data-experience='cinematic'] .cin-reel .wt {
-  left: 1062px;
-  width: 300px;
+  left: 1050px;
+  top: 450px;
+  width: 320px;
 }
 [data-experience='cinematic'] .cin-reel .wt .hd {
   position: relative;
@@ -125,7 +122,7 @@
 [data-experience='cinematic'] .cin-reel .wt b {
   position: relative;
   display: block;
-  font: 400 22px/1.05 var(--reel-disp);
+  font: 400 34px/1.05 var(--reel-disp);
   text-transform: uppercase;
   letter-spacing: 0.015em;
   color: #fff;
@@ -133,7 +130,7 @@
 [data-experience='cinematic'] .cin-reel .wt em {
   position: relative;
   display: block;
-  font: 500 12px/1 var(--reel-text);
+  font: 500 14px/1 var(--reel-text);
   font-style: normal;
   color: #fff;
   font-variant-numeric: tabular-nums;
@@ -141,9 +138,9 @@
 }
 [data-experience='cinematic'] .cin-reel .wt p {
   position: relative;
-  margin: 16px 0 0;
-  width: 300px;
-  font: 400 13px/1.6 var(--reel-text);
+  margin: 14px 0 0;
+  width: 100%;
+  font: 400 16px/1.48 var(--reel-text);
   color: #cfcfcf;
 }
 [data-experience='cinematic'] .cin-reel .wt .wt-word {
@@ -163,7 +160,7 @@
   align-items: center;
   justify-content: space-between;
   margin-top: 18px;
-  height: 34px;
+  height: 42px;
 }
 [data-experience='cinematic'] .cin-reel .wview {
   position: relative;
@@ -171,7 +168,7 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  font: 500 13px/1 var(--reel-text);
+  font: 500 15px/1 var(--reel-text);
   color: #fff;
   text-decoration: none;
 }
@@ -239,8 +236,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -359,6 +356,11 @@
 [data-experience='cinematic'] .cin-reel .wimg.is-sheet .reel-layer img {
   visibility: hidden;
 }
+/* Keep the colour reveal when WebGL is unavailable or the screenshot is still decoding. */
+[data-experience='cinematic'] .cin-reel .wimg.is-flat:hover .reel-layer img.c {
+  opacity: 1 !important;
+  filter: none;
+}
 [data-experience='cinematic'] .cin-reel .wt b {
   cursor: pointer;
 }
@@ -376,10 +378,6 @@
 
 [data-experience='cinematic'] .cin-reel [data-row] {
   display: contents;
-}
-
-[data-experience='cinematic'] .cin-reel .wimg {
-  top: 332px;
 }
 
 @media (prefers-reduced-motion: reduce) {

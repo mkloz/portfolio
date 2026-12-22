@@ -14,7 +14,18 @@ import type { HomeFrame } from '@/lib/cinematic/types';
 import { attribute, setInert, style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
 import { READING_IDS } from '../reading-order';
+import {
+  createReelPosition,
+  REEL_IMAGE_HEIGHT,
+  REEL_IMAGE_TOP,
+  REEL_IMAGE_WIDTH,
+  reelDim,
+  reelScale
+} from './geometry';
 import { createReelHover, type ReelHover } from './reel-hover';
+
+const WORD_STAGGER_MS = 21;
+const WORD_FADE_MS = 340;
 
 const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
 function reelDrum(distance: number) {
@@ -31,7 +42,7 @@ function reelDrum(distance: number) {
     y += Math.cos(angle) * step;
     z += Math.sin(angle) * step;
   }
-  return { y: 450 + sign * 236 * y, z: -236 * z, angle: (-sign * bend(x) * 180) / Math.PI };
+  return { y: 450 + sign * REEL_IMAGE_HEIGHT * y, z: -REEL_IMAGE_HEIGHT * z, angle: (-sign * bend(x) * 180) / Math.PI };
 }
 export interface ReelPaint {
   readonly process: ProcessReelFrame;
@@ -115,6 +126,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
   const titles = useRef<(HTMLElement | null)[]>([]),
     links = useRef<(HTMLAnchorElement | null)[]>([]);
   const state = useRef({
+    position: createReelPosition(),
     named: -2,
     current: -1,
     previous: -1,
@@ -272,11 +284,12 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       const el = root.current,
         { t, now, reducedMotion } = frame,
         s = state.current;
-      let f = 1;
+      let raw = 0;
       K.list.forEach((range) => {
-        f += easeSegment(t, range);
+        raw += easeSegment(t, range);
       });
-      const cursor = f - 1 + 3.4 * easeInOutCubic(segmentProgress(t, ...K.reelExit));
+      const { index, moving } = s.position(raw, t >= K.list[0][0] && t <= K.list[LAST - 1][1], frame);
+      const cursor = index + 3.4 * easeInOutCubic(segmentProgress(t, ...K.reelExit));
       const near = Math.round(cursor),
         wIn = easeSegment(t, K.workIn),
         wOut = segmentProgress(t, ...K.reelOut);
@@ -303,7 +316,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             : 0;
       const painted = {
         process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
-        active: now < s.until && !reducedMotion,
+        active: moving || (now < s.until && !reducedMotion),
         row: s.current,
         lastColor: colorFor(LAST)
       };
@@ -332,15 +345,14 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             if (image) image.dataset.cursor = i === s.current ? '' : 'View';
           });
         }
-        if (column) style(column, 'transform', `translateY(${(-72 * (f - 1)).toFixed(2)}px)`);
+        if (column) style(column, 'transform', `translateY(${(-72 * index).toFixed(2)}px)`);
         cached.chrome.forEach((node) => {
           style(node, 'opacity', String(1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3)));
         });
         cached.rows.forEach((row, i) => {
           const d = i - cursor,
             ad = Math.abs(d),
-            focus = clamp(1 - ad),
-            data = projectRows[i];
+            focus = clamp(1 - ad);
           const { image, text, title, year, words, copy, actions, act, colors, dim, layers } = row;
           if (image) {
             // As the reel leaves, the last picture becomes the bridge's drop, which takes its place exactly.
@@ -354,12 +366,12 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             // A picture out of sight keeps what it last showed; the frame that brings it back writes the rest.
             if (pictureShown > 0) {
               const dr = reelDrum(d);
-              const y = Math.floor(Number((dr.y - 118).toFixed(1)) * 64) / 64;
+              const y = dr.y - 450;
               style(
                 image,
                 'transform',
                 dr.angle
-                  ? `translateY(${y - 332}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg)`
+                  ? `translateY(${y.toFixed(2)}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg) scale(${reelScale(d).toFixed(4)})`
                   : 'none'
               );
               style(image, 'zIndex', String(20 - Math.round(ad * 4)));
@@ -367,24 +379,23 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               const layerShown = [1, clamp(blur / 4.5), clamp((blur - 4.5) / 4.5)];
               if (layers[1]) style(layers[1], 'opacity', String(layerShown[1]));
               if (layers[2]) style(layers[2], 'opacity', String(layerShown[2]));
-              if (dim) style(dim, 'opacity', String(1 - Number((1 - 0.5 * Math.min(1, ad)).toFixed(3))));
+              if (dim) style(dim, 'opacity', String(reelDim(d).toFixed(3)));
               // A blurred copy's colour matters only while the copy shows.
               colors.forEach((nodes, layer) => {
                 if (layerShown[layer] > 0) nodes.forEach((n) => style(n, 'opacity', String(colorFor(i))));
               });
             }
           }
-          const textY = Number(
-            (450 + d * 236 - (23 + focus * (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)
-          );
-          const baseY =
-            Math.floor(Number((450 - (23 + (Math.ceil(data[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) * 64) / 64;
-          const deltaY = Math.floor(textY * 64) / 64 - baseY;
           // The last project's text clears early as the reel leaves, so the drop its picture becomes is alone.
           const clearing = i === LAST ? 1 - segmentProgress(t, K.dropGather[0], K.dropGather[0] + 0.2) : 1;
           const textShown = (1 - segmentProgress(ad, 1.4, 2)) * clearing;
           style(text, 'opacity', String(textShown));
-          if (textShown > 0) style(text, 'transform', deltaY ? `translateY(${deltaY}px)` : 'none');
+          if (textShown > 0)
+            style(
+              text,
+              'transform',
+              `translateY(calc(${(d * REEL_IMAGE_HEIGHT - 18 * (1 - focus)).toFixed(2)}px - ${(50 * focus).toFixed(2)}%))`
+            );
           style(text, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
           // The first project's text is whole from the moment the reel brings it in: no fade-up of its title and
           // no word-by-word reveal. It still dims like the others once another project takes over.
@@ -401,7 +412,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                   : 1 - easeInOutCubic(clamp((now - s.previousSince) / 420))
                 : 0;
           const tc = Math.round(lerp(78, 255, lit)),
-            yc = Math.round(lerp(58, 140, lit));
+            yc = Math.round(lerp(85, 176, lit));
           const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
           // A row's words out of sight keep what they last showed; its links stay inert or not regardless.
           if (textShown > 0) {
@@ -412,11 +423,21 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               style(
                 word,
                 'opacity',
-                String(settled ? 1 : i === s.current ? (reducedMotion ? 1 : clamp((now - s.since - j * 32) / 420)) : q)
+                String(
+                  settled
+                    ? 1
+                    : i === s.current
+                      ? reducedMotion
+                        ? 1
+                        : clamp((now - s.since - j * WORD_STAGGER_MS) / WORD_FADE_MS)
+                      : q
+                )
               );
             });
             const whole =
-              settled || (i === s.current && (reducedMotion || now - s.since >= (words.length - 1) * 32 + 420));
+              settled ||
+              (i === s.current &&
+                (reducedMotion || now - s.since >= (words.length - 1) * WORD_STAGGER_MS + WORD_FADE_MS));
             if (copy) attribute(copy, 'data-hold', String(!whole));
           }
           actions.forEach((action, j) => {
@@ -425,7 +446,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               : i === s.current
                 ? reducedMotion
                   ? 1
-                  : clamp((now - s.since - words.length * 32 - 140 - j * 80) / 420)
+                  : clamp((now - s.since - words.length * WORD_STAGGER_MS - 50 - j * 55) / 330)
                 : q;
             style(action, 'opacity', String(shown));
             style(action, 'visibility', shown > 0.002 ? 'visible' : 'hidden');
@@ -449,7 +470,13 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
   };
   return (
     <section id={READING_IDS.reel} className="cin-reel" ref={root} aria-label="Selected work">
-      <div className="reel-band" ref={band} data-chrome aria-hidden="true" />
+      <div
+        className="reel-band"
+        style={{ top: REEL_IMAGE_TOP, height: REEL_IMAGE_HEIGHT }}
+        ref={band}
+        data-chrome
+        aria-hidden="true"
+      />
       <div className="reel-label" data-chrome>
         <b>Selected work</b>
         <span>Six projects, 2023 to now</span>
@@ -470,7 +497,12 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           {i > 0 && (
             <div
               className="wimg"
-              style={{ left: 550 + row[4] }}
+              style={{
+                top: REEL_IMAGE_TOP,
+                width: REEL_IMAGE_WIDTH,
+                height: REEL_IMAGE_HEIGHT,
+                left: 720 - REEL_IMAGE_WIDTH / 2 + row[4]
+              }}
               onClick={(event) => {
                 if (plain(event)) seek(i);
               }}
@@ -478,7 +510,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
               onPointerEnter={(event) => {
                 if (event.pointerType !== 'mouse') return;
                 const picture = event.currentTarget.querySelector<HTMLImageElement>('.reel-layer-0 img.c');
-                if (picture) hover.current?.enter(event.currentTarget, picture, 340, event.nativeEvent);
+                if (picture) hover.current?.enter(event.currentTarget, picture, REEL_IMAGE_WIDTH, event.nativeEvent);
               }}
               onPointerMove={(event) => hover.current?.move(event.nativeEvent)}
               onPointerLeave={() => hover.current?.leave()}>
@@ -494,7 +526,6 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
           )}
           <div
             className="wt"
-            style={{ top: Number((450 - (23 + (Math.ceil(row[2].length / 46) * 20.8 + 68)) / 2).toFixed(1)) }}
             onClick={(e) => {
               if (!plain(e) || !(e.target instanceof Element) || e.target.closest('a,button,.wmenu')) return;
               openOrSeek(i);

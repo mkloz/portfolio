@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
-import { easeSegment } from '@/lib/cinematic/easing';
+import { bridgeLines } from '@/data/cinematic/home-copy';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import {
   HOME_SCROLL_END,
@@ -21,6 +21,8 @@ import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 
 import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
 import { Bridge, type BridgeHandle } from './bridge/bridge';
+import { ChapterNav, type ChapterNavHandle } from './chapter-nav';
+import { chapterTime } from './chapters';
 import { createHomeCursor, type HomeCursor } from './cursor';
 import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry, whenIdle } from './dom';
 import { useFilmLoop } from './film-loop';
@@ -37,21 +39,16 @@ import { restoreHomeScroll } from './loader/scroll-restore';
 import { useLoaderHandoff } from './loader/use-loader-handoff';
 import { createHomePointer, followHomePointer, type HomePointer, placeHomePointer } from './pointer';
 import { Process, type ProcessHandle } from './process/process';
-import { READ_AFTER_BUILD, READ_BEFORE_BUILD } from './reading-order';
+import { READ_AFTER_BUILD, READ_BEFORE_BUILD, READING_IDS } from './reading-order';
 import { Reel, type ReelHandle } from './reel/reel';
+import { SceneLighting, type SceneLightingHandle } from './scene-lighting';
 import { Skills, type SkillsHandle } from './skills/skills';
 import { SkillsSummary } from './skills-summary';
 import { SkipLinks, type SkipTarget } from './skip-links';
 import { useHomeScroll } from './use-home-scroll';
 import { useProjectOverlay } from './use-project-overlay';
 
-// Scene times the menus and skip links jump to, in outer scene time.
-const PROJECTS_T = 9.2;
-const SKILLS_T = 15.3;
-const CONTACT_T = 17.35;
-// The spotlight comes up after the hero and fades as the reel arrives (warped time).
-const SPOT_IN = [0.5, 1] as const;
-const SPOT_OUT = [8.16, 8.66] as const;
+const { work: PROJECTS_T, skills: SKILLS_T, contact: CONTACT_T } = chapterTime;
 // The hero's own intro plays for this long once the loader hands over.
 const HERO_INTRO_MS = 1600;
 // The pointer inverts what is under it over the hero's name and photo, and from the white drop, through the skills'
@@ -78,12 +75,13 @@ export function CinematicHome({
   const skipLinks = useRef<HTMLElement>(null);
   const summary = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const spot = useRef<HTMLDivElement>(null);
+  const lighting = useRef<SceneLightingHandle>(null);
   const hero = useRef<HeroHandle>(null);
   const process = useRef<ProcessHandle>(null);
   const reel = useRef<ReelHandle>(null);
   const skills = useRef<SkillsHandle>(null);
   const bridge = useRef<BridgeHandle>(null);
+  const chaptersRef = useRef<ChapterNavHandle>(null);
   const footerRef = useRef<FooterHandle>(null);
   const loader = useRef<LoaderHandle>(null);
   const dot = useRef<HTMLDivElement>(null);
@@ -208,9 +206,13 @@ export function CinematicHome({
 
     const measure = () => {
       geometry.current = viewportGeometry();
+      if (pointer.current.on && lastClient.current) {
+        placeHomePointer(pointer.current, geometry.current, lastClient.current);
+      }
       if (stage.current) stage.current.style.transform = geometry.current.transform;
       hero.current?.measure();
       process.current?.measure(geometry.current);
+      bridge.current?.measure();
       skills.current?.measure(geometry.current);
       invalidate();
     };
@@ -223,27 +225,31 @@ export function CinematicHome({
       // The Findafew band opens its page; a skill under the pointer grows the ring.
       answers: (x, y, target) => (reel.current?.bandAt(x, y, target) ? 'Open' : !!skills.current?.hovering())
     }));
+    let filmMoving = false;
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
       // Everything the frame reads from the page comes first: a read after the frame's writes would make the browser
       // work out styles and layout in the middle of the frame, and then again to draw it.
       const scrollY = window.scrollY;
-      pointerCursor.scan(scrollY, now);
+      pointerCursor.scan(scrollY, now, filmMoving);
       const loading = paintLoader(now, rm);
       // The home film sits still under an open project page.
       if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
       const { target: targetUnits, units } = advanceSpring(dt, rm, scrollY);
       const frame = frameAt(timing, targetUnits, units, introNow().handedAt === Infinity);
       const pointerMoving = followHomePointer(pointer.current, dt, rm);
-      if (spot.current) {
-        spot.current.style.opacity = (easeSegment(frame.t, SPOT_IN) * (1 - easeSegment(frame.t, SPOT_OUT))).toFixed(3);
-      }
       const heroLighting = hero.current?.paint(frame, introNow()) ?? false;
       const reelPaint = reel.current?.paint(frame);
+      lighting.current?.paint(frame, hero.current?.cardSnapshot());
       const processDemand = process.current?.paint(frame, reelPaint?.process);
-      bridge.current?.paint(frame, reelPaint?.lastColor);
+      const bridgeMoving = bridge.current?.paint(frame, reelPaint?.lastColor);
       const skillsDemand = skills.current?.paint(frame);
       footerRef.current?.paint(frame);
+      chaptersRef.current?.paint(frame.T);
+      ring.current?.classList.toggle(
+        'is-reading',
+        frame.t >= HOME_TIMELINE.bridgeTextIn[0] && frame.t < HOME_TIMELINE.bridgeTextOut[1]
+      );
       pointerCursor.invert(
         frame.t < INVERT_HERO || (frame.t >= INVERT_DROP_TO_RIBBONS[0] && frame.t < INVERT_DROP_TO_RIBBONS[1])
       );
@@ -251,9 +257,17 @@ export function CinematicHome({
 
       const started = introNow().startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
-      const scrolling = units !== targetUnits;
+      const scrolling = units !== targetUnits || filmMoving;
+      filmMoving = units !== targetUnits;
       const busy =
-        loading || introPlaying || reelPaint?.active || scrolling || pointerMoving || ringMoving || heroLighting;
+        loading ||
+        introPlaying ||
+        reelPaint?.active ||
+        scrolling ||
+        pointerMoving ||
+        ringMoving ||
+        heroLighting ||
+        bridgeMoving;
       return earliest(busy ? 'active' : undefined, processDemand, skillsDemand);
     };
     drawNow.current = () => {
@@ -349,8 +363,8 @@ export function CinematicHome({
       <div aria-owns={READ_BEFORE_BUILD} />
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
       <div ref={pin} className="cin-home-pin">
+        <SceneLighting ref={lighting} />
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
-          <div ref={spot} className="cin-home-spot" />
           <Process
             ref={process}
             onSeek={(T, { behavior }) => seek(T, behavior)}
@@ -361,16 +375,25 @@ export function CinematicHome({
           <Reel ref={reel} onSeek={(T) => seek(T, glide)} onOpenFindafew={openFeatured} invalidate={invalidate} />
           <Hero
             ref={hero}
-            onProjects={(keyboard) => (keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : seek(PROJECTS_T, glide))}
+            onProjects={(keyboard) => (keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : jumpScroll(PROJECTS_T))}
           />
           <Footer
             ref={footerRef}
-            onSeek={(T, section) => (section ? jumpTo(T, sectionFocus[section]) : seek(T, glide))}
+            onSeek={(T, section) => (section ? jumpTo(T, sectionFocus[section]) : jumpScroll(T))}
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
           />
         </div>
         <Bridge ref={bridge} onOpenFindafew={openFeatured} />
+        <p id={READING_IDS.bridge} className="cin-sr">
+          {bridgeLines.join(' ')}
+        </p>
         <Skills ref={skills} onSeek={(T) => seek(T, 'auto')} invalidate={invalidate} />
+        <ChapterNav
+          ref={chaptersRef}
+          onJump={(key, keyboard) =>
+            keyboard ? jumpTo(chapterTime[key], sectionFocus[key]) : jumpScroll(chapterTime[key])
+          }
+        />
         <div className="cin-home-grain" style={{ backgroundImage: `url(${cinematicImages.grain.src})` }} />
       </div>
       <div ref={dot} className="cin-cursor-dot" aria-hidden="true" />

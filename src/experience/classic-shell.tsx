@@ -7,49 +7,28 @@ import { RouteSignal } from '@/components/common/route-signal';
 import { SignalCanvas } from '@/components/common/signal-canvas';
 import { useThemeSync } from '@/hooks/theme.store';
 
-type InitialLoadingPhase = 'entering' | 'visible' | 'exiting' | 'hidden';
-
 export const ClassicShell = () => {
   useThemeSync();
-  const [initialLoadingPhase, setInitialLoadingPhase] = useState<InitialLoadingPhase>('entering');
+  const [showIntro, setShowIntro] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion) {
-      const timer = window.setTimeout(() => setInitialLoadingPhase('hidden'), 80);
-      return () => window.clearTimeout(timer);
-    }
-
-    const visibleTimer = window.setTimeout(() => setInitialLoadingPhase('visible'), 760);
-    const exitTimer = window.setTimeout(() => setInitialLoadingPhase('exiting'), 1740);
-    const unmountTimer = window.setTimeout(() => setInitialLoadingPhase('hidden'), 2820);
-
-    return () => {
-      window.clearTimeout(visibleTimer);
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(unmountTimer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (initialLoadingPhase === 'hidden') return;
-
+    if (!showIntro) return;
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
 
     return () => {
       document.documentElement.style.overflow = previousOverflow;
     };
-  }, [initialLoadingPhase]);
-
-  const showInitialLoading = initialLoadingPhase !== 'hidden';
+  }, [showIntro]);
 
   return (
     <div className="min-h-screen transition-colors duration-300">
-      <Suspense fallback={showInitialLoading ? null : <LoadingOverlay />}>
-        <Outlet />
+      <Suspense fallback={<LoadingOverlay />}>
+        <div className="contents" inert={showIntro}>
+          <Outlet />
+        </div>
+        {showIntro && <LoadingOverlay onComplete={() => setShowIntro(false)} />}
       </Suspense>
-      {showInitialLoading && <LoadingOverlay initial phase={initialLoadingPhase} />}
       <RouteSignal />
       <SignalCanvas />
       <InteractionLayer />

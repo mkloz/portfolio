@@ -183,7 +183,7 @@ export const Backend = forwardRef<
           if (Math.abs(target - next) > 0.004) damping = true;
           weights[i] = Math.abs(target - next) > 0.004 ? next : target;
         });
-        const dataProgress = segmentProgress(t, 0.96, 1.04);
+        const dataProgress = easeSegment(t, K.dataIn);
         const sheen = segmentProgress(t, K.zoom[0] + 0.06, K.zoom[1] + 0.08);
         opacity(view.data, dataProgress * remain * aroundMatching * weights[0]);
         opacity(view.mods, moduleProgress * remain * weights[1]);

@@ -39,7 +39,7 @@ export interface HomeCursor {
   invert(on: boolean): void;
   /** At the start of a frame, before anything is written: if the page has scrolled under a still pointer, look
    * again at what is under it. Done later in the frame, the look would make the browser lay out the page twice. */
-  scan(scrollY: number, now: number): void;
+  scan(scrollY: number, now: number, filmMoving: boolean): void;
   /** Ease the ring and any leaning link; true while something is still moving. Reads nothing from the page. */
   step(dt: number, reducedMotion: boolean): boolean;
   dispose(): void;
@@ -73,6 +73,7 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
   let word = '';
   let ringSize = '';
   let scanned = { y: 0, at: 0 };
+  let rescanOnRest = false;
   const bursts = Array.from({ length: ring?.parentElement ? BURSTS : 0 }, () => {
     const burst = document.createElement('i');
     burst.className = 'cin-cursor-burst';
@@ -131,7 +132,7 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
     lean.toY = clamp((pointer.y - box.y) * LEAN_SHARE[1], -LEAN_MOST[1], LEAN_MOST[1]);
   };
   const aim = (element: Element | null, rescan = false) => {
-    const under = element?.closest<HTMLElement>(LINKS) ?? null;
+    const under = element?.closest('.cin-chapters') ? null : (element?.closest<HTMLElement>(LINKS) ?? null);
     const marked = element?.closest<HTMLElement>('[data-cursor]') ?? null;
     // A link inside a labelled element is still a link.
     labelled = marked && !(under && under !== marked && marked.contains(under)) ? marked : null;
@@ -198,9 +199,12 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
       inverted = on;
       for (const node of [dot, ring, ...bursts]) node?.classList.toggle('is-invert', on);
     },
-    scan(scrollY, now) {
-      // The page can scroll under a still pointer: now and then, look again at what is under it.
-      if (!pointer.in || scrollY === scanned.y || now - scanned.at <= RESCAN_MS) return;
+    scan(scrollY, now, filmMoving) {
+      // The spring keeps moving the images after native scroll stops. Always check the final frame.
+      if (!pointer.in) return;
+      if (!filmMoving && !rescanOnRest && scrollY === scanned.y) return;
+      rescanOnRest = filmMoving;
+      if (filmMoving && now - scanned.at <= RESCAN_MS) return;
       scanned = { y: scrollY, at: now };
       const element = document.elementFromPoint(pointer.x, pointer.y);
       pointer.in = scene.inFilm(element);

@@ -25,9 +25,27 @@
 }
 /* Each picture is a link to its project: grey as it passes, back in colour under the pointer. */
 [data-experience='cinematic'] .cin-bridge-picture {
+  position: relative;
   display: block;
   flex: none;
   height: 100%;
+  /* The reflection travels and fades with each frame, clear of the black title. */
+  box-shadow: 0 0 84px currentColor;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-experience='cinematic'] .cin-bridge-picture::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--reflection) center / cover;
+    filter: blur(32px);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  [data-experience='cinematic'] .cin-bridge-picture:is(:hover, :focus-visible)::before {
+    opacity: 0.18;
+  }
 }
 [data-experience='cinematic'] .cin-bridge-strip img {
   display: block;
@@ -38,6 +56,39 @@
 }
 [data-experience='cinematic'] .cin-bridge-picture:is(:hover, :focus-visible) img {
   filter: none;
+}
+[data-experience='cinematic'] .cin-bridge-statement {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #f5f5f5;
+  font:
+    500 50px/1.14 'Cinematic DM Sans',
+    sans-serif;
+  letter-spacing: -0.023em;
+  white-space: nowrap;
+  visibility: hidden;
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-bridge-word {
+  display: inline-block;
+}
+[data-experience='cinematic'] .cin-bridge-statement strong {
+  color: #fff;
+  font-weight: 700;
+}
+/* Reserve the punctuation's place. A single shape draws the full stop all the way through the Skills card. */
+[data-experience='cinematic'] .cin-bridge-stop {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  overflow: hidden;
+  visibility: hidden;
 }
 /* The last project's picture as it gathers into a drop: the reel's picture, in the reel's look, then white. */
 [data-experience='cinematic'] .cin-bridge-drop {
@@ -88,7 +139,7 @@
   opacity: 0;
   visibility: hidden;
 }
-/* The mark and the card: two bars of a plus that become one square, then the card that holds the title. */
+/* The horizontal bar also draws the paragraph's full stop and the card it opens into. */
 [data-experience='cinematic'] .cin-bridge-bar {
   position: absolute;
   left: -50px;

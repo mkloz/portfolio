@@ -3,12 +3,14 @@ import './process.css';
 import { forwardRef, useImperativeHandle, useRef } from 'react';
 
 import { accessibleProcess } from '@/data/cinematic/home-copy';
+import { projectRows } from '@/data/cinematic/home-reel';
 import { easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 
 import { opacity, style } from '../frame-dom';
+import { REEL_IMAGE_HEIGHT, REEL_IMAGE_WIDTH, reelDim, reelScale } from '../reel/geometry';
 import { Backend, type BackendHandle } from './backend';
 import { inRect, WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
 import { Interface, type InterfaceHandle } from './interface';
@@ -45,8 +47,6 @@ interface ProcessProps {
 }
 
 const REEL_FALLBACK = { firstRow: { y: 450, z: 0, angle: 0 }, cursor: 0, color: 0 };
-const REEL_IMAGE_WIDTH = 340;
-const REEL_IMAGE_HEIGHT = 236;
 const SHIP_WINDOW_SCALE = 0.36;
 const SHIP_WINDOW_SHIFT = 452;
 
@@ -91,8 +91,12 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         const shipMoving = ship.current?.paint(frame);
         const shipIn = easeSegment(t, K.shipIn) * (1 - easeSegment(t, K.shipOut));
         const toRow = easeSegment(t, K.toRow);
-        const scale = lerp(lerp(1, SHIP_WINDOW_SCALE, shipIn), REEL_IMAGE_HEIGHT / WINDOW_HEIGHT, toRow);
-        const dx = lerp(lerp(0, SHIP_WINDOW_SHIFT, shipIn), -58, toRow);
+        const scale = lerp(
+          lerp(1, SHIP_WINDOW_SCALE, shipIn),
+          (reelScale(reel.cursor) * REEL_IMAGE_HEIGHT) / WINDOW_HEIGHT,
+          toRow
+        );
+        const dx = lerp(lerp(0, SHIP_WINDOW_SHIFT, shipIn), projectRows[0][4], toRow);
         const { y, z, angle } = reel.firstRow;
         const translate = 'translate(' + dx.toFixed(1) + 'px,' + (y - 450).toFixed(1) + 'px)';
         const perspective = angle ? 'perspective(1000px) ' : '';
@@ -118,7 +122,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
           'filter',
           toRow >= 1 && distance > 0.01
             ? 'brightness(' +
-                (1 - 0.5 * Math.min(1, distance)).toFixed(3) +
+                (1 - reelDim(distance)).toFixed(3) +
                 ') blur(' +
                 Math.max(0, (distance - 1.1) * 5).toFixed(2) +
                 'px)'

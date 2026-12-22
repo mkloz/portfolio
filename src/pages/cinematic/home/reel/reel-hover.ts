@@ -10,6 +10,8 @@ import { createSheetRenderer, type SheetRenderer } from '../sheet-gl';
 /** How far the print lifts off its frame, as a share of its shorter side, and how fast it follows, per second. */
 const LIFT_INSET = 0.04;
 const LIFT_RATE = 7;
+// Give the shared canvas to the next picture quickly when crossing a row boundary.
+const HANDOFF_RATE = 26;
 const FOLLOW_RATE = 10;
 /**
  * The cloth only stirs: at most this much billow (about 1.5% of the picture's width), reached when the pointer
@@ -98,7 +100,8 @@ export function createReelHover(): ReelHover {
     if (!renderer || !frame || !picture) return;
     const seconds = previous ? Math.min(0.05, (now - previous) / 1000) : 0;
     previous = now;
-    lifted += ((inside ? 1 : 0) - lifted) * (1 - Math.exp(-seconds * LIFT_RATE));
+    const rate = waiting ? HANDOFF_RATE : LIFT_RATE;
+    lifted += ((inside ? 1 : 0) - lifted) * (1 - Math.exp(-seconds * rate));
     const keep = Math.exp(-seconds * FOLLOW_RATE);
     point.eu = point.eu * keep + point.u * (1 - keep);
     point.ev = point.ev * keep + point.v * (1 - keep);
@@ -148,7 +151,7 @@ export function createReelHover(): ReelHover {
       height
     );
     frame.classList.add('is-sheet');
-    if (inside || waiting || lifted > 0.003 || cloth.bend > 0.001) request = requestAnimationFrame(tick);
+    if (inside || waiting || lifted > 0.003) request = requestAnimationFrame(tick);
     else finish();
   };
 
@@ -158,11 +161,16 @@ export function createReelHover(): ReelHover {
 
   return {
     enter(target, image, ownWidth, event) {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       if (renderer === undefined) {
         renderer = createSheetRenderer();
         renderer?.canvas.classList.add('reel-sheet');
       }
-      if (!renderer || !image.complete || !image.naturalWidth || !renderer.ready(image)) return;
+      if (!renderer || !image.complete || !image.naturalWidth || !renderer.ready(image)) {
+        target.classList.add('is-flat');
+        return;
+      }
+      target.classList.remove('is-flat');
       point.x = event.clientX;
       point.y = event.clientY;
       const next = { frame: target, picture: image, width: ownWidth };
