@@ -56,6 +56,14 @@ export const accessibleProcess = {
 
 export const reelHeading = ['Selected work', 'Six projects, 2023 to now'] as const;
 
+export const bridgeLines = [
+  'My favourite part of these screenshots is everything',
+  'they leave out. The decisions behind every interaction,',
+  'the problems you never encounter, and the quiet',
+  'satisfaction of making something complicated',
+  'feel perfectly ordinary.'
+] as const;
+
 // The skills for screen readers: what the skills canvas draws, and the projects that use each.
 const projects = Object.entries(skillProjects) as [
   keyof typeof projectTechnologyKeys,

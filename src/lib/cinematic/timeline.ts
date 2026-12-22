@@ -3,7 +3,7 @@ import { clamp, dampingFactor, lerp } from './easing';
 export const HOME_SCENE_END = 17.4;
 // One scroll unit is 1,000 CSS pixels along the pin, independent of viewport size.
 export const HOME_SCROLL_UNIT = 1000;
-export const HOME_SCROLL_END = 32.16;
+export const HOME_SCROLL_END = 33.76;
 
 // The logical timeline holds at the first value while the outer scene clock traverses this range.
 export const HOME_WARP = [3.55, 3.85] as const;
@@ -13,12 +13,14 @@ export const HOME_OUTER_FOCUS = [3.56, 3.94] as const;
 
 // The prototype's ribbon caption (K.cap [99, 99.1]) never runs under HOME_SCENE_END.
 export const HOME_TIMELINE = {
-  nameUp: [0.12, 0.55],
-  bioOut: [0.06, 0.28],
-  morph: [0.28, 1],
-  photoOut: [0.66, 1.06],
+  nameUp: [0.17, 0.61],
+  bioOut: [0.06, 0.22],
+  morph: [0.2, 0.88],
+  photoOut: [0.72, 1.08],
+  dataIn: [0.8, 0.94],
+  portraitOut: [0.83, 1.05],
   hudIn: [0.8, 1.05],
-  tables: [0.9, 1.9],
+  tables: [0.81, 1.81],
   edges: [1.84, 2.1],
   zoom: [2.3, 2.72],
   tilt: [2.9, 3.2],
@@ -58,15 +60,18 @@ export const HOME_TIMELINE = {
   reelExit: [11.25, 11.95],
   reelOut: [11.62, 11.95],
   // The bridge from the projects to the skills. The last project's picture gathers into a white drop as the reel
-  // rolls away, the drop falls to the middle and splashes into a mark that spins, becomes a square while the
-  // projects pass above and below it, grows into a card for the title, then shuts like an old screen.
-  // Everything after it is 1.4 later than before the bridge was added.
+  // rolls away. The spinning mark gives way to the text, whose full stop becomes the Skills card.
   dropGather: [11.25, 11.58],
   dropFall: [11.58, 11.8],
   bridgeIn: [11.88, 12.02],
-  bridgeMorph: [12.08, 12.28],
+  bridgeMorph: [12.02, 12.1],
   bridgeStrip: [11.96, 12.72],
-  bridgeGrow: [12.6, 12.9],
+  bridgeTextIn: [12.04, 12.2],
+  bridgeRead: [12.2, 12.363],
+  bridgeEnding: [12.375, 12.415],
+  bridgeTextOut: [12.512, 12.57],
+  bridgeStop: [12.55, 12.74],
+  bridgeGrow: [12.65, 12.9],
   bridgeClose: [13.06, 13.3],
   thIn: [13.26, 14.8],
   desc: [15.82, 16.4],
@@ -87,7 +92,8 @@ export const HOME_ACTS = [
 ] as const;
 
 export const HOME_REDUCED_KEYS = [
-  0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 13.25, 15.3, 17.35
+  0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 12.47, 13.25, 15.3,
+  17.35
 ] as const;
 // The source accepts a key when outer time is at most one thousandth short of it.
 const REDUCED_KEY_TOLERANCE = 0.001;
@@ -108,14 +114,14 @@ export const HOME_SCROLL_MAP = [
   [17.2, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
-  // The skills' title card grows and holds over half as much scroll again as the rest of the bridge (3 units of
-  // scroll to 1 of scene time, not 2), so it builds up rather than snapping open; everything after moves on by 0.46.
-  [22.5, 12.9],
-  [23.88, 13.36],
-  [24.46, 13.65],
-  [27.36, 15.1],
-  [28.56, 15.7],
-  [31.56, 17.15],
+  // Change pace before the text fades so the full stop travels and opens on one continuous scroll scale.
+  [21.6, 12.45],
+  [23.6, 12.81],
+  [25.48, 13.36],
+  [26.06, 13.65],
+  [28.96, 15.1],
+  [30.16, 15.7],
+  [33.16, 17.15],
   [HOME_SCROLL_END, HOME_SCENE_END]
 ] as const;
 

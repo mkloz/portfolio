@@ -21,6 +21,67 @@ const projectPage = (page: Page) => page.locator('.cin-pj');
 const allProjects = (page: Page) => projectPage(page).getByRole('button', { name: 'All projects', exact: true });
 const rowLink = (page: Page) => page.locator('.wview').first();
 
+test('chapter shortcuts track the visible section and move keyboard focus to it', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  const chapters = page.getByRole('navigation', { name: 'Portfolio chapters' });
+  await page.evaluate(() => window.scrollTo(0, 13950));
+  const counter = page.locator('.proc-tnum');
+  await expect(counter).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
+  const projects = chapters.getByRole('button', { name: 'Projects' });
+  await projects.click();
+  await expect(projects).toHaveAttribute('aria-current', 'location');
+  await expect(counter).toHaveCSS('opacity', '0');
+  await expect(page.locator('.proc-tlab')).toHaveCSS('opacity', '0');
+  await expect(rowLink(page)).toBeVisible();
+
+  const contact = chapters.getByRole('button', { name: 'Contact' });
+  await contact.focus();
+  await page.keyboard.press('Enter');
+  await expect(contact).toHaveAttribute('aria-current', 'location');
+  await expect(projects).not.toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('.cin-foot-talk a')).toBeFocused();
+});
+
+test('a stationary pointer releases the project image when the reel scrolls away', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await page.getByRole('button', { name: 'Skip to the projects' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(rowLink(page)).toBeFocused();
+  const next = page.getByTestId('cinematic-reel-image-1');
+  await next.hover();
+  const ring = page.locator('.cin-cursor-ring');
+  await expect(ring).toHaveClass(/is-label/);
+  await page.evaluate(() => window.scrollTo(0, 22300));
+  await expect(page.locator('.cin-bridge-statement')).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
+  await expect(ring).not.toHaveClass(/is-label/);
+  await expect(page.locator('.reel-sheet')).toHaveCount(0);
+});
+
+test('hover lights a word without advancing the paragraph and carries the full stop', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await page.evaluate(() => window.scrollTo(0, 22300));
+  const copy = page.locator('.cin-bridge-statement');
+  await expect(copy).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
+  const word = copy.locator('.cin-bridge-word').filter({ hasText: 'something' });
+  await expect(word).toHaveCSS('opacity', '0.49');
+  // The film tracks the pointer on the window. The words themselves let pointer events through.
+  await word.hover({ force: true });
+  await expect(word).toHaveCSS('opacity', '1');
+  const stop = page.locator('.cin-bridge-bar.across');
+  const top = () => stop.evaluate((node) => node.getBoundingClientRect().top);
+  const initial = await top();
+  await copy.locator('.cin-bridge-word').last().hover({ force: true });
+  await expect.poll(top).toBeLessThan(initial - 4);
+  await expect(word).toHaveCSS('opacity', '0.49');
+  await page.mouse.move(50, 250);
+  await expect.poll(top).toBe(initial);
+  await expect(word).toHaveCSS('transform', 'none');
+  expect(await page.evaluate(() => window.scrollY)).toBe(22300);
+});
+
 /** Closed: back on the film, the page gone and the scroll lock released. */
 const expectClosed = async (page: Page) => {
   await expect(page).toHaveURL(/\/$/);

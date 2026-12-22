@@ -26,8 +26,8 @@
 [data-experience='cinematic'] .cin-process .proc-mnote {
   left: 600px;
   top: 74px;
-  font: 400 12px/1.4 var(--process-text);
-  color: var(--process-mute);
+  font: 400 14px/1.4 var(--process-text);
+  color: #aaa;
 }
 [data-experience='cinematic'] .cin-process .mnum {
   left: 600px;
@@ -43,8 +43,8 @@
 [data-experience='cinematic'] .cin-process .mnum > span {
   position: relative;
   display: block;
-  font: 400 12px/1.4 var(--process-text);
-  color: var(--process-mute);
+  font: 400 14px/1.4 var(--process-text);
+  color: #aaa;
   margin-top: 4px;
 }
 [data-experience='cinematic'] .cin-process .proc-again {

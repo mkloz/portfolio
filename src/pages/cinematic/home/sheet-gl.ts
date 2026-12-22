@@ -101,8 +101,11 @@ void main() {
   if (uOpen.x <= 0.0) open = 0.0;
   // Rounded corners, radius uOpen.z in pixels.
   vec2 pixel = vUv * uRect.zw;
-  vec2 corner = max(abs(pixel - uRect.zw * 0.5) - (uRect.zw * 0.5 - uOpen.z), 0.0);
-  float round_ = 1.0 - smoothstep(uOpen.z - 0.75, uOpen.z + 0.25, length(corner));
+  // Keep the distance signed inside the sheet. Clamping it to zero made the entire
+  // picture translucent when the animated radius fell below the antialiasing width.
+  vec2 corner = abs(pixel - uRect.zw * 0.5) - (uRect.zw * 0.5 - uOpen.z);
+  float distanceToEdge = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - uOpen.z;
+  float round_ = 1.0 - smoothstep(-0.75, 0.25, distanceToEdge);
   if (uOpen.z <= 0.0) round_ = 1.0;
 
   // The picture sits a little closer while the card slides out, and settles to its own crop.

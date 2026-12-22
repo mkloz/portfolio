@@ -1,105 +1,63 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import './loading-overlay.css';
 
-const GRID_COLUMNS = 12;
-const GRID_ROWS = 8;
-const TOTAL_TILES = GRID_COLUMNS * GRID_ROWS;
+import { useEffect, useEffectEvent } from 'react';
 
-type LoadingPhase = 'entering' | 'visible' | 'exiting' | 'hidden';
-
-type TileMotion = CSSProperties & {
-  '--tile-column': number;
-  '--tile-row': number;
-  '--tile-enter-delay': string;
-  '--tile-exit-delay': string;
-  '--tile-x': string;
-  '--tile-y': string;
-  '--tile-rotation': string;
-};
-
-const getTileMotion = (index: number): TileMotion => {
-  const column = index % GRID_COLUMNS;
-  const row = Math.floor(index / GRID_COLUMNS);
-  const horizontalDirection = column < GRID_COLUMNS / 2 ? -1 : 1;
-  const verticalDirection = row < GRID_ROWS / 2 ? -1 : 1;
-  const distanceFromCenter = Math.hypot(column - (GRID_COLUMNS - 1) / 2, row - (GRID_ROWS - 1) / 2);
-  const edgeDistance = Math.min(column, GRID_COLUMNS - 1 - column, row, GRID_ROWS - 1 - row);
-  const horizontalExit = (index + row) % 3 !== 1;
-
-  return {
-    '--tile-column': column + 1,
-    '--tile-row': row + 1,
-    '--tile-enter-delay': `${Math.round(edgeDistance * 38 + ((column * 17 + row * 29) % 72))}ms`,
-    '--tile-exit-delay': `${Math.round(distanceFromCenter * 34 + ((column * 11 + row * 7) % 54))}ms`,
-    '--tile-x': horizontalExit
-      ? `${horizontalDirection * (72 + (column % 4) * 12)}vw`
-      : `${horizontalDirection * 16}vw`,
-    '--tile-y': horizontalExit ? `${verticalDirection * 18}vh` : `${verticalDirection * (82 + (row % 3) * 12)}vh`,
-    '--tile-rotation': `${horizontalDirection * verticalDirection * (2 + ((column + row) % 4))}deg`
-  };
-};
-
-export const LoadingOverlay = ({ initial = false, phase = 'visible' }: { initial?: boolean; phase?: LoadingPhase }) => {
-  // Under reduced motion the first visit's counter starts complete instead of counting up.
-  const [progress, setProgress] = useState(() =>
-    initial ? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 0) : 36
-  );
-  const tiles = useMemo(() => Array.from({ length: TOTAL_TILES }, (_, index) => getTileMotion(index)), []);
+export const LoadingOverlay = ({ onComplete }: { onComplete?: () => void }) => {
+  const intro = !!onComplete;
+  const finish = useEffectEvent(() => onComplete?.());
 
   useEffect(() => {
-    if (!initial) return;
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const startedAt = performance.now();
-    const duration = 1640;
-    let frame = 0;
-
-    const updateProgress = (now: number) => {
-      const elapsed = Math.min((now - startedAt) / duration, 1);
-      setProgress(Math.min(100, Math.round(elapsed * 100)));
-
-      if (elapsed < 1) frame = window.requestAnimationFrame(updateProgress);
+    if (!intro) return;
+    // Escape also skips the intro. Never leave the page locked if an animation is cancelled.
+    const timer = window.setTimeout(finish, 2400);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const skip = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') finish();
     };
-
-    frame = window.requestAnimationFrame(updateProgress);
-    return () => window.cancelAnimationFrame(frame);
-  }, [initial]);
-
-  const initialPhaseClass = initial ? `initial-loading-overlay loading-overlay-${phase}` : 'loading-stage-loop';
+    motion.addEventListener('change', finish);
+    window.addEventListener('keydown', skip);
+    return () => {
+      window.clearTimeout(timer);
+      motion.removeEventListener('change', finish);
+      window.removeEventListener('keydown', skip);
+    };
+  }, [intro]);
 
   return (
     <div
       role="status"
-      aria-live="polite"
       aria-label="Loading portfolio"
-      className={`${initialPhaseClass} loading-stage fixed inset-0 z-[190] h-svh w-full overflow-hidden text-[#f2f2f2]`}
-      data-loading-phase={initial ? phase : undefined}>
-      <div className="loading-tile-matrix absolute inset-0" aria-hidden="true">
-        {tiles.map((style, index) => (
-          <span key={index} className="loading-tile" style={style} />
-        ))}
-      </div>
-
-      {/* The motion version's loader, still: the mark, a thin line that fills, and the count. */}
-      <div className="loading-stage-shell relative z-10 grid h-full place-items-center">
-        <div className="loading-status-copy flex flex-col items-center gap-6">
-          <span className="font-display text-[clamp(3.5rem,12vw,6rem)] leading-none" aria-hidden="true">
-            MK
-          </span>
-          <span
-            className="loading-progress-track relative block h-0.5 w-28 overflow-hidden bg-white/15"
-            aria-hidden="true">
-            <span
-              className="loading-progress-fill absolute inset-y-0 left-0"
-              style={initial ? { transform: `scaleX(${progress / 100})` } : undefined}
-            />
-          </span>
+      className="classic-loader"
+      data-intro={intro}
+      onAnimationEnd={(event) => {
+        if (event.animationName === 'classic-shutter') onComplete?.();
+      }}>
+      <div aria-hidden="true" className="classic-signature">
+        <div className="classic-monogram">
+          <svg className="classic-initial" viewBox="0 0 78 100" fill="currentColor">
+            <path d="M0 100V0H30L39 59 48 0H78V100H59V31L48 100H30L19 31V100Z" />
+          </svg>
+          {intro && (
+            <div className="classic-aperture">
+              <img
+                src="/editorial/portrait-signal.webp"
+                alt=""
+                width="600"
+                height="480"
+                fetchPriority="high"
+                onError={(event) => event.currentTarget.parentElement?.setAttribute('hidden', '')}
+              />
+            </div>
+          )}
+          <svg className="classic-initial" viewBox="0 0 60 100" fill="currentColor">
+            <path d="M0 0H21V42L36 0H59L40 46 60 100H36L21 53V100H0Z" />
+          </svg>
         </div>
-        <span
-          className="loading-progress-readout absolute bottom-6 right-5 font-mono text-xs tabular-nums text-white/55 md:right-8 lg:right-12"
-          aria-hidden="true">
-          {String(progress).padStart(3, '0')}
-        </span>
+        {intro && (
+          <div className="classic-meter">
+            <span />
+          </div>
+        )}
       </div>
     </div>
   );

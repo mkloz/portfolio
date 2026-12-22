@@ -193,9 +193,6 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
           style(card, 'pointerEvents', input * panel > 0.6 ? 'auto' : 'none');
           style(card, 'transform', 'translateY(' + ((1 - easeOutCubic(input)) * 12).toFixed(1) + 'px)');
         });
-        const counter = segmentProgress(t, 6.16, 6.26) * panel;
-        opacity(view.counter, counter);
-        opacity(view.caption, counter);
         opacity(view.svg, easeInOutCubic(segmentProgress(t, ...K.shipIn)) * panel);
         const shown = t >= K.shipIn[0] && panel > 0;
         // Out of sight the connections take their place at once; in sight they draw at most this fast.
@@ -206,7 +203,12 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
           drawn.current[i] += clamp(target - drawn.current[i], -step, step);
           if (drawn.current[i] !== target) drawing = true;
         });
-        if (!shown) return false;
+        if (!shown) {
+          // A chapter jump can skip the entire fade at the end of the build.
+          opacity(view.counter, 0);
+          opacity(view.caption, 0);
+          return false;
+        }
         const triggered =
           segmentProgress(t, K.ship0, K.ship0 + 0.04) * (1 - segmentProgress(t, K.ship0 + 0.12, K.ship0 + 0.22));
         view.triggerCards.forEach((card) =>
@@ -235,7 +237,11 @@ export const Ship = forwardRef<ShipHandle>(function Ship(_, ref) {
           frontend += count * progress;
         });
         style(view.cloud, 'borderColor', border(segmentProgress(t, 6.95, 7.05)));
-        view.counterDigits.set(COUNTER.format(Math.round(BACKEND_TESTS * backend + frontend)));
+        const passed = Math.round(BACKEND_TESTS * backend + frontend);
+        const counter = segmentProgress(passed, 0, 50) * panel;
+        opacity(view.counter, counter);
+        opacity(view.caption, counter);
+        view.counterDigits.set(COUNTER.format(passed));
         links.forEach(({ ends }, i) => {
           const progress = easeInOutCubic(drawn.current[i]);
           const [from, to] = ends;

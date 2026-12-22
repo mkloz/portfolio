@@ -73,7 +73,7 @@ describe('restoring the home scroll', () => {
   const skills = Math.round(homeSceneToScroll(15.3) * HOME_SCROLL_UNIT);
 
   it('keeps every place outside the bridge from the projects to the skills', () => {
-    for (const y of [0, 2400, 13400, 19000, lastProject, 24560, 27760, 32060]) expect(restingHomeScroll(y)).toBe(y);
+    for (const y of [0, 2400, 13400, 19000, lastProject, 26160, 29360, 33660]) expect(restingHomeScroll(y)).toBe(y);
   });
 
   it('moves a place inside the bridge to the section on the nearer side of the title card', () => {

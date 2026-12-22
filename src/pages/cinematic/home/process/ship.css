@@ -14,7 +14,7 @@
 [data-experience='cinematic'] .cin-process .proc-tlab {
   left: 48px;
   top: 160px;
-  font: 400 12px/1.4 var(--process-text);
+  font: 400 15px/1.4 var(--process-text);
   color: var(--process-mute);
 }
 [data-experience='cinematic'] .cin-process .sc {
@@ -35,7 +35,7 @@
 [data-experience='cinematic'] .cin-process .sc b {
   left: 38px;
   top: 8px;
-  font: 600 12.5px/1.4 var(--process-text);
+  font: 600 14px/1.4 var(--process-text);
   color: #fff;
   white-space: nowrap;
 }
@@ -47,7 +47,7 @@
 [data-experience='cinematic'] .cin-process .sc > span {
   left: 38px;
   top: 28px;
-  font: 400 11.5px/1.4 var(--process-text);
+  font: 400 13px/1.4 var(--process-text);
   color: var(--process-mute);
   white-space: nowrap;
 }
@@ -68,7 +68,7 @@
 [data-experience='cinematic'] .cin-process .sc .num {
   right: 12px;
   top: 8px;
-  font: 600 12.5px/1.4 var(--process-text);
+  font: 600 14px/1.4 var(--process-text);
   font-style: normal;
   color: #fff;
   font-variant-numeric: tabular-nums;
@@ -99,7 +99,7 @@
 [data-experience='cinematic'] .cin-process .step i {
   left: 26px;
   top: 0;
-  font: 400 12px/20px var(--process-text);
+  font: 400 13px/20px var(--process-text);
   font-style: normal;
   color: #c4c4c4;
   white-space: nowrap;

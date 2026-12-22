@@ -6,6 +6,8 @@ import type { HomeFrame } from '@/lib/cinematic/types';
 import { CORE_RIBBON, hitRibbon, type Ribbon, ribbonYAtX } from './ribbon-paths';
 
 const EDGE_MARGIN = 16;
+// Leave room below the row for up to two lines of project links.
+const USAGE_SPACE = 64;
 const HOVER_DELAY = 70;
 const OPEN_GRACE = 300;
 const LEAVE_DELAY = 120;
@@ -67,7 +69,7 @@ export function openRibbonMenu(
 ) {
   menu.open = menu.last = ribbon;
   menu.height = height;
-  menu.anchor = menu.center = clamp(y, height / 2 + EDGE_MARGIN, STAGE_HEIGHT - height / 2 - EDGE_MARGIN);
+  menu.anchor = menu.center = clamp(y, height / 2 + EDGE_MARGIN, STAGE_HEIGHT - height / 2 - EDGE_MARGIN - USAGE_SPACE);
   menu.leftAt = 0;
   menu.openedAt = now;
   menu.openedTime = t;
@@ -86,7 +88,7 @@ export function ribbonAtCenter(ribbon: Ribbon) {
 }
 
 export function menuPosition(menu: RibbonMenu, baseHeight: number, detailHeight: number) {
-  const top = menu.anchor - baseHeight / 2 - (menu.anchor >= STAGE_HEIGHT / 2 ? detailHeight : 0);
+  const top = menu.anchor - baseHeight / 2;
   menu.height = baseHeight + detailHeight;
   menu.center = top + menu.height / 2;
   return top;

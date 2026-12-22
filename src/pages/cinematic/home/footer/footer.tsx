@@ -10,12 +10,11 @@ import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/e
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
+import { type Chapter, chapterTime } from '../chapters';
 import { content, opacity, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 
-// Where each "On this page" link lands, in outer scene time (the prototype's GO table).
-const SECTION_TIME = { process: 1.3, work: 9.2, skills: 15.3, top: 0 } as const;
-export type FooterSection = keyof typeof SECTION_TIME;
+export type FooterSection = Exclude<Chapter, 'contact'>;
 const COPIED_MS = 1800;
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
@@ -81,7 +80,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
   const go = (event: MouseEvent, section: FooterSection) => {
     event.preventDefault();
     // A click from the keyboard reports no pointer presses.
-    onSeek(SECTION_TIME[section], event.detail === 0 ? section : null);
+    onSeek(chapterTime[section], event.detail === 0 ? section : null);
   };
 
   useImperativeHandle(ref, () => ({

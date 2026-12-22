@@ -44,24 +44,61 @@ html[data-experience='cinematic'] body {
   transform-origin: 0 0;
 }
 
-.cin-home-spot {
+.cin-lighting {
+  position: absolute;
+  width: 1440px;
+  height: 900px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.cin-lighting > * {
+  position: absolute;
+  visibility: hidden;
+  inset: 0;
+}
+
+/* Slanting window light. Fade the edges beyond the stage on wide displays. */
+.cin-lighting .cin-daylight {
+  inset: -180px -140px;
+  background:
+    radial-gradient(ellipse 34% 24% at 49% 77%, #191919, transparent),
+    radial-gradient(ellipse 50% 41% at 33% 34%, #101010, transparent);
+  mask-image: radial-gradient(ellipse 49% 50% at 48% 50%, black 14%, transparent);
+}
+.cin-daylight::before {
+  content: '';
   position: absolute;
   inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 46% 44% at 50% 49%,
-    rgb(255 255 255 / 8.5%),
-    rgb(255 255 255 / 2%) 55%,
-    rgb(255 255 255 / 0%) 75%
-  );
+  transform: rotate(-34deg);
+  background:
+    radial-gradient(ellipse 46% 6% at 39% 32%, rgb(255 255 255 / 4%), transparent),
+    radial-gradient(ellipse 54% 11% at 57% 45%, rgb(255 255 255 / 8%), transparent),
+    radial-gradient(ellipse 40% 9% at 67% 59%, rgb(255 255 255 / 3.5%), transparent);
+}
+
+.cin-lighting .cin-guides {
+  top: -180px;
+}
+
+.cin-build-light {
+  background:
+    radial-gradient(ellipse 46% 44% at 50% 49%, #191919, transparent),
+    radial-gradient(ellipse 36% 32% at 36% 32%, #151515, transparent);
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .cin-lighting,
+  .cin-home-grain {
+    display: none;
+  }
 }
 
 .cin-home-grain {
   position: absolute;
   inset: -128px;
   z-index: 20;
-  opacity: 0.055;
+  opacity: 0.037;
   pointer-events: none;
   transform: translate(64px, 64px);
   animation: cin-grain 0.7s steps(1) infinite;
@@ -162,10 +199,16 @@ html[data-experience='cinematic'] body {
     scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+.cin-cursor-ring.is-reading:not(.is-label, .is-wrap) {
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+}
+
 .cin-cursor-ring.is-big {
-  width: 62px;
-  height: 62px;
-  margin: -31px 0 0 -31px;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
   border-color: rgb(255 255 255 / 85%);
   background-color: rgb(255 255 255 / 7%);
 }
@@ -178,9 +221,9 @@ html[data-experience='cinematic'] body {
 
 /* Over something a click acts on, the ring fills with the word for what the click does. */
 .cin-cursor-ring.is-label {
-  width: 78px;
-  height: 78px;
-  margin: -39px 0 0 -39px;
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
   border-color: transparent;
   background-color: #fff;
   mix-blend-mode: normal;

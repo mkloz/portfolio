@@ -19,6 +19,7 @@ import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
 import { style } from '../frame-dom';
+import { WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from '../process/geometry';
 import { READING_IDS } from '../reading-order';
 
 export interface HeroIntro {
@@ -52,7 +53,7 @@ interface HeroElements {
 }
 
 const CARD_START = { x: 672, y: 758, width: 96, height: 118 };
-const CARD_END = { x: 200, y: 150, width: 1040, height: 600 };
+const CARD_END = { x: WINDOW_LEFT, y: WINDOW_TOP, width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
 const LETTER_LEFT = 24;
 const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
 // Where the figure sits in the photo, in the photo's pixels.
@@ -174,7 +175,7 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
           }
         });
 
-        const morph = easeSegment(t, HOME_TIMELINE.morph);
+        const morph = smoothstep(segmentProgress(t, ...HOME_TIMELINE.morph));
         // Match the source layout's tenth-pixel card rounding before applying the intro. The card stays still under
         // the pointer; only the name and the mark answer it.
         const width = Number(lerp(CARD_START.width, CARD_END.width, morph).toFixed(1));
@@ -182,7 +183,9 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const x = Number(lerp(CARD_START.x, CARD_END.x, morph).toFixed(1));
         const y = Number(lerp(CARD_START.y, CARD_END.y, morph).toFixed(1));
         const entry = intro.handedAt === undefined ? enter(560, 900) : 1;
-        const opacity = (1 - segmentProgress(t, 1, 1.08)) * (intro.handedAt === undefined ? entry : handed);
+        const opacity =
+          (1 - smoothstep(segmentProgress(t, ...HOME_TIMELINE.portraitOut))) *
+          (intro.handedAt === undefined ? entry : handed);
         snapshot.current = { x, y, width, height, opacity };
         style(
           portrait,

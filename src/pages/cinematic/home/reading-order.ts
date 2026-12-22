@@ -6,6 +6,7 @@
 export const READING_IDS = {
   hero: 'cin-read-hero',
   reel: 'cin-read-reel',
+  bridge: 'cin-read-bridge',
   skillGroups: 'cin-read-skill-groups',
   skillBands: 'cin-read-skill-bands',
   skillList: 'cin-read-skill-list',
@@ -15,6 +16,7 @@ export const READING_IDS = {
 export const READ_BEFORE_BUILD = READING_IDS.hero;
 export const READ_AFTER_BUILD = [
   READING_IDS.reel,
+  READING_IDS.bridge,
   READING_IDS.skillGroups,
   READING_IDS.skillBands,
   READING_IDS.skillList,
