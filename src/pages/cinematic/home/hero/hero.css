@@ -1,4 +1,6 @@
 [data-experience='cinematic'] .cin-hero {
+  /* How much wider than the stage the name runs, to reach both sides of the window. */
+  --name-grow: calc(1 + 2 * var(--room) / 1392);
   position: absolute;
   inset: 0;
   color: #fff;
@@ -15,6 +17,8 @@
   margin: 0;
   font: 400 241px/1 'Cinematic Anton';
   white-space: nowrap;
+  transform: scale(var(--name-grow));
+  transform-origin: 50% 0;
 }
 [data-experience='cinematic'] .cin-hero-letter {
   position: relative;
@@ -27,9 +31,10 @@
   font-variant-ligatures: none;
 }
 [data-experience='cinematic'] .cin-hero-meta {
-  left: 24px;
-  top: 276px;
-  width: 1392px;
+  left: calc(24px - var(--bleed));
+  top: calc(38px + 238px * var(--name-grow));
+  /* Out at the window's edge the menu stops short of the chapter marks. */
+  width: calc(1392px + 2 * var(--bleed) - min(var(--bleed), 44px));
   height: 44px;
 }
 [data-experience='cinematic'] .cin-hero-role {

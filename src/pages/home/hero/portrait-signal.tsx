@@ -291,7 +291,7 @@ export const PortraitSignal = () => {
       context.fillStyle = PAPER;
       context.fillRect(0, 0, size.width, size.height);
 
-      context.strokeStyle = 'rgba(242, 242, 242, 0.07)';
+      context.strokeStyle = 'rgba(200, 205, 210, 0.055)';
       context.lineWidth = 1;
       for (let index = 1; index < 4; index += 1) {
         const x = (size.width / 4) * index;
@@ -754,7 +754,7 @@ export const PortraitSignal = () => {
 
   return (
     <figure className="mobile-portrait-signal isolate mx-auto w-full max-w-[42rem] lg:mx-0">
-      <div className="border-y border-current/30">
+      <div className="portrait-frame">
         <button
           type="button"
           aria-label="Portrait of Mykhailo Kloz. Swipe across it to slice it; press and hold to push the particles aside."

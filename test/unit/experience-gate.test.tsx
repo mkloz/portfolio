@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MotionContext } from '@/experience/experience-context';
 import type { CinematicEntry, CinematicProps } from '@/experience/experience-gate';
 import { ExperienceGate } from '@/experience/experience-gate';
 import { ExperienceSwitch } from '@/experience/experience-switch';
@@ -27,9 +28,9 @@ const createMedia = (matches: boolean) => {
   return media;
 };
 
-const TestCinematic = ({ route, reducedMotion }: CinematicProps) => (
+const TestCinematic = ({ reducedMotion }: CinematicProps) => (
   <main data-shell="cinematic">
-    {route.kind === 'home' ? 'Home' : route.slug} {reducedMotion ? 'snapped' : 'animated'}
+    Home {reducedMotion ? 'snapped' : 'animated'}
     <ExperienceSwitch />
   </main>
 );
@@ -80,10 +81,9 @@ describe('experience gate', () => {
             { path: '*' }
           ],
           element: (
-            <ExperienceGate
-              cinematic={withCinematic ? { supportsProject: (slug) => slug === 'findafew', load } : undefined}
-              reload={reload}>
+            <ExperienceGate cinematic={withCinematic ? { load } : undefined} reload={reload}>
               <main data-shell="classic">
+                <MotionContext.Consumer>{(on) => <i data-motion={on ? 'on' : 'off'} />}</MotionContext.Consumer>
                 <ExperienceSwitch />
               </main>
             </ExperienceGate>
@@ -106,6 +106,21 @@ describe('experience gate', () => {
   const button = () => container.querySelector('button');
   const selectExperience = async () => act(async () => button()?.click());
 
+  it('shows Cinematic in the small window of a 4K monitor, but not in a page zoomed in to read it', async () => {
+    vi.stubGlobal('innerWidth', 1200);
+    vi.stubGlobal('innerHeight', 540);
+    vi.stubGlobal('outerWidth', 1200);
+    await start();
+    expect(shell()).toBe('cinematic');
+
+    vi.stubGlobal('outerWidth', 2560);
+    await act(async () => {
+      window.dispatchEvent(new Event('resize'));
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(shell()).toBe('classic');
+  });
+
   it('keeps Classic while no Cinematic entry is registered', async () => {
     const { load } = await start({ withCinematic: false });
     expect(shell()).toBe('classic');
@@ -113,16 +128,36 @@ describe('experience gate', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it('adds motion to the shared pages for the animated version only', async () => {
+    const motionState = () => container.querySelector('i')?.dataset.motion;
+    await start({ path: '/projects/findafew' });
+    expect(motionState()).toBe('on');
+    act(() => motion.change(true));
+    expect(motionState()).toBe('off');
+    act(() => motion.change(false));
+    await act(async () => {
+      capability.change(false);
+      vi.runAllTimers();
+    });
+    expect(motionState()).toBe('off');
+  });
+
+  it('leaves the shared pages still for the simple version', async () => {
+    window.localStorage.setItem(storageKey, 'classic');
+    await start({ path: '/projects/findafew' });
+    expect(container.querySelector('i')?.dataset.motion).toBe('off');
+  });
+
   it('defaults to Cinematic when eligible and switches without changing pathname, search, or hash', async () => {
     window.localStorage.setItem(storageKey, 'invalid');
-    const { load, router } = await start({ path: '/projects/findafew/?ref=gate#feature' });
+    const { load, router } = await start({ path: '/?ref=gate#feature' });
     const originalLocation = router.state.location;
-    expect(container.textContent).toContain('findafew animated');
-    expect(button()?.textContent).toBe('View without motion');
+    expect(container.textContent).toContain('Home animated');
+    expect(button()?.textContent).toBe('Simple view');
     expect(load).toHaveBeenCalledTimes(1);
     await selectExperience();
     expect(shell()).toBe('classic');
-    expect(button()?.textContent).toBe('View with motion');
+    expect(button()?.textContent).toBe('Cinematic view');
     expect(window.localStorage.getItem(storageKey)).toBe('classic');
     expect(router.state.location).toBe(originalLocation);
     await selectExperience();
@@ -133,7 +168,7 @@ describe('experience gate', () => {
   });
 
   it.each(['/PROJECTS/findafew', '/projects/%66indafew', '/projects/findafew//'])(
-    'switches a matched project alias %s using the decoded slug and preserves the full URL',
+    'keeps matched project alias %s on the shared route when the preference changes',
     async (pathname) => {
       window.localStorage.setItem(storageKey, 'classic');
       const { load, router } = await start({ path: pathname + '?ref=gate#feature' });
@@ -143,8 +178,8 @@ describe('experience gate', () => {
       const originalLocation = router.state.location;
 
       await selectExperience();
-      expect(container.textContent).toContain('findafew animated');
-      expect(load).toHaveBeenCalledTimes(1);
+      expect(shell()).toBe('classic');
+      expect(load).not.toHaveBeenCalled();
       expect(router.state.location).toBe(originalLocation);
 
       await selectExperience();
@@ -203,7 +238,7 @@ describe('experience gate', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
-  it.each(['/projects/uevent', '/projects/missing', '/contact/success', '/missing'])(
+  it.each(['/projects/findafew', '/projects/uevent', '/projects/missing', '/contact/success', '/missing'])(
     'toggles the future preference on Classic-only route %s without loading Cinematic',
     async (path) => {
       const { load, router } = await start({ path });
@@ -251,6 +286,8 @@ describe('experience gate', () => {
     await act(async () => resolveEntry({ default: TestCinematic }));
     expect(shell()).toBe('classic');
     await act(async () => router.navigate('/projects/findafew'));
+    expect(shell()).toBe('classic');
+    await act(async () => router.navigate('/'));
     expect(shell()).toBe('cinematic');
     expect(load).toHaveBeenCalledTimes(1);
   });
@@ -262,7 +299,7 @@ describe('experience gate', () => {
     const reload = vi.fn(() => expect(window.localStorage.getItem(storageKey)).toBe('cinematic'));
     const { router } = await start({ load, reload });
     expect(shell()).toBe('classic');
-    expect(button()?.textContent).toBe('View with motion');
+    expect(button()?.textContent).toBe('Cinematic view');
     expect(window.localStorage.getItem(storageKey)).toBeNull();
     expect(report).toHaveBeenCalledExactlyOnceWith('Could not load the Cinematic version.', failure);
 
@@ -270,7 +307,7 @@ describe('experience gate', () => {
     await selectExperience();
     await selectExperience();
     expect(reload).not.toHaveBeenCalled();
-    await act(async () => router.navigate('/projects/findafew?ref=gate#feature'));
+    await act(async () => router.navigate('/?ref=gate#feature'));
     const originalLocation = router.state.location;
     expect(shell()).toBe('classic');
     expect(load).toHaveBeenCalledTimes(1);
@@ -290,7 +327,7 @@ describe('experience gate', () => {
     };
     await start({ load: vi.fn<CinematicEntry['load']>(async () => ({ default: Broken })) });
     expect(shell()).toBe('classic');
-    expect(button()?.textContent).toBe('View with motion');
+    expect(button()?.textContent).toBe('Cinematic view');
     expect(report).toHaveBeenCalledWith('The Cinematic version failed; showing the Classic one.', failure);
   });
 

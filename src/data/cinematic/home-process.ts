@@ -8,14 +8,6 @@ export const processActs = [
   ['Live', 7.64, 8.18]
 ] as const;
 
-export const buildCaptions = [
-  'Every plan starts with a few people and something in common.',
-  'Finding people is easy. Finding the right people is harder.',
-  'All that complexity, reduced to a few familiar choices.',
-  null,
-  'Somewhere, a few strangers are about to meet.'
-] as const;
-
 export const interfaceConnections = [
   [436, 89, 'explore'],
   [370, 401, 'plans'],

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { easeSegment, segmentProgress } from '@/lib/cinematic/easing';
 import {
   advanceHomeScroll,
-  advanceProjectProgress,
   HOME_ACTS,
   HOME_OUTER_FOCUS,
   HOME_REDUCED_KEYS,
@@ -22,16 +21,18 @@ import {
 const referenceKnots = [
   [0, 0],
   [1.3, 1],
-  [3.7, 2.9],
-  [4.7, 3.55],
-  [6.8, 3.94],
-  [7.8, 4.26],
-  [10.2, 4.72],
-  [10.7, 4.9],
-  [13.1, 6.42],
-  [15.3, 7.94],
-  [16.1, 8.42],
-  [17.2, 9.2],
+  [3.25, 2.9],
+  [4.1, 3.55],
+  [5.75, 3.94],
+  [6.75, 4.26],
+  // Leave the finished group on screen long enough to choose another player.
+  [8.85, 4.72],
+  [9.4, 4.74],
+  [9.65, 4.9],
+  [12.05, 6.42],
+  [14.25, 7.94],
+  [15.05, 8.42],
+  [16.15, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
   [21.6, 12.45],
@@ -84,7 +85,7 @@ describe('home timeline', () => {
     expect(homeLogicalTime(3.72)).toBe(3.55);
     expect(homeLogicalTime(3.85)).toBe(3.55);
     expect(homeLogicalTime(3.8501)).toBe(3.5500999999999996);
-    expect(homeLogicalTime(homeScrollToScene(6.8))).toBe(3.6399999999999997);
+    expect(homeLogicalTime(homeScrollToScene(5.75))).toBe(3.6399999999999997);
     expect(homeExternalTime(3.55)).toBe(3.55);
     expect(homeExternalTime(3.5501)).toBe(3.8501000000000003);
     expect(homeLogicalTime(16)).toBe(15.7);
@@ -104,7 +105,7 @@ describe('home timeline', () => {
     expect(easeSegment(homeLogicalTime(4.5), HOME_TIMELINE.match)).toBeCloseTo(0.5, 14);
     expect(easeSegment(homeLogicalTime(4.72), HOME_TIMELINE.match)).toBe(1);
     expect(HOME_TIMELINE.ship0).toBe(6.3);
-    expect(homeLogicalTime(homeScrollToScene(15.3))).toBe(7.640000000000001);
+    expect(homeLogicalTime(homeScrollToScene(14.25))).toBe(7.640000000000001);
     expect(HOME_TIMELINE.live).toBe(7.64);
     expect(easeSegment(homeLogicalTime(9.44), HOME_TIMELINE.list[0])).toBe(0.499999999999993);
     expect('cap' in HOME_TIMELINE).toBe(false);
@@ -147,11 +148,5 @@ describe('scroll motion', () => {
       units: 10.2,
       velocity: 0
     });
-  });
-
-  it('uses the separate project progress damping rate with a terminal clamp to the scroll target', () => {
-    expect(advanceProjectProgress(0, 1, 0.05, false)).toBeCloseTo(0.3296799539643607, 14);
-    expect(advanceProjectProgress(0.4, 0.40005, 0.016, false)).toBe(0.40005);
-    expect(advanceProjectProgress(0, 0.9, 0, true)).toBe(0.9);
   });
 });

@@ -3,12 +3,13 @@ import './matching.css';
 import type { PointerEvent } from 'react';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
+import { ParticipantPicker } from '@/components/common/participant-picker';
 import { RollText } from '@/components/motion/roll-text';
 import { matchingCopy } from '@/data/cinematic/home-copy';
 import { matchingFormula } from '@/data/cinematic/home-process';
 import { clamp, segmentProgress } from '@/lib/cinematic/easing';
 import { MATCH_INITIAL_SEED, simulateMatch } from '@/lib/cinematic/matching/beam-search';
-import { clientToStage } from '@/lib/cinematic/stage';
+import { clientToStage, intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
@@ -38,6 +39,7 @@ function cacheMatching(root: HTMLDivElement) {
     result: required<HTMLDivElement>(root, '.proc-few'),
     resultText: required<HTMLDivElement>(root, '.proc-match-text'),
     announcement: required<HTMLDivElement>(root, '.proc-match-announcement'),
+    picker: required<HTMLElement>(root, '.proc-person'),
     replay: required<HTMLButtonElement>(root, '.proc-again')
   };
 }
@@ -50,6 +52,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
     density: 1,
     progress: -1,
     seed: MATCH_INITIAL_SEED,
+    anchor: 0,
     publishedSeed: null as number | null,
     simulation: null as ReturnType<typeof simulateMatch> | null,
     start: null as number | null,
@@ -72,7 +75,10 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
   const enterPair = (event: PointerEvent<HTMLDivElement>) => {
     const current = state.current;
     if (!current.geometry || !current.layout) return;
-    const point = clientToStage(current.geometry, { x: event.clientX, y: event.clientY });
+    const point = intoGrown(
+      clientToStage(current.geometry, { x: event.clientX, y: event.clientY }),
+      current.geometry.grow
+    );
     const hover = hitPair({ x: point.x - WINDOW_LEFT, y: point.y - WINDOW_TOP }, current.layout);
     if (hover?.row === current.hover?.row && hover?.column === current.hover?.column) return;
     current.hover = hover;
@@ -121,7 +127,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           progress *= replay;
         }
         if (current.dirty || progress !== current.progress) {
-          current.simulation ??= simulateMatch(current.seed);
+          current.simulation ??= simulateMatch(current.seed, current.anchor);
           if (view.context) {
             current.layout = drawMatchGrid(view.context, current.density, current.simulation, progress, current.hover);
             view.pairs.set(numberFormat.format(current.layout.shown));
@@ -138,7 +144,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         const completed = visible > 0.5 && progress >= 1 && current.start === null && simulation !== null;
         if (completed && simulation && current.publishedSeed !== current.seed) {
           const { matchedGroup, scores, participantCount } = simulation;
-          const person = (id: number) => (id === 0 ? 'You' : `person ${id}`);
+          const person = (id: number) => (id === current.anchor ? 'You' : `person ${id + 1}`);
           const pairs = matchedGroup.flatMap((member, index) =>
             matchedGroup
               .slice(index + 1)
@@ -156,6 +162,8 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           content(view.announcement, '');
         }
         opacity(view.result, finalProgress);
+        opacity(view.picker, finalProgress);
+        setInert(view.picker, !active);
         const retainFocus = visible > 0.5 && current.start !== null && current.keepReplayFocus;
         opacity(view.replay, retainFocus ? 1 : finalProgress);
         setInert(view.replay, !active && !retainFocus);
@@ -197,6 +205,18 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         <span>{matchingCopy.groupCaption}</span>
       </div>
       <div className="proc-few">{matchingCopy.result}</div>
+      <div className="proc-person">
+        <ParticipantPicker
+          onChange={(anchor) => {
+            const current = state.current;
+            current.anchor = anchor;
+            current.simulation = simulateMatch(current.seed, anchor);
+            current.publishedSeed = null;
+            current.dirty = true;
+            invalidate();
+          }}
+        />
+      </div>
       <button
         className="proc-again"
         type="button"
@@ -218,7 +238,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
             document.activeElement === event.currentTarget && event.currentTarget.matches(':focus-visible');
           current.start = performance.now();
           current.seed += 1;
-          current.simulation = simulateMatch(current.seed);
+          current.simulation = simulateMatch(current.seed, current.anchor);
           current.dirty = true;
           invalidate();
         }}>

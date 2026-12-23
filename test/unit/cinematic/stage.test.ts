@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  clientToStage,
-  createViewport,
-  fitProjectStage,
-  fitStage,
-  projectContentHeight,
-  projectScrollProgress,
-  projectScrollScreens,
-  stageToClient
-} from '@/lib/cinematic/stage';
+import { clientToStage, createViewport, fitStage, intoGrown, stageToClient } from '@/lib/cinematic/stage';
 
 describe('stage geometry', () => {
   it('fits both reference viewports and supports a narrow viewport', () => {
@@ -38,9 +29,8 @@ describe('stage geometry', () => {
     });
   });
 
-  it('fits the overlay from its own client width and converts through a cached browser rect', () => {
-    const viewport = createViewport(1440, 900);
-    const stage = fitProjectStage(viewport, 1423);
+  it('fits a narrower width and converts through a cached browser rect', () => {
+    const stage = fitStage(createViewport(1423, 900));
     expect(stage).toMatchObject({
       scale: 1423 / 1440,
       offsetX: 0,
@@ -53,8 +43,24 @@ describe('stage geometry', () => {
     const client = stageToClient(stage, { x: 360, y: 675 }, browserRect);
     expect(client).toEqual({ x: 375.752, y: 674.035 });
     expect(clientToStage(stage, client, browserRect)).toEqual({ x: 360, y: 675 });
-    expect(fitProjectStage(viewport, 0)).toEqual(fitStage(viewport));
-    expect(fitProjectStage(createViewport(1920, 1080), 1903).offsetX).toBe(87.5);
+  });
+
+  it('measures the room beside the stage and grows the build into it', () => {
+    expect(fitStage(createViewport(1440, 900))).toMatchObject({ bleed: 0, grow: 1 });
+    expect(fitStage(createViewport(1024, 900))).toMatchObject({ bleed: 0, grow: 1 });
+    // A maximised window on a 1920 screen: about 210 stage pixels on each side.
+    const wide = fitStage(createViewport(1917, 927));
+    expect(wide.bleed).toBeCloseTo(210.58, 2);
+    expect(wide.grow).toBeCloseTo(1.2, 12);
+    // The widest screens stop there, so the two sides still read as one picture.
+    expect(fitStage(createViewport(3440, 1080))).toMatchObject({ bleed: 330, grow: 1.2 });
+    expect(fitStage(createViewport(0, 0)).bleed).toBe(0);
+  });
+
+  it('finds a stage point inside what is drawn larger about the centre', () => {
+    expect(intoGrown({ x: 720, y: 450 }, 1.2)).toEqual({ x: 720, y: 450 });
+    expect(intoGrown({ x: 96, y: 90 }, 1.2)).toEqual({ x: 200, y: 150 });
+    expect(intoGrown({ x: 96, y: 90 }, 1)).toEqual({ x: 96, y: 90 });
   });
 
   it('keeps positive fractional DPR and gives collapsed geometry a stable pointer center', () => {
@@ -66,26 +72,5 @@ describe('stage geometry', () => {
     expect(collapsed).toMatchObject({ scale: 0, viewport: { width: 0, height: 0, dpr: 1 } });
     expect(clientToStage(collapsed, { x: 999, y: -20 })).toEqual({ x: 720, y: 450 });
     expect(stageToClient(collapsed, { x: 720, y: 450 })).toEqual({ x: 0, y: 0 });
-  });
-});
-
-describe('project scroll', () => {
-  it('normalizes the required reference screens against the measured pin and clamps its hold', () => {
-    const screens = [0, 0.55, 0.8, 1.05, 1.3, 1.7, 2.25, 2.6, 3.2, 4.5, 4.9];
-    for (const height of [900, 1080]) {
-      const content = projectContentHeight(height);
-      for (const screen of screens) {
-        expect(projectScrollScreens(projectScrollProgress(screen * height, content, height))).toBeCloseTo(screen, 14);
-      }
-      expect(projectScrollScreens(projectScrollProgress(-1, content, height))).toBe(0);
-      expect(projectScrollScreens(projectScrollProgress(content, content, height))).toBe(4.9);
-    }
-  });
-
-  it('accounts for rounded layout height and a missing scroll range', () => {
-    expect(projectContentHeight(657)).toBe(3876);
-    expect(projectScrollProgress(3219, 3876, 657)).toBe(1);
-    expect(projectScrollProgress(0, 600, 600)).toBe(0);
-    expect(projectScrollProgress(1, 600, 600)).toBe(1);
   });
 });

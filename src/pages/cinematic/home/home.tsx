@@ -1,29 +1,35 @@
 import '@/assets/cinematic/fonts/runtime.css';
 import './home.css';
 
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { createCursor } from '@/components/motion/cursor';
+import { flyToProject } from '@/components/motion/project-flight';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { bridgeLines } from '@/data/cinematic/home-copy';
+import { projectSlugs } from '@/data/cinematic/home-reel';
+import { getProjectSummaryBySlug } from '@/data/project-summaries';
+import { SkipIntroContext } from '@/experience/experience-context';
+import type { CinematicProps } from '@/experience/experience-gate';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import {
   HOME_SCROLL_END,
   HOME_SCROLL_UNIT,
   HOME_TIMELINE,
   homeLogicalTime,
+  homeSceneToScroll,
   homeScrollToScene,
   homeScrollUnits,
   snapReducedHome
 } from '@/lib/cinematic/timeline';
 import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
+import { lastProjectIndex } from '@/lib/last-project';
+import { preloadPortfolioRoute } from '@/lib/route-preload';
 
-import { FindafewPage, type FindafewPageHandle } from '../project/findafew-page';
 import { Bridge, type BridgeHandle } from './bridge/bridge';
 import { ChapterNav, type ChapterNavHandle } from './chapter-nav';
-import { chapterTime } from './chapters';
-import { createHomeCursor, type HomeCursor } from './cursor';
+import { chapterTime, reelRowTime } from './chapters';
 import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry, whenIdle } from './dom';
 import { useFilmLoop } from './film-loop';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
@@ -46,7 +52,6 @@ import { Skills, type SkillsHandle } from './skills/skills';
 import { SkillsSummary } from './skills-summary';
 import { SkipLinks, type SkipTarget } from './skip-links';
 import { useHomeScroll } from './use-home-scroll';
-import { useProjectOverlay } from './use-project-overlay';
 
 const { work: PROJECTS_T, skills: SKILLS_T, contact: CONTACT_T } = chapterTime;
 // The hero's own intro plays for this long once the loader hands over.
@@ -57,23 +62,23 @@ const HERO_INTRO_MS = 1600;
 const INVERT_HERO = HOME_TIMELINE.photoOut[1];
 const INVERT_DROP_TO_RIBBONS = [HOME_TIMELINE.dropGather[0], HOME_TIMELINE.brk[1]] as const;
 
-export function CinematicHome({
-  reducedMotion,
-  project
-}: {
-  readonly reducedMotion: boolean;
-  /** The open project page's slug, if any. */
-  readonly project: string | null;
-}) {
-  const navigate = useNavigate();
-  const page = useRef<FindafewPageHandle>(null);
+export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: CinematicProps) {
+  const [initialPosition] = useState(returnPosition);
+  const [initialRow] = useState(() => lastProjectIndex(projectSlugs));
   const lastClient = useRef<Point | null>(null);
   const drawNow = useRef<() => void>(() => undefined);
   const [initialGeometry] = useState(viewportGeometry);
-  const [showLoader, setShowLoader] = useState(() => !reducedMotion);
+  const skipIntro = useContext(SkipIntroContext);
+  const [showLoader, setShowLoader] = useState(
+    () =>
+      !skipIntro &&
+      !reducedMotion &&
+      window.location.hash !== '#projects' &&
+      !document.documentElement.dataset.projectTransition
+  );
+  // Without the loader the film comes up from black: back from a project, or over from the simple version.
+  const [entrance] = useState(!showLoader);
   const pin = useRef<HTMLDivElement>(null);
-  const skipLinks = useRef<HTMLElement>(null);
-  const summary = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const lighting = useRef<SceneLightingHandle>(null);
   const hero = useRef<HeroHandle>(null);
@@ -86,8 +91,6 @@ export function CinematicHome({
   const loader = useRef<LoaderHandle>(null);
   const dot = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
-  // Made with the film's loop; the project page hides it as it opens.
-  const cursor = useRef<HomeCursor | null>(null);
   const geometry = useRef(initialGeometry);
   const pointer = useRef<HomePointer>(createHomePointer());
   const { schedulerRef, wakeRef, reduced, invalidate, getScheduler } = useFilmLoop(reducedMotion);
@@ -97,18 +100,6 @@ export function CinematicHome({
     jump: jumpScroll,
     seek
   } = useHomeScroll({ invalidate, draw: () => drawNow.current() });
-
-  // Called before the film's own effects, so its layout effects run first, as the close flight needs.
-  const { overlay, overlayRef, close } = useProjectOverlay({
-    project,
-    page,
-    reel,
-    reducedMotion: reduced,
-    loading: showLoader,
-    onOpening: () => cursor.current?.hide(),
-    showRow: () => jumpScroll(FEATURED_PROJECT.rowSceneTime),
-    onClosed: invalidate
-  });
 
   const frameAt = (timing: FrameTiming, targetUnits: number, units: number, covered = false): HomeFrame<null> => {
     const outer = homeScrollToScene(units);
@@ -144,11 +135,6 @@ export function CinematicHome({
     contact: () => jumpTo(CONTACT_T, sectionFocus.contact)
   };
 
-  const projectMarkRect = () => {
-    const box = overlayRef.current ? page.current?.markRect() : null;
-    return box ? loaderRect(box, 0) : undefined;
-  };
-
   // The reel's pictures as they stand: the loader lands on the one nearest the middle, cropped as the page crops it.
   const reelTargets = (): ReelTarget[] =>
     Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="cinematic-reel-image-"]'))
@@ -177,8 +163,7 @@ export function CinematicHome({
       scene: frame.T,
       geometry: geometry.current,
       hero: boxes ? { rect: loaderRect(boxes.portrait, 2 * scale), mark: loaderRect(boxes.mark, 0) } : undefined,
-      reel: focusedLoaderReelTarget(reelTargets(), innerHeight),
-      projectMark: projectMarkRect()
+      reel: focusedLoaderReelTarget(reelTargets(), innerHeight)
     });
   };
   const handoff = useLoaderHandoff({
@@ -201,15 +186,26 @@ export function CinematicHome({
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.experience = 'cinematic';
-    const releaseScroll = restoreHomeScroll(undefined, restingHomeScroll);
+    const hash = window.location.hash;
+    const projects = initialRow > 0 ? reelRowTime(initialRow) : PROJECTS_T;
+    const destination =
+      hash === '#projects' ? homeSceneToScroll(projects) * HOME_SCROLL_UNIT : hash === '#hero' ? 0 : undefined;
+    const releaseScroll = restoreHomeScroll(initialPosition?.top ?? destination, restingHomeScroll);
     restSpring();
+    const row = initialPosition?.row ?? (hash === '#projects' && !initialPosition ? initialRow : undefined);
+    if (row !== undefined) focusWhenReady(() => reel.current?.link(row));
 
     const measure = () => {
       geometry.current = viewportGeometry();
       if (pointer.current.on && lastClient.current) {
         placeHomePointer(pointer.current, geometry.current, lastClient.current);
       }
-      if (stage.current) stage.current.style.transform = geometry.current.transform;
+      if (stage.current) {
+        const { transform, bleed, grow } = geometry.current;
+        stage.current.style.transform = transform;
+        stage.current.style.setProperty('--room', bleed.toFixed(1));
+        stage.current.style.setProperty('--grow', grow.toFixed(4));
+      }
       hero.current?.measure();
       process.current?.measure(geometry.current);
       bridge.current?.measure();
@@ -220,11 +216,13 @@ export function CinematicHome({
     const cancelAssets = startLoader();
 
     const loop = sharedLoop();
-    const pointerCursor = (cursor.current = createHomeCursor(dot.current, ring.current, {
-      inFilm: (element) => !!element && !!pin.current?.contains(element),
+    const finePointer = matchMedia('(pointer: fine)');
+    const pointerCursor = createCursor(dot.current, ring.current, {
+      inScene: (element) => !!element && !!pin.current?.contains(element),
+      pointAt: (element, x, y) => reel.current?.pointAt(element, x, y),
       // The Findafew band opens its page; a skill under the pointer grows the ring.
       answers: (x, y, target) => (reel.current?.bandAt(x, y, target) ? 'Open' : !!skills.current?.hovering())
-    }));
+    });
     let filmMoving = false;
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
@@ -233,13 +231,11 @@ export function CinematicHome({
       const scrollY = window.scrollY;
       pointerCursor.scan(scrollY, now, filmMoving);
       const loading = paintLoader(now, rm);
-      // The home film sits still under an open project page.
-      if (overlayRef.current?.mode === 'open') return loading ? 'active' : undefined;
       const { target: targetUnits, units } = advanceSpring(dt, rm, scrollY);
       const frame = frameAt(timing, targetUnits, units, introNow().handedAt === Infinity);
       const pointerMoving = followHomePointer(pointer.current, dt, rm);
       const heroLighting = hero.current?.paint(frame, introNow()) ?? false;
-      const reelPaint = reel.current?.paint(frame);
+      const reelPaint = reel.current?.paint(frame, finePointer.matches);
       lighting.current?.paint(frame, hero.current?.cardSnapshot());
       const processDemand = process.current?.paint(frame, reelPaint?.process);
       const bridgeMoving = bridge.current?.paint(frame, reelPaint?.lastColor);
@@ -258,7 +254,7 @@ export function CinematicHome({
       const started = introNow().startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
       const scrolling = units !== targetUnits || filmMoving;
-      filmMoving = units !== targetUnits;
+      filmMoving = units !== targetUnits || !!reelPaint?.moving;
       const busy =
         loading ||
         introPlaying ||
@@ -276,7 +272,6 @@ export function CinematicHome({
     const registration = loop.register(draw, null);
     wakeRef.current = registration.invalidate;
 
-    const finePointer = matchMedia('(pointer: fine)');
     const onPointerMove = (event: PointerEvent) => {
       lastClient.current = { x: event.clientX, y: event.clientY };
       placeHomePointer(pointer.current, geometry.current, { x: event.clientX, y: event.clientY });
@@ -297,7 +292,11 @@ export function CinematicHome({
       pointerCursor.hide();
       invalidate();
     };
-    const onVisibility = () => loop.setVisible(!document.hidden);
+    const onVisibility = () => {
+      if (document.hidden) onPointerLeave();
+      loop.setVisible(!document.hidden);
+    };
+    window.addEventListener('blur', onPointerLeave);
     window.addEventListener('scroll', invalidate, { passive: true });
     window.addEventListener('resize', measure);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -328,12 +327,12 @@ export function CinematicHome({
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       pointerCursor.dispose();
+      window.removeEventListener('blur', onPointerLeave);
       root.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       delete root.dataset.experience;
-      delete root.dataset.projectOpen;
     };
-  }, [invalidate, overlayRef, reduced, schedulerRef, wakeRef]);
+  }, [initialPosition, initialRow, invalidate, reduced, schedulerRef, wakeRef]);
 
   // What the film would otherwise work out on the first frame of a section (the matching's search, the portrait's
   // letters) is worked out once the hero has played in and the page is idle, so reaching the section drops no frame.
@@ -342,37 +341,54 @@ export function CinematicHome({
     return whenIdle([() => process.current?.prepare(), () => skills.current?.prepare()], HERO_INTRO_MS);
   }, [showLoader]);
 
-  // While the loader plays or a project page is open, nothing behind them takes focus or clicks, and the page
-  // itself waits for the loader.
-  useLayoutEffect(() => {
-    const covered = showLoader || !!overlay;
-    if (pin.current) pin.current.inert = covered;
-    if (skipLinks.current) skipLinks.current.inert = covered;
-    if (summary.current) summary.current.inert = !!overlay;
-    const pageRoot = page.current?.root();
-    if (pageRoot) pageRoot.inert = showLoader;
-  }, [showLoader, overlay]);
-
-  const openFeatured = () => navigate(`/projects/${FEATURED_PROJECT.slug}`, { state: { flight: true } });
+  // The picture that was clicked becomes the way in: it grows over the film, and the project's page is behind it.
+  const openProject = (slug: string, row?: number, shown?: HTMLImageElement | null) => {
+    const navigate = () => onOpenProject(slug, row);
+    const project = getProjectSummaryBySlug(slug);
+    if (reducedMotion || !project) {
+      navigate();
+      return;
+    }
+    void preloadPortfolioRoute(`/projects/${slug}`);
+    void import('@/components/motion/motion-layer');
+    // The first row shows the finished build, live, in place of a picture.
+    const build = row === FEATURED_PROJECT.reelRow ? stage.current?.querySelector('.proc-pUI') : null;
+    const picture = build
+      ? { frame: build }
+      : shown
+        ? { frame: shown, image: shown }
+        : reel.current?.picture(row ?? -1);
+    void flyToProject({
+      project,
+      picture,
+      name: row === undefined ? null : reel.current?.title(row),
+      navigate
+    });
+  };
+  const openFeatured = () => openProject(FEATURED_PROJECT.slug, FEATURED_PROJECT.reelRow);
   const glide: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
 
   return (
-    <div data-experience="cinematic" className="cin-home">
-      <SkipLinks ref={skipLinks} onSkip={(target) => skipTo[target]()} />
+    <div data-experience="cinematic" className="cin-home" data-entrance={entrance || undefined}>
+      {!showLoader && <SkipLinks onSkip={(target) => skipTo[target]()} />}
       {/* Screen readers meet the sections in the film's order; see reading-order.ts. */}
       <div aria-owns={READ_BEFORE_BUILD} />
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
-      <div ref={pin} className="cin-home-pin">
+      <div ref={pin} className="cin-home-pin" inert={showLoader}>
         <SceneLighting ref={lighting} />
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
           <Process
             ref={process}
             onSeek={(T, { behavior }) => seek(T, behavior)}
             invalidate={invalidate}
-            onSelectFindafew={openFeatured}
+            onSelectFindafew={() =>
+              reel.current?.current() === FEATURED_PROJECT.reelRow
+                ? openFeatured()
+                : reel.current?.seek(FEATURED_PROJECT.reelRow)
+            }
           />
           <div aria-owns={READ_AFTER_BUILD} />
-          <Reel ref={reel} onSeek={(T) => seek(T, glide)} onOpenFindafew={openFeatured} invalidate={invalidate} />
+          <Reel ref={reel} onSeek={(T) => seek(T, glide)} onOpenProject={openProject} invalidate={invalidate} />
           <Hero
             ref={hero}
             onProjects={(keyboard) => (keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : jumpScroll(PROJECTS_T))}
@@ -383,7 +399,7 @@ export function CinematicHome({
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
           />
         </div>
-        <Bridge ref={bridge} onOpenFindafew={openFeatured} />
+        <Bridge ref={bridge} onOpenProject={(slug, image) => openProject(slug, undefined, image)} />
         <p id={READING_IDS.bridge} className="cin-sr">
           {bridgeLines.join(' ')}
         </p>
@@ -400,26 +416,16 @@ export function CinematicHome({
       <div ref={ring} className="cin-cursor-ring" aria-hidden="true">
         <span className="cin-cursor-label" />
       </div>
-      <SkillsSummary ref={summary} />
-      {overlay && (
-        <FindafewPage
-          ref={page}
-          scheduler={getScheduler}
-          pointer={() => lastClient.current}
-          onClose={() => close.current()}
-        />
-      )}
+      <SkillsSummary />
       {showLoader && (
         <Loader
           ref={loader}
-          offerSwitch={project === null}
+          offerSwitch
           destination={handoff.destination}
           onLand={(landed, now) => handoff.land(landed, now)}
-          onOpening={(landed, scale) =>
-            scaleFrom(overlayRef.current ? page.current?.root() : pin.current, landed.rect, scale)
-          }
+          onOpening={(landed, scale) => scaleFrom(pin.current, landed.rect, scale)}
           onSettle={() => {
-            for (const node of [pin.current, page.current?.root()]) scaleFrom(node, null, 1);
+            scaleFrom(pin.current, null, 1);
             handoff.settle();
           }}
         />

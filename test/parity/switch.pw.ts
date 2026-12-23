@@ -11,24 +11,22 @@ test.describe('Switch diagnostic contract', () => {
   test('reaches the visible switch through preceding controls', async ({ page }) => {
     await page.setContent(`
       <a href="#content">Skip to content</a>
-      <header><button>Theme</button><button data-testid="cinematic-switch">View without motion</button></header>
-      <footer style="margin-top: 200vh"><button data-testid="cinematic-switch">View without motion</button></footer>
+      <header><button>Theme</button><button data-testid="cinematic-switch">Simple view</button></header>
+      <footer style="margin-top: 200vh"><button data-testid="cinematic-switch">Simple view</button></footer>
     `);
     await verifySwitchControl(page);
     await expect(page.locator('header').getByTestId('cinematic-switch')).toBeFocused();
   });
 
   test('rejects a visible control with the wrong accessible name', async ({ page }) => {
-    await page.setContent(
-      '<button data-testid="cinematic-switch" aria-label="Turn off motion">View without motion</button>'
-    );
+    await page.setContent('<button data-testid="cinematic-switch" aria-label="Turn off motion">Simple view</button>');
     await expect(verifySwitchControl(page)).rejects.toThrow('toHaveAccessibleName');
   });
 
   test('rejects a correctly labelled control skipped by Tab', async ({ page }) => {
     await page.setContent(`
       <a href="#content">Skip to content</a>
-      <button data-testid="cinematic-switch" tabindex="-1">View without motion</button>
+      <button data-testid="cinematic-switch" tabindex="-1">Simple view</button>
       <button>Theme</button>
     `);
     await expect(verifySwitchControl(page)).rejects.toThrow('must receive focus within 24 Tab presses');
@@ -36,7 +34,7 @@ test.describe('Switch diagnostic contract', () => {
 
   test('rejects a labelled focusable group that contains an unrelated button', async ({ page }) => {
     await page.setContent(`
-      <div data-testid="cinematic-switch" role="group" aria-label="View without motion" tabindex="0">
+      <div data-testid="cinematic-switch" role="group" aria-label="Simple view" tabindex="0">
         <button>Unrelated action</button>
       </div>
     `);

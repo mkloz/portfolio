@@ -351,11 +351,10 @@ const plainClick = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 interface BridgeProps {
-  /** A plain click on a Findafew picture opens its animated page, as the reel's link does. */
-  readonly onOpenFindafew: () => void;
+  readonly onOpenProject: (slug: string, image: HTMLImageElement | null) => void;
 }
 
-export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ onOpenFindafew }, ref) {
+export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ onOpenProject }, ref) {
   const root = useRef<HTMLDivElement>(null);
   const dom = useRef<ReturnType<typeof cacheBridge>>(null);
   const state = useRef({ transform: '', loading: false });
@@ -544,9 +543,9 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
                 tabIndex={-1}
                 data-cursor="Open"
                 onClick={(event) => {
-                  if (project === 'findafew' && plainClick(event)) {
+                  if (plainClick(event)) {
                     event.preventDefault();
-                    onOpenFindafew();
+                    onOpenProject(project, event.currentTarget.querySelector('img'));
                   }
                 }}>
                 <img data-src={src} alt="" width={width} height={STRIP_HEIGHT} decoding="async" />

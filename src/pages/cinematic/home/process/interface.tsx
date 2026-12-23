@@ -100,6 +100,7 @@ export interface InterfacePaint {
   readonly glare: Point | null;
   readonly shipFlash: number;
   readonly selectable: boolean;
+  readonly centred: boolean;
 }
 
 export interface InterfaceHandle {
@@ -131,13 +132,17 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
       measure() {
         if (dom.current) layout.current = measureTextRelationships(dom.current);
       },
-      paint({ t }, { stack, rowProgress, color, glare, shipFlash, selectable }) {
+      paint({ t }, { stack, rowProgress, color, glare, shipFlash, selectable, centred }) {
         const plane = root.current;
         const view = dom.current;
         const measured = layout.current;
         if (!plane || !view || !measured) return;
         opacity(plane, stack.interfaceOpacity);
         canSelect.current = selectable;
+        if (selectable) {
+          const label = centred ? 'Open' : 'View';
+          if (plane.dataset.cursor !== label) plane.dataset.cursor = label;
+        } else if (plane.hasAttribute('data-cursor')) plane.removeAttribute('data-cursor');
         style(
           plane,
           'pointerEvents',

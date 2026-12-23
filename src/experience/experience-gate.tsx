@@ -1,36 +1,23 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { UIMatch } from 'react-router-dom';
-import { useMatches } from 'react-router-dom';
+import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 
-import { ExperienceSwitchContext } from './experience-context';
+import { ExperienceSwitchContext, MotionContext, SkipIntroContext } from './experience-context';
 import { useExperiencePreference } from './preference';
 import { PORTFOLIO_ROUTE_IDS } from './route-ids';
 
-type CinematicRoute = { kind: 'home' } | { kind: 'project'; slug: string };
-
 export interface CinematicProps {
-  route: CinematicRoute;
   reducedMotion: boolean;
+  returnPosition?: { top: number; row?: number };
+  onOpenProject: (slug: string, row?: number) => void;
 }
 
 type CinematicModule = { default: ComponentType<CinematicProps> };
 type LoadResult = CinematicModule | 'failed';
 
 export interface CinematicEntry {
-  supportsProject: (slug: string) => boolean;
   load: () => Promise<CinematicModule>;
 }
-
-const getCinematicRoute = (match: UIMatch | undefined, cinematic?: CinematicEntry): CinematicRoute | undefined => {
-  if (!match || !cinematic) return;
-
-  if (match.id === PORTFOLIO_ROUTE_IDS.home) return { kind: 'home' };
-  const { projectSlug } = match.params;
-  if (match.id === PORTFOLIO_ROUTE_IDS.project && projectSlug && cinematic.supportsProject(projectSlug)) {
-    return { kind: 'project', slug: projectSlug };
-  }
-};
 
 const reloadDocument = () => window.location.reload();
 
@@ -63,14 +50,20 @@ export const ExperienceGate = ({
   cinematic?: CinematicEntry;
   reload?: () => void;
 }) => {
-  const matches = useMatches();
+  const [skipIntro, setSkipIntro] = useState(false);
+  const { key } = useLocation();
+  const navigate = useNavigate();
+  const home = useMatches().at(-1)?.id === PORTFOLIO_ROUTE_IDS.home;
+  // Only Back to this history entry should resume the film. Explicit home links have their own destinations.
+  const [origin, setOrigin] = useState<{ key: string; top: number; row?: number }>();
   const { eligible, physicalMatch, preferred, reducedMotion, choose } = useExperiencePreference(Boolean(cinematic));
-  const route = getCinematicRoute(matches[matches.length - 1], cinematic);
   const [loaded, setLoaded] = useState<LoadResult>();
   const load = cinematic?.load;
   const showCinematic = Boolean(
-    eligible && preferred === 'cinematic' && route && loaded !== 'failed' && (loaded || physicalMatch)
+    home && eligible && preferred === 'cinematic' && loaded !== 'failed' && (loaded || physicalMatch)
   );
+  // Home has a film of its own; every other page is one page for both versions, with motion added for this one.
+  const motion = Boolean(cinematic && !home && eligible && preferred === 'cinematic' && !reducedMotion);
   const request = useRef<Promise<LoadResult> | undefined>(undefined);
 
   useEffect(() => {
@@ -98,39 +91,65 @@ export const ExperienceGate = ({
   useLayoutEffect(() => {
     if (previousMode.current === showCinematic) return;
     previousMode.current = showCinematic;
+    // The film restores its own scene on mount.
+    if (showCinematic) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [showCinematic]);
 
   const CinematicRoot = loaded && loaded !== 'failed' ? loaded.default : undefined;
-  if (showCinematic && route) {
+  if (showCinematic) {
     if (!CinematicRoot) return null;
 
     return (
-      <ExperienceSwitchContext.Provider value={{ label: 'View without motion', onSwitch: () => choose('classic') }}>
+      <ExperienceSwitchContext.Provider
+        value={{
+          label: 'Simple view',
+          onSwitch: () => {
+            setSkipIntro(true);
+            choose('classic');
+          }
+        }}>
         <CinematicBoundary
           onError={(error) => {
             console.error('The Cinematic version failed; showing the Classic one.', error);
             setLoaded('failed');
           }}>
-          <CinematicRoot route={route} reducedMotion={reducedMotion} />
+          <SkipIntroContext.Provider value={skipIntro}>
+            <CinematicRoot
+              reducedMotion={reducedMotion}
+              returnPosition={origin?.key === key ? origin : undefined}
+              onOpenProject={(slug, row) => {
+                setOrigin({ key, top: window.scrollY, row });
+                setSkipIntro(true);
+                navigate(`/projects/${slug}`);
+              }}
+            />
+          </SkipIntroContext.Provider>
         </CinematicBoundary>
       </ExperienceSwitchContext.Provider>
     );
   }
 
   const switchToCinematic = () => {
-    choose(!route && preferred === 'cinematic' ? 'classic' : 'cinematic');
+    setSkipIntro(true);
+    choose(!home && preferred === 'cinematic' ? 'classic' : 'cinematic');
 
     // The browser can cache a failed module import for this document.
-    if (route && loaded === 'failed') reload();
+    if (home && loaded === 'failed') reload();
   };
 
   const control = eligible &&
     cinematic && {
-      label: 'View with motion' as const,
-      pressed: route ? undefined : preferred === 'cinematic',
+      label: 'Cinematic view' as const,
+      pressed: home ? undefined : preferred === 'cinematic',
       onSwitch: switchToCinematic
     };
 
-  return <ExperienceSwitchContext.Provider value={control || undefined}>{children}</ExperienceSwitchContext.Provider>;
+  return (
+    <ExperienceSwitchContext.Provider value={control || undefined}>
+      <MotionContext.Provider value={motion}>
+        <SkipIntroContext.Provider value={skipIntro}>{children}</SkipIntroContext.Provider>
+      </MotionContext.Provider>
+    </ExperienceSwitchContext.Provider>
+  );
 };

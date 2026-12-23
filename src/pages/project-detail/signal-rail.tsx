@@ -12,7 +12,7 @@ export const ProjectSignalRail = ({
   duration?: number;
 }) => (
   <div
-    className="signal-rail-wrap overflow-hidden border-y border-current/20 py-3 text-foreground/80"
+    className="signal-rail-wrap overflow-hidden border-b border-rule-soft py-3 text-foreground/80"
     role="group"
     aria-label={`${label}: ${items.map((item) => item.label).join(', ')}`}
     tabIndex={0}>

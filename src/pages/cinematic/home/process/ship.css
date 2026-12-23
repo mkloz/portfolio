@@ -4,16 +4,21 @@
   width: 1440px;
   height: 900px;
   pointer-events: none;
+  transform: scale(var(--grow));
+  /* The counter keeps the size and height of the build's, across from it; this is its place seen from inside the
+     grown pipeline. */
+  --edge: calc(720px - (672px + var(--bleed)) / var(--grow));
+  --rise: calc(450px - 354px / var(--grow));
 }
 [data-experience='cinematic'] .cin-process .proc-tnum {
-  left: 48px;
-  top: 96px;
-  font: 400 58px/1 var(--process-disp);
+  left: var(--edge);
+  top: var(--rise);
+  font: 400 calc(58px / var(--grow)) / 1 var(--process-disp);
   font-variant-numeric: tabular-nums;
 }
 [data-experience='cinematic'] .cin-process .proc-tlab {
-  left: 48px;
-  top: 160px;
+  left: var(--edge);
+  top: calc(var(--rise) + 64px / var(--grow));
   font: 400 15px/1.4 var(--process-text);
   color: var(--process-mute);
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import { SystemCanvasEffect } from '@/components/common/canvas-effects';
+import { SystemArtwork } from '@/components/common/system-artwork';
+import { StepTitle } from '@/components/motion/step-title';
 import type { Project } from '@/data/projects';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
 import { cn } from '@/lib/utils';
@@ -23,11 +24,9 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
   const activeGroup = activeTechnologyGroupData?.name ?? 'Full-Stack';
   const activeSystemMeta = PROJECT_SYSTEM_META[activeGroup];
   const activeTechnologies = activeTechnologyGroupData?.technologies ?? [];
-  const activeSystemImageSrcSet = activeSystemMeta.image.endsWith('.webp')
-    ? `${activeSystemMeta.image.replace(/\.webp$/, '-640.webp')} 640w, ${activeSystemMeta.image} 1200w`
-    : undefined;
 
   const selectAdjacentTechnologyGroup = (direction: number) => {
+    cancelTechnologyGroupPreview();
     const nextIndex = (activeTechnologyGroup + direction + technologyGroups.length) % technologyGroups.length;
     setActiveTechnologyGroup(nextIndex);
     window.requestAnimationFrame(() =>
@@ -36,17 +35,16 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
   };
 
   return (
-    <section id="tech-stack" className="border-b border-current/25 py-16 md:py-28">
+    <section id="tech-stack" className="scroll-mt-8 md:scroll-mt-0 section-rule py-16 md:py-28">
       <div className="content-shell px-5 md:px-8 lg:px-12">
-        <div className="mb-8 border-t-2 border-current pt-5 md:mb-10">
-          <h2 className="case-study-supporting-type">Tools</h2>
+        <div className="skills-rule pt-5 pb-8 md:pb-10">
+          <h2 className="case-study-supporting-type">
+            <StepTitle text="Tools" />
+          </h2>
         </div>
 
-        <div className="grid border-y border-current/25 lg:grid-cols-12">
-          <div
-            className="flex lg:col-span-4 lg:block lg:border-r lg:border-current/25"
-            role="tablist"
-            aria-label="Technology groups">
+        <div className="grid border-y border-rule lg:grid-cols-12">
+          <div className="flex lg:col-span-4 lg:block column-guide" role="tablist" aria-label="Technology groups">
             {technologyGroups.map((group, index) => {
               const GroupIcon = PROJECT_SYSTEM_META[group.name].icon;
               return (
@@ -75,7 +73,7 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                     }
                   }}
                   className={cn(
-                    'reactive-tab flex min-h-14 min-w-0 flex-1 items-center justify-center px-2 lg:w-full lg:justify-between lg:gap-4 lg:border-b lg:border-current/20 lg:px-5 lg:text-left lg:text-xl lg:font-bold lg:tracking-[-0.025em] lg:last:border-b-0 xl:text-2xl',
+                    'reactive-tab flex min-h-14 min-w-0 flex-1 items-center justify-center px-2 lg:w-full lg:justify-between lg:gap-4 lg:border-b lg:border-rule-soft lg:px-5 lg:text-left lg:text-xl lg:font-bold lg:tracking-[-0.025em] lg:last:border-b-0 xl:text-2xl',
                     activeTechnologyGroup === index
                       ? 'bg-foreground text-background'
                       : 'hover:bg-foreground hover:text-background'
@@ -85,7 +83,7 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                   <span
                     className="hidden h-1 w-9 origin-right transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none lg:block"
                     style={{
-                      backgroundColor: PROJECT_SYSTEM_META[group.name].color,
+                      backgroundColor: 'currentColor',
                       transform: activeTechnologyGroup === index ? 'scaleX(1)' : 'scaleX(0.111111)'
                     }}
                     aria-hidden="true"
@@ -99,33 +97,10 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
             id="project-technology-panel"
             role="tabpanel"
             className="relative min-h-[23rem] overflow-hidden bg-[#0b0b0b] text-white md:min-h-[30rem] lg:col-span-8">
-            <img
-              key={activeSystemMeta.image}
-              src={activeSystemMeta.image}
-              srcSet={activeSystemImageSrcSet}
-              sizes="(max-width: 1023px) 100vw, 67vw"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className="absolute inset-0 size-full object-cover grayscale motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
+            <SystemArtwork
+              items={technologyGroups.map(({ name }) => PROJECT_SYSTEM_META[name])}
+              active={activeSystemMeta}
             />
-            <SystemCanvasEffect
-              key={`${activeSystemMeta.image}-effect`}
-              variant={activeSystemMeta.effect}
-              tint={activeSystemMeta.canvasTint}
-              color={activeSystemMeta.color}
-              className="absolute inset-0 size-full">
-              <img
-                src={activeSystemMeta.image}
-                srcSet={activeSystemImageSrcSet}
-                sizes="(max-width: 1023px) 100vw, 67vw"
-                alt=""
-                aria-hidden="true"
-                loading="lazy"
-                decoding="async"
-                className="size-full object-cover grayscale motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
-              />
-            </SystemCanvasEffect>
             <span className="pointer-events-none absolute inset-0 z-[2] bg-black/40" aria-hidden="true" />
             <div
               key={activeGroup}
@@ -135,7 +110,7 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                 className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:mt-7 sm:gap-x-6 sm:gap-y-3 sm:text-base md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
                 aria-label={`${activeGroup} technologies used in ${project.title}`}>
                 {activeTechnologies.map((technology) => (
-                  <li key={technology} className="reactive-token border-b border-white/25 pb-3 font-semibold">
+                  <li key={technology} className="reactive-token pb-3 font-semibold">
                     {technology}
                   </li>
                 ))}

@@ -278,6 +278,7 @@ export default defineConfig({
     ]
   },
   test: {
+    include: ['test/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       // The drawing engines carry the animated version; keep them fully tested.

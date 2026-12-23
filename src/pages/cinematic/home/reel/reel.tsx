@@ -4,13 +4,16 @@ import type { MouseEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { ProjectArrow } from '@/components/icons/project-arrow';
+import { createPrintHover, type PrintHover } from '@/components/motion/print-hover';
 import { RollText } from '@/components/motion/roll-text';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { githubBase, projectRows, projectSlugs } from '@/data/cinematic/home-reel';
 import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
-import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
+import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
+import { reelRowTime } from '../chapters';
 import { attribute, setInert, style } from '../frame-dom';
 import type { ProcessReelFrame } from '../process/process';
 import { READING_IDS } from '../reading-order';
@@ -22,10 +25,9 @@ import {
   reelDim,
   reelScale
 } from './geometry';
-import { createReelHover, type ReelHover } from './reel-hover';
 
-const WORD_STAGGER_MS = 21;
-const WORD_FADE_MS = 340;
+const WORD_STAGGER_MS = 12;
+const WORD_FADE_MS = 270;
 
 const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
 function reelDrum(distance: number) {
@@ -47,24 +49,28 @@ function reelDrum(distance: number) {
 export interface ReelPaint {
   readonly process: ProcessReelFrame;
   readonly active: boolean;
+  readonly moving: boolean;
   readonly row: number;
   /** How far the last project's picture has turned to colour: the bridge's drop takes it over from there. */
   readonly lastColor: number;
 }
 export interface ReelHandle {
-  paint(frame: HomeFrame<unknown>): ReelPaint;
+  paint(frame: HomeFrame<unknown>, finePointer: boolean): ReelPaint;
   seek(index: number): void;
   title(index: number): HTMLElement | null;
   link(index: number): HTMLAnchorElement | null;
+  /** The row's picture in colour and the frame it is cropped to; the first row shows the finished build instead. */
+  picture(index: number): { image: HTMLImageElement; frame: HTMLElement } | null;
   current(): number;
+  pointAt(element: Element | null, x: number, y: number): void;
   bandAt(x: number, y: number, target: EventTarget | null): boolean;
 }
 interface ReelProps {
   readonly onSeek: (outerTime: number) => void;
-  readonly onOpenFindafew: () => void;
+  readonly onOpenProject: (slug: string, row: number) => void;
   readonly invalidate: () => void;
 }
-// The row whose project has an animated page: its title flies, its band opens the page.
+// The first row also opens from the finished screen in the build sequence.
 const FEATURED = FEATURED_PROJECT.reelRow;
 const LAST = projectRows.length - 1;
 const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
@@ -94,29 +100,13 @@ function Live() {
     </svg>
   );
 }
-function Arrow() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true">
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </svg>
-  );
-}
-export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, onOpenFindafew, invalidate }, ref) {
+export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, onOpenProject, invalidate }, ref) {
   const root = useRef<HTMLElement>(null),
     band = useRef<HTMLDivElement>(null);
   /** The picture under a mouse lifts off its frame as cloth. */
-  const hover = useRef<ReelHover | null>(null);
+  const hover = useRef<PrintHover | null>(null);
   useEffect(() => {
-    const current = createReelHover();
+    const current = createPrintHover();
     hover.current = current;
     return () => {
       current.dispose();
@@ -128,6 +118,9 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
   const state = useRef({
     position: createReelPosition(),
     named: -2,
+    pointed: null as HTMLElement | null,
+    sheet: false,
+    colors: projectRows.map(() => 0),
     current: -1,
     previous: -1,
     since: 0,
@@ -203,7 +196,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
   };
   const seek = (i: number) => {
     if (i < 0 || i >= projectRows.length) return;
-    onSeek(homeExternalTime(i === 0 ? 8.9 : K.list[i - 1][1] + 0.04));
+    onSeek(reelRowTime(i));
   };
   useEffect(() => {
     const click = (e: globalThis.MouseEvent) => {
@@ -244,7 +237,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         event.clientX <= rect.right &&
         event.clientY >= rect.top &&
         event.clientY <= rect.bottom &&
-        !(target instanceof Element && target.closest('a,button,.wmenu,nav'))
+        !(target instanceof Element && target.closest('a,button,.wmenu,nav,.wimg'))
       );
     };
     const move = (event: PointerEvent) => {
@@ -253,7 +246,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
     const click = (event: globalThis.MouseEvent) => {
       if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || !inBand(event)) return;
       if (event.target instanceof Element && event.target.closest('.wt,[data-testid="cinematic-reel-image-0"]')) return;
-      onOpenFindafew();
+      onOpenProject(FEATURED_PROJECT.slug, FEATURED);
     };
     document.addEventListener('pointermove', move);
     document.addEventListener('click', click);
@@ -261,12 +254,43 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       document.removeEventListener('pointermove', move);
       document.removeEventListener('click', click);
     };
-  }, [onOpenFindafew]);
+  }, [onOpenProject]);
   useImperativeHandle(ref, () => ({
     seek,
     title: (i) => titles.current[i] ?? null,
     link: (i) => links.current[i] ?? null,
+    picture(i) {
+      const frame = nodes.current?.rows[i]?.image;
+      const image = frame?.querySelector<HTMLImageElement>('.reel-layer-0 img.c');
+      return frame && image ? { image, frame } : null;
+    },
     current: () => state.current.current,
+    pointAt(element, x, y) {
+      const s = state.current;
+      const image = element?.closest<HTMLElement>('.wimg,.proc-pUI[data-cursor]') ?? null;
+      if (image !== s.pointed) {
+        hover.current?.leave();
+        s.pointed = image;
+        const picture = image?.querySelector<HTMLImageElement>('.reel-layer-0 img.c');
+        s.sheet = !!(
+          image &&
+          picture &&
+          hover.current?.enter(
+            {
+              frame: image,
+              picture,
+              before: image.querySelector('.reel-dim'),
+              // Left for another, the row's own colour picture lies down from where the canvas had lifted it.
+              onLetGo: ({ amount, scale, timing }) => {
+                picture.parentElement?.animate([{ scale }, { scale: '1 1' }], timing);
+                picture.animate([{ opacity: amount }, { opacity: 0 }], timing);
+              }
+            },
+            { clientX: x, clientY: y }
+          )
+        );
+      } else if (image) hover.current?.move({ clientX: x, clientY: y });
+    },
     bandAt(x, y, target) {
       const rect = band.current?.getBoundingClientRect();
       return (
@@ -277,10 +301,10 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         x <= rect.right &&
         y >= rect.top &&
         y <= rect.bottom &&
-        !(target instanceof Element && target.closest('a,button,.wmenu,nav'))
+        !(target instanceof Element && target.closest('a,button,.wmenu,nav,.wimg'))
       );
     },
-    paint(frame) {
+    paint(frame, finePointer = true) {
       const el = root.current,
         { t, now, reducedMotion } = frame,
         s = state.current;
@@ -304,19 +328,30 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         s.until = now + 1600;
         setMenuState(-1);
       }
-      const colorFor = (i: number) =>
-        i === s.current
-          ? reducedMotion
-            ? 1
-            : easeInOutCubic(clamp((now - s.since - 100) / 900))
-          : i === s.previous
-            ? reducedMotion
-              ? 0
-              : 1 - easeInOutCubic(clamp((now - s.previousSince) / 500))
-            : 0;
+      // Keep the fallback layers, the live app and the final handoff in sync with the pointer.
+      let changing = false;
+      const pointed = s.pointed;
+      const rows = nodes.current?.rows;
+      // Keep the backing prints monochrome through the entire WebGL handoff.
+      // A rapid crossing can move the canvas before its previous lift has settled.
+      if (wIn > 0 && wOut < 1 && !s.sheet) {
+        const amount = 1 - Math.exp(-frame.dt * 10);
+        const release = 1 - Math.exp(-frame.dt * 16);
+        s.colors.forEach((value, i) => {
+          const hovered =
+            pointed && (i === FEATURED ? pointed.classList.contains('proc-pUI') : pointed === rows?.[i].image);
+          const goal = (finePointer ? hovered : i === s.current) ? 1 : 0;
+          if (value === goal) return;
+          s.colors[i] =
+            reducedMotion || Math.abs(value - goal) < 0.003 ? goal : lerp(value, goal, goal ? amount : release);
+          changing ||= s.colors[i] !== goal;
+        });
+      } else s.colors.fill(0);
+      const colorFor = (i: number) => s.colors[i];
       const painted = {
+        moving,
         process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
-        active: moving || (now < s.until && !reducedMotion),
+        active: moving || changing || (now < s.until && !reducedMotion),
         row: s.current,
         lastColor: colorFor(LAST)
       };
@@ -325,24 +360,17 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         style(el, 'opacity', String(shown));
         setInert(el, wIn <= 0.6 || wOut > 0.5);
         const cached = nodes.current;
-        if (!cached)
-          return {
-            process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
-            active: false,
-            row: s.current,
-            lastColor: colorFor(LAST)
-          };
+        if (!cached) return painted;
         // While the reel is hidden, its rows keep what they last showed; the frame it shows again repaints them.
         const hidden = shown === 0;
         if (hidden && s.rowsHidden) return painted;
         s.rowsHidden = hidden;
         const { column } = cached;
-        // The cursor names what a click on a picture does: bring that project up. The one already up has nothing
-        // to add.
+        // A neighbour comes into focus. The centred picture opens its case study.
         if (s.named !== s.current) {
           s.named = s.current;
           cached.rows.forEach(({ image }, i) => {
-            if (image) image.dataset.cursor = i === s.current ? '' : 'View';
+            if (image) image.dataset.cursor = i === s.current ? 'Open' : 'View';
           });
         }
         if (column) style(column, 'transform', `translateY(${(-72 * index).toFixed(2)}px)`);
@@ -411,8 +439,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                   ? 0
                   : 1 - easeInOutCubic(clamp((now - s.previousSince) / 420))
                 : 0;
-          const tc = Math.round(lerp(78, 255, lit)),
-            yc = Math.round(lerp(85, 176, lit));
+          const tc = Math.round(lerp(112, 255, lit)),
+            yc = Math.round(lerp(108, 176, lit));
           const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
           // A row's words out of sight keep what they last showed; its links stay inert or not regardless.
           if (textShown > 0) {
@@ -465,8 +493,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
     }
   }));
   const openOrSeek = (i: number) => {
-    if (i === FEATURED && state.current.current === FEATURED) onOpenFindafew();
-    else seek(i);
+    if (state.current.current !== i) seek(i);
+    else links.current[i]?.click();
   };
   return (
     <section id={READING_IDS.reel} className="cin-reel" ref={root} aria-label="Selected work">
@@ -504,16 +532,9 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                 left: 720 - REEL_IMAGE_WIDTH / 2 + row[4]
               }}
               onClick={(event) => {
-                if (plain(event)) seek(i);
+                if (plain(event)) openOrSeek(i);
               }}
-              data-testid={`cinematic-reel-image-${i}`}
-              onPointerEnter={(event) => {
-                if (event.pointerType !== 'mouse') return;
-                const picture = event.currentTarget.querySelector<HTMLImageElement>('.reel-layer-0 img.c');
-                if (picture) hover.current?.enter(event.currentTarget, picture, REEL_IMAGE_WIDTH, event.nativeEvent);
-              }}
-              onPointerMove={(event) => hover.current?.move(event.nativeEvent)}
-              onPointerLeave={() => hover.current?.leave()}>
+              data-testid={`cinematic-reel-image-${i}`}>
               {[0, 1, 2].map((level) => (
                 <div className={`reel-layer reel-layer-${level}`} key={level}>
                   <img src={cinematicImages.reel[(i - 1) * 2].src} alt={level === 0 ? `${row[0]} screen` : ''} />
@@ -556,15 +577,15 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
                   links.current[i] = node;
                 }}
                 href={`/projects/${projectSlugs[i]}`}
-                aria-label={i === FEATURED ? 'Open the full project' : 'View project'}
+                aria-label={`${i === FEATURED ? 'Open the full project' : 'View project'}, ${row[0]}`}
                 onClick={(e) => {
-                  if (i === FEATURED && plain(e)) {
+                  if (plain(e)) {
                     e.preventDefault();
-                    onOpenFindafew();
+                    onOpenProject(projectSlugs[i], i);
                   }
                 }}>
                 <RollText text={i === FEATURED ? 'Open the full project' : 'View project'} hover />
-                <Arrow />
+                <ProjectArrow className="size-6" />
               </a>
               <div className="wicons">
                 <a

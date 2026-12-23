@@ -2,6 +2,7 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 
 import { schema } from '@/data/cinematic/home-schema';
 import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
@@ -202,12 +203,13 @@ export const Schema = forwardRef<SchemaHandle>(function Schema(_, ref) {
         void map.getBoundingClientRect();
         map.style.contentVisibility = before;
       },
-      paint({ t, pointer, scrollUnits }, tilted) {
+      paint({ t, pointer, scrollUnits, geometry }, tilted) {
         const data = dom.current;
         if (!data) return;
         const scale = lerp(1, SCHEMA_SCALE, easeSegment(t, K.zoom));
-        const x = pointer.stage.x - WINDOW_LEFT - 1;
-        const y = pointer.stage.y - WINDOW_TOP - 1;
+        const point = intoGrown(pointer.stage, geometry.grow);
+        const x = point.x - WINDOW_LEFT - 1;
+        const y = point.y - WINDOW_TOP - 1;
         const local = { x: WINDOW_CX + (x - WINDOW_CX) / scale, y: WINDOW_CY + (y - WINDOW_CY) / scale };
         const hit = pointer.on && !tilted && inRect([0, 0, WINDOW_WIDTH, WINDOW_HEIGHT], { x, y });
         const pointedCore =

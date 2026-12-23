@@ -1,22 +1,22 @@
 import { ArrowUpRight } from 'lucide-react';
 
 import { Link } from '@/components/common/link';
+import { PageHeader } from '@/components/common/page-header';
 import { RollText } from '@/components/motion/roll-text';
+import { StepTitle } from '@/components/motion/step-title';
 
 const Success = () => {
   return (
     <main className="min-h-svh bg-background text-foreground">
-      <div className="content-shell flex min-h-svh flex-col px-5 py-7 md:px-8 md:py-10 lg:px-12">
-        <header className="flex items-center justify-between border-b border-white/25 pb-5 text-sm text-muted-foreground">
-          <span>Mykhailo Kloz</span>
-        </header>
+      <div className="content-shell flex min-h-svh flex-col px-5 pb-7 pt-2 md:px-8 md:pb-10 md:pt-3 lg:px-12">
+        <PageHeader />
 
         <section className="grid flex-1 content-center gap-12 py-16 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-8">
-            <h1 className="font-display text-[clamp(5.5rem,17vw,15rem)] uppercase leading-[0.85]">
-              Thank
+            <h1 className="font-display text-[clamp(5.5rem,17vw,15rem)] uppercase leading-[0.92]">
+              <StepTitle text="Thank" />
               <br />
-              you.
+              <StepTitle text="you." />
             </h1>
           </div>
 

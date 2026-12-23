@@ -5,7 +5,7 @@ import { createAnimationScheduler } from '@/lib/cinematic/scheduler';
 export type FilmScheduler = ReturnType<typeof createAnimationScheduler>;
 
 /**
- * The one frame loop that the film, its sections and an open project page share. It follows the
+ * The frame loop shared by the film and its sections. It follows the
  * reduced-motion preference, and `invalidate` asks it for a frame.
  */
 export function useFilmLoop(reducedMotion: boolean) {
@@ -20,7 +20,6 @@ export function useFilmLoop(reducedMotion: boolean) {
   useEffect(() => {
     schedulerRef.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);
-  // Created on first use, because a project page's effects run before the home's own.
   const getScheduler = () =>
     (schedulerRef.current ??= createAnimationScheduler(
       {

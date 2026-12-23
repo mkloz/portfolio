@@ -71,16 +71,18 @@
   transform-origin: 100% 50%;
   background: linear-gradient(to left, #1d1d1d, #090909);
 }
+/* The labels lie over the scene, outside it, and grow with it. */
 [data-experience='cinematic'] .cin-process .proc-layers {
   left: 0;
   top: 0;
   width: 1440px;
   height: 900px;
+  transform: scale(var(--grow));
   pointer-events: none;
 }
 [data-experience='cinematic'] .cin-process .lay {
   left: auto;
-  right: 1122px;
+  right: 1190px;
   top: 0;
   text-align: right;
   white-space: nowrap;

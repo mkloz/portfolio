@@ -24,6 +24,10 @@ export interface StageGeometry {
   readonly scale: number;
   readonly offsetX: number;
   readonly offsetY: number;
+  /** Stage units free on each side of the stage where the window is wider than it, up to a limit. */
+  readonly bleed: number;
+  /** How much larger than its base size the build is drawn, to use that room. */
+  readonly grow: number;
   readonly transform: string;
   readonly clientRect: StageClientRect;
 }

@@ -6,6 +6,7 @@ export interface ProjectSummary {
   title: string;
   slug: string;
   description: string;
+  cardSummary: string;
   image: { dark: string; light: string } | string;
   secondaryImage?: string;
   technologies: string[];
@@ -26,6 +27,7 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'Findafew',
     slug: 'findafew',
+    cardSummary: 'Meet in groups of 3 to 8, matched by interests and personality.',
     description:
       'A social planning app that matches people into small groups by personality and interests, with real-time chat, AI-assisted moderation, and 3,000+ automated tests.',
     image: {
@@ -46,6 +48,7 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'UEvent',
     slug: 'uevent',
+    cardSummary: 'Find events on a map and buy tickets directly from organisers.',
     description:
       'An event platform where people find events on a map and buy tickets, and organisers get paid through their own Stripe accounts.',
     image: {
@@ -66,6 +69,7 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'Webster',
     slug: 'webster',
+    cardSummary: 'Design graphics in your browser and export them as images or PDFs.',
     description:
       'A browser design editor built on Konva: draw, lay out images and text, undo anything, and export to PNG, JPG, or PDF.',
     image: {
@@ -86,6 +90,7 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'Chronos',
     slug: 'chronos',
+    cardSummary: 'Share a calendar, set recurring events and drag plans to a new date.',
     description:
       'A shared calendar with drag-and-drop scheduling, recurring events, role-based sharing, and public holidays imported for any country.',
     image: {
@@ -106,6 +111,7 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'Usof',
     slug: 'usof',
+    cardSummary: 'A community forum where votes on posts and comments earn you karma.',
     description:
       'A community forum for posts, comments, and voting, on a hand-built Express API with database-level karma and automated backups.',
     image: {
@@ -126,6 +132,7 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'Citywheels',
     slug: 'citywheels',
+    cardSummary: 'An online shop for bikes and scooters, from browsing to checkout.',
     description:
       'A vehicle web store with a Next.js storefront and a NestJS API, deployed by a pipeline that tests against a real MySQL database first.',
     image: '/project-previews/citywheels-hero.webp',
@@ -141,6 +148,9 @@ export const projectSummaries: ProjectSummary[] = [
     evidenceCategories: ['Full-Stack', 'DevOps', 'Frontend', 'Database', 'Backend', 'Tools']
   }
 ];
+
+/** The picture that stands for a project, in the only theme the site has. */
+export const getProjectCover = ({ image }: ProjectSummary) => (typeof image === 'string' ? image : image.dark);
 
 export const getProjectSummaryBySlug = (slug: string) => projectSummaries.find((project) => project.slug === slug);
 

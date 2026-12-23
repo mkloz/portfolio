@@ -9,6 +9,14 @@ import {
 } from '@/lib/cinematic/matching/beam-search';
 
 describe('matching simulation', () => {
+  it('a different starting person changes the group while preserving the pool', () => {
+    const first = simulateMatch(1);
+    const next = simulateMatch(1, 50);
+    expect(next.scores).toEqual(first.scores);
+    expect(next.matchedGroup[0]).toBe(50);
+    expect(new Set(next.matchedGroup).size).toBe(6);
+    expect(() => simulateMatch(1, 51)).toThrow(RangeError);
+  });
   it('reproduces the first three runs of the prototype', () => {
     const replays = [
       { seed: MATCH_INITIAL_SEED, members: [0, 1, 26, 35, 39, 48], scores: [75, 59, 61] },

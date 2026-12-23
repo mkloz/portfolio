@@ -8,6 +8,8 @@ import { WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
 const GRID_X = 64;
 const GRID_Y = 50;
 const PAIR_CELL = 9.2;
+/** A cell of the finished group's own grid, which opens to about the size the whole matrix had. */
+const GROUP_CELL = 76;
 export interface PairHit {
   readonly row: number;
   readonly column: number;
@@ -54,16 +56,17 @@ export function drawMatchGrid(
     beamProgress = seg(progress, 0.48, 0.86),
     finalProgress = io(seg(progress, 0.86, 1));
   const matchedGroup = simulation.matchedGroup,
-    pickedMembers = matchedGroup.filter((row) => row),
+    anchor = matchedGroup[0],
+    pickedMembers = matchedGroup.slice(1),
     matched = new Set(matchedGroup);
   // rows and columns slide: after step steps, you and the first step chosen people sit in the top-left corner
   const beamStep = beamProgress * 5,
     step = Math.min(5, Math.floor(beamStep)),
     stepProgress = step >= 5 ? 0 : io(beamStep - step);
   const orderedPeople = (n: number) => {
-    const front = [0, ...pickedMembers.slice(0, n)];
+    const front = [anchor, ...pickedMembers.slice(0, n)];
     const rest = [];
-    for (let row = 1; row < count; row++) if (!front.includes(row)) rest.push(row);
+    for (let row = 0; row < count; row++) if (!front.includes(row)) rest.push(row);
     return front.concat(rest);
   };
   const from = new Float32Array(count),
@@ -74,7 +77,7 @@ export function drawMatchGrid(
   for (let row = 0; row < count; row++) positions[row] = lerp(from[row], to[row], stepProgress);
   const shown = Math.round(MATCH_PAIR_COUNT * fillProgress),
     gridOpacity = appearance,
-    groupCell = lerp(PAIR_CELL, 50, finalProgress),
+    groupCell = lerp(PAIR_CELL, GROUP_CELL, finalProgress),
     moving = step < 5 && beamProgress > 0 ? pickedMembers[step] : -1,
     inFinalGroup = (row: number) => finalProgress > 0 && matched.has(row);
   const cell = (row: number, column: number, cs: number) => {
@@ -120,12 +123,12 @@ export function drawMatchGrid(
     const a = 0.6 * (1 - beamProgress);
     context.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`;
     context.lineWidth = 1;
-    context.strokeRect(GRID_X, GRID_Y + positions[0] * PAIR_CELL, count * PAIR_CELL, PAIR_CELL);
-    context.strokeRect(GRID_X + positions[0] * PAIR_CELL, GRID_Y, PAIR_CELL, count * PAIR_CELL);
+    context.strokeRect(GRID_X, GRID_Y + positions[anchor] * PAIR_CELL, count * PAIR_CELL, PAIR_CELL);
+    context.strokeRect(GRID_X + positions[anchor] * PAIR_CELL, GRID_Y, PAIR_CELL, count * PAIR_CELL);
   }
   // the group: a corner block that grows by one person per step, then opens up to show every score inside it
   if (finalProgress > 0) {
-    context.font = "600 13px 'Cinematic DM Sans', sans-serif";
+    context.font = "600 17px 'Cinematic DM Sans', sans-serif";
     context.textAlign = 'center';
     for (const row of matchedGroup)
       for (const column of matchedGroup) {
@@ -138,7 +141,7 @@ export function drawMatchGrid(
             shade > 140
               ? `rgba(0,0,0,${seg(finalProgress, 0.55, 1)})`
               : `rgba(255,255,255,${seg(finalProgress, 0.55, 1)})`;
-          context.fillText(String(scores[row * count + column]), x + groupCell / 2, y + groupCell / 2 + 4.5);
+          context.fillText(String(scores[row * count + column]), x + groupCell / 2, y + groupCell / 2 + 6);
         }
       }
     context.textAlign = 'start';
@@ -157,7 +160,7 @@ export function drawMatchGrid(
     context.strokeRect(GRID_X + positions[hoverColumn] * hoverCell, GRID_Y, hoverCell, len * hoverCell);
     const pairRank = pairRanks[hoverRow * count + hoverColumn];
     if (hoverRow !== hoverColumn && (pairRank < shown || inBlock)) {
-      const person = (x: number) => (x ? `person ${x}` : 'you'),
+      const person = (x: number) => (x !== anchor ? `person ${x + 1}` : 'you'),
         label = `${person(hoverRow)[0].toUpperCase() + person(hoverRow).slice(1)} and ${person(hoverColumn)}: ${scores[hoverRow * count + hoverColumn]}`;
       context.font = "500 12px 'Cinematic DM Sans', sans-serif";
       const labelWidth = context.measureText(label).width + 18,
@@ -176,7 +179,7 @@ export function drawMatchGrid(
   context.fillStyle = `rgba(255,255,255,${gridOpacity.toFixed(3)})`;
   context.font = "600 12px 'Cinematic DM Sans', sans-serif";
   context.textAlign = 'right';
-  context.fillText('You', GRID_X - 10, GRID_Y + positions[0] * activeCell + activeCell / 2 + 4);
+  context.fillText('You', GRID_X - 10, GRID_Y + positions[anchor] * activeCell + activeCell / 2 + 4);
   context.textAlign = 'start';
   if (beamProgress > 0) {
     const n = finalProgress > 0 ? 6 : 1 + step + (step < 5 ? stepProgress : 0),

@@ -1,9 +1,10 @@
 import { ArrowUpRight, CloudCog, Code2, Database, ServerCog, Wrench } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
-import { SystemCanvasEffect } from '@/components/common/canvas-effects';
 import { Link } from '@/components/common/link';
+import { SystemArtwork } from '@/components/common/system-artwork';
 import { RollText } from '@/components/motion/roll-text';
+import { projectTechnologyKeys, technologyKeyByName } from '@/data/cinematic/home-skills';
 import { projectSummaries } from '@/data/project-summaries';
 import { SYSTEM_EFFECT_META } from '@/data/system-effects';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
@@ -27,7 +28,7 @@ const CATEGORIES = [
       'React Hook Form',
       'Tailwind CSS',
       'Radix UI',
-      'ShadCN',
+      'shadcn/ui',
       'Framer Motion',
       'GSAP',
       'Konva',
@@ -48,7 +49,7 @@ const CATEGORIES = [
       'Prisma',
       'Socket.IO',
       'OpenAI API',
-      'Stripe Connect',
+      'Stripe',
       'JWT',
       'Google OAuth',
       'Web Push',
@@ -121,36 +122,46 @@ const CATEGORIES = [
 ] as const;
 
 export const Skills = () => {
+  type Technology = keyof typeof technologyKeyByName;
   const [activeCategory, setActiveCategory] = useState<(typeof CATEGORIES)[number]['name']>('Frontend');
-  const { schedule: previewCategory, cancel: cancelCategoryPreview } = useHoverIntent(setActiveCategory, 70);
+  const [selected, setSelected] = useState<Technology | null>(null);
+  const selectCategory = (category: typeof activeCategory) => {
+    if (category !== activeCategory) {
+      setActiveCategory(category);
+      setSelected(null);
+    }
+  };
+  const { schedule: previewCategory, cancel: cancelCategoryPreview } = useHoverIntent(selectCategory, 70);
   const projects = projectSummaries;
   const active = CATEGORIES.find((category) => category.name === activeCategory) ?? CATEGORIES[0];
-  const evidenceProjects = useMemo(
-    () => projects.filter((project) => project.evidenceCategories.includes(activeCategory)),
-    [activeCategory, projects]
+  const evidenceProjects = projects.filter((project) =>
+    selected
+      ? projectTechnologyKeys[project.slug as keyof typeof projectTechnologyKeys]
+          ?.split(' ')
+          .includes(technologyKeyByName[selected])
+      : project.evidenceCategories.includes(activeCategory)
   );
+
   const activeIndex = CATEGORIES.findIndex((category) => category.name === activeCategory);
-  const activeImageSrcSet = active.image.includes('-960.webp')
-    ? `${active.image.replace('-960.webp', '-640.webp')} 640w, ${active.image} 960w`
-    : `${active.image.replace(/\.webp$/, '-640.webp')} 640w, ${active.image} 1200w`;
   const selectAdjacentCategory = (direction: number) => {
+    cancelCategoryPreview();
     const nextIndex = (activeIndex + direction + CATEGORIES.length) % CATEGORIES.length;
-    setActiveCategory(CATEGORIES[nextIndex].name);
+    selectCategory(CATEGORIES[nextIndex].name);
     window.requestAnimationFrame(() =>
       document.querySelector<HTMLButtonElement>(`[data-skill-index="${nextIndex}"]`)?.focus()
     );
   };
 
   return (
-    <section id="skills" className="border-b border-current/25 py-20 md:py-40">
+    <section id="skills" className="section-rule py-20 md:py-40">
       <div className="content-shell px-5 md:px-8 lg:px-12">
-        <div className="border-t-2 border-current pt-5">
+        <div className="skills-rule pt-5 pb-10 md:pb-16">
           <h2 className="section-type">Skills</h2>
         </div>
 
-        <div className="mt-10 grid border-y-2 border-current md:mt-16 lg:grid-cols-12">
+        <div className="grid border-y border-rule-strong lg:grid-cols-12">
           <div
-            className="grid grid-cols-5 lg:col-span-4 lg:block lg:border-r-2 lg:border-current"
+            className="grid grid-cols-5 lg:col-span-4 lg:block column-guide"
             role="tablist"
             aria-label="Technology groups">
             {CATEGORIES.map((category) => (
@@ -166,7 +177,7 @@ export const Skills = () => {
                 onMouseEnter={() => previewCategory(category.name)}
                 onMouseLeave={cancelCategoryPreview}
                 onPointerDown={cancelCategoryPreview}
-                onClick={() => setActiveCategory(category.name)}
+                onClick={() => selectCategory(category.name)}
                 onKeyDown={(event) => {
                   if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
                     event.preventDefault();
@@ -178,7 +189,7 @@ export const Skills = () => {
                   }
                 }}
                 className={cn(
-                  'reactive-tab group flex min-h-14 items-center justify-center px-2 lg:grid lg:min-h-20 lg:w-full lg:grid-cols-[1fr_auto] lg:justify-stretch lg:gap-4 lg:border-b lg:border-current/25 lg:px-5 lg:text-left lg:font-display lg:text-4xl lg:uppercase lg:leading-none lg:last:border-b-0 xl:min-h-24 xl:text-5xl',
+                  'reactive-tab group flex min-h-14 items-center justify-center px-2 lg:grid lg:min-h-20 lg:w-full lg:grid-cols-[1fr_auto] lg:justify-stretch lg:gap-4 lg:border-b lg:border-rule-soft lg:px-5 lg:text-left lg:font-display lg:text-4xl lg:uppercase lg:leading-none lg:last:border-b-0 xl:min-h-24 xl:text-5xl',
                   activeCategory === category.name
                     ? 'bg-foreground text-background'
                     : 'hover:bg-foreground hover:text-background'
@@ -199,63 +210,58 @@ export const Skills = () => {
           <div
             id="technology-list"
             role="tabpanel"
+            aria-label={active.name}
             className="grid min-h-[30rem] lg:col-span-8 lg:min-h-[36rem] lg:grid-rows-[1fr_auto]">
             <div className="relative min-h-[24rem] overflow-hidden bg-[#0b0b0b] text-white md:min-h-[36rem]">
-              <img
-                key={active.image}
-                src={active.image}
-                srcSet={activeImageSrcSet}
-                sizes="(max-width: 1023px) 100vw, 67vw"
-                alt={`${active.name} engineering workbench`}
-                loading="lazy"
-                decoding="async"
-                className="absolute inset-0 size-full object-cover grayscale motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
-              />
-              <SystemCanvasEffect
-                key={`${active.image}-effect`}
-                variant={active.effect}
-                tint={active.canvasTint}
-                color={active.color}
-                className="absolute inset-0 size-full">
-                <img
-                  src={active.image}
-                  srcSet={activeImageSrcSet}
-                  sizes="(max-width: 1023px) 100vw, 67vw"
-                  alt=""
-                  aria-hidden="true"
-                  loading="lazy"
-                  decoding="async"
-                  className="size-full object-cover grayscale motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
-                />
-              </SystemCanvasEffect>
+              <SystemArtwork items={CATEGORIES} active={active} />
               <span
                 className="pointer-events-none absolute inset-0 z-[2] bg-linear-to-r from-[#0b0b0b]/90 from-30% via-[#0b0b0b]/70 via-60% to-transparent"
                 aria-hidden="true"
               />
               <div
                 key={active.name}
-                className="system-panel-content pointer-events-none relative z-10 flex min-h-[24rem] max-w-[82%] flex-col justify-end p-5 sm:max-w-[58%] md:min-h-[36rem] md:max-w-[52%] md:p-10">
+                className="system-panel-content pointer-events-none relative z-10 flex min-h-[24rem] max-w-full flex-col justify-end p-5 sm:max-w-[80%] md:min-h-[36rem] md:max-w-[72%] md:p-10">
                 <h3 className="font-display text-5xl uppercase leading-[0.9] md:text-8xl">{active.name}</h3>
                 <ul
-                  className="mt-5 flex max-w-md flex-wrap gap-x-5 gap-y-2 md:mt-7"
+                  className="mt-5 flex max-w-lg flex-wrap gap-x-4 md:mt-7 lg:gap-y-1"
                   aria-label={`${active.name} technologies`}>
-                  {active.technologies.map((technology) => (
-                    <li
-                      key={technology}
-                      className="reactive-token flex items-center gap-2 text-sm font-bold text-white md:text-base">
-                      <span
-                        className="size-1.5 shrink-0"
-                        style={{ backgroundColor: active.color }}
-                        aria-hidden="true"
-                      />
-                      {technology}
-                    </li>
-                  ))}
+                  {active.technologies.map((technology) => {
+                    const key = Object.hasOwn(technologyKeyByName, technology) ? (technology as Technology) : null;
+                    return (
+                      <li
+                        key={technology}
+                        className="flex min-h-11 items-center gap-2 text-sm font-bold text-white md:text-base lg:min-h-8">
+                        <span
+                          className="size-1.5 shrink-0"
+                          style={{ backgroundColor: selected === technology ? 'white' : active.color }}
+                          aria-hidden="true"
+                        />
+                        {key ? (
+                          <button
+                            type="button"
+                            className="technology-filter pointer-events-auto min-h-11 min-w-11 text-left lg:min-h-8 lg:min-w-0"
+                            aria-pressed={selected === key}
+                            onClick={() => setSelected(selected === key ? null : key)}>
+                            {technology}
+                          </button>
+                        ) : (
+                          <span className="text-white/75">{technology}</span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             </div>
-            <div className="flex min-h-14 flex-wrap items-center gap-x-5 gap-y-1 border-t border-current/25 px-4 py-2">
-              <span className="text-sm text-muted-foreground">Seen in</span>
+            <div className="flex min-h-14 flex-wrap items-center gap-x-5 gap-y-1 border-t border-rule-soft px-4 py-2">
+              <span className="text-sm text-muted-foreground" role="status">
+                {selected
+                  ? selected +
+                    ' in ' +
+                    evidenceProjects.length +
+                    (evidenceProjects.length === 1 ? ' project' : ' projects')
+                  : 'Seen in'}
+              </span>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                 {evidenceProjects.map((project) => (
                   <Link
@@ -265,7 +271,7 @@ export const Skills = () => {
                     data-cursor={`View ${project.title}`}
                     data-signal
                     data-signal-color={active.color}
-                    className="reactive-link group flex min-h-10 items-center gap-1.5 font-semibold">
+                    className="reactive-link group flex min-h-11 items-center gap-1.5 font-semibold">
                     <RollText text={project.title} hover />
                     <ArrowUpRight
                       className="size-3.5 transition-transform duration-200 group-hover:rotate-45"

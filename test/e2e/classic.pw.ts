@@ -22,3 +22,160 @@ test('mobile Classic home and project routes', async ({ page }, testInfo) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/Findafew/i);
   expect(errors).toEqual([]);
 });
+
+test('mobile build stages, project selection and skill evidence', async ({ page }) => {
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: /^Projects/ })
+    .first()
+    .click();
+  const findafew = page.getByRole('button', { name: 'Findafew', exact: true });
+  await findafew.click();
+  await expect(findafew).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: 'UEvent', exact: true }).click();
+  await expect(page.locator('#mobile-project-panel-uevent')).toBeInViewport();
+  const lab = page.locator('#lab');
+  const stages = lab.getByRole('list', { name: 'Build stages' });
+  await expect(stages.getByRole('heading')).toHaveText([/Data/, /Backend/, /Interface/, /Deployment/]);
+  await expect(stages.getByRole('listitem')).toHaveText([/PostgreSQL/, /NestJS/, /React/, /GitHub Actions/]);
+  const height = await stages.evaluate((el) => el.getBoundingClientRect().height);
+  const data = stages.getByRole('button', { name: 'Data', exact: true });
+  await data.tap();
+  await expect(data).toHaveAttribute('aria-expanded', 'true');
+  await expect(stages.getByText(/Each GroupMember/)).toBeVisible();
+  const backend = stages.getByRole('button', { name: 'Backend' });
+  await backend.press('Enter');
+  await expect(data).toHaveAttribute('aria-expanded', 'false');
+  await expect(stages.getByText(/Six people make 15 pairs/)).toBeVisible();
+  await backend.press('Space');
+  await expect(stages.getByText(/Six people make 15 pairs/)).toBeHidden();
+  for (const name of ['Interface', 'Deployment']) {
+    const button = stages.getByRole('button', { name });
+    await button.tap();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(await stages.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
+  }
+  await expect(lab.getByRole('link', { name: 'How I built Findafew' })).toHaveAttribute('href', '/projects/findafew');
+  expect(await stages.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const skills = page.locator('#skills');
+  await skills.getByRole('button', { name: 'Konva' }).click();
+  await expect(skills.getByRole('link')).toHaveAttribute('href', '/projects/webster');
+});
+
+for (const [path, section] of [
+  ['/', '#skills'],
+  ['/projects/uevent', '#tech-stack']
+]) {
+  test(`${section} keeps the previous artwork while a tab loads and ignores late responses`, async ({ page }) => {
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/editorial/*system-database*.webp', async (route) => {
+      await blocked;
+      await route.continue();
+    });
+    const pending = page.waitForRequest(/system-database.*\.webp/);
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const panel = page.locator(section);
+    await panel.scrollIntoViewIfNeeded();
+    const image = (name: string) => panel.locator(`[role="tabpanel"] img[src*="system-${name}"]`).first();
+    const loaded = (name: string) => image(name).evaluate((img: HTMLImageElement) => img.naturalWidth > 0);
+    try {
+      await pending;
+      await expect.poll(() => loaded('frontend')).toBe(true);
+      await panel.getByRole('tab', { name: 'Database' }).click();
+      await expect(panel.getByRole('heading', { name: 'Database' })).toBeVisible();
+      await expect(image('frontend')).toHaveCSS('opacity', '1');
+      await panel.getByRole('tab', { name: 'Backend' }).click();
+      await expect(image('backend')).toHaveCSS('opacity', '1');
+    } finally {
+      release();
+    }
+    await expect.poll(() => loaded('database')).toBe(true);
+    await expect(image('backend')).toHaveCSS('opacity', '1');
+    await panel.getByRole('tab', { name: 'Database' }).click();
+    await expect(image('database')).toHaveCSS('opacity', '1');
+  });
+}
+
+test('recordings load on request and return focus after switching devices', async ({ page }) => {
+  const requests: string[] = [];
+  await page.route('**/*.mp4', (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.goto('/projects/uevent');
+  const strip = page.locator('#demo');
+  const start = strip.getByRole('button', { name: /Play recording, tablet/i });
+  await expect(strip.getByRole('button')).toHaveCount(3);
+  expect(requests).toHaveLength(0);
+  await start.press('Enter');
+  const player = page.getByRole('dialog', { name: /UEvent screen recordings/i });
+  await expect(player.getByRole('alert')).toContainText('Recording unavailable');
+  expect(requests.at(-1)).toContain('uevent-tablet-demo.mp4');
+  await player.getByRole('button', { name: /^Mobile$/i }).click();
+  await expect.poll(() => requests.at(-1)).toContain('uevent-mobile-demo.mp4');
+  await expect(player.getByRole('button', { name: /^Mobile$/i })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(player).toHaveCount(0);
+  await expect(start).toBeFocused();
+  await page.goto('/projects/webster');
+  await expect(strip.getByRole('button')).toHaveCount(1);
+  await strip.getByRole('button').click();
+  await expect(page.getByRole('group', { name: 'Choose demo device' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Close recording' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('the screenshot wall follows the hero and returns to the same tile on Back', async ({ page }) => {
+  await page.goto('/projects/uevent#gallery');
+  const gallery = page.locator('#hero + #gallery');
+  const tile = gallery.locator('.gallery-tile').first();
+  await expect(tile).toHaveAccessibleName(/UEvent/);
+  await expect(gallery.locator('.gallery-grid')).toHaveCSS('grid-template-columns', /^\S+ \S+$/);
+  await tile.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('img', { name: 'Introduction' })).toBeVisible();
+  await page.goBack();
+  await expect(tile).toBeFocused();
+  await expect(page).toHaveURL(/uevent#gallery$/);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(gallery.locator('.gallery-grid')).toHaveCSS('grid-template-columns', /^\S+( \S+){3}$/);
+});
+
+test('the gallery keeps the selection and zoom in sync with the active filter', async ({ page }) => {
+  await page.goto('/projects/uevent');
+  const gallery = page.locator('#gallery');
+  await gallery.getByRole('button', { name: /^Diagrams/ }).click();
+  const first = gallery.getByRole('button', { name: /Database Schema/ });
+  await first.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Image gallery' });
+  await expect(dialog.getByRole('group', { name: 'Gallery thumbnails' }).getByRole('button')).toHaveCount(3);
+  await dialog.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(dialog.getByRole('button', { name: /Reset zoom/ })).toContainText('150%');
+  await page.keyboard.press('ArrowLeft');
+  await expect(dialog.getByRole('img', { name: 'Use Case Diagram' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Reset zoom/ })).toContainText('100%');
+  await expect(dialog.getByRole('button', { name: 'View Use Case Diagram' })).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('Escape');
+  await expect(first).toBeFocused();
+  await expect(gallery.getByRole('button', { name: /^Diagrams/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('project footer supports the next case study, top and work index', async ({ page }) => {
+  await page.goto('/projects/usof');
+  await page.getByRole('link', { name: /Next project.*Citywheels/i }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(page.getByRole('link', { name: /Next project.*Findafew/i })).toHaveAttribute(
+    'href',
+    '/projects/findafew'
+  );
+  await page.getByRole('link', { name: 'Back to top' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+  await page.getByRole('link', { name: 'All projects' }).click();
+  await expect(page.locator('#projects')).toBeInViewport();
+  // The projects open on the one just read.
+  await expect(page.getByRole('link', { name: 'View case study for Citywheels' })).toBeVisible();
+});

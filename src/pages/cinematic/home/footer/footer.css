@@ -1,5 +1,9 @@
 /* The footer: stage coordinates, 1440 x 900, as in the prototype's #foot. */
 [data-experience='cinematic'] .cin-foot {
+  /* It is read as one picture, so on a wide window it opens only part of the way to the sides, and the mark behind
+     the portrait grows to meet the columns. */
+  --side: calc(48px - 0.45 * var(--bleed));
+  --mark-grow: calc(1 + 0.2 * min(1, var(--room) / 210));
   position: absolute;
   left: 0;
   top: 0;
@@ -19,7 +23,7 @@
 }
 
 [data-experience='cinematic'] .cin-foot-talk {
-  left: 48px;
+  left: var(--side);
   top: 52px;
   margin: 0;
   font:
@@ -56,7 +60,7 @@
 }
 
 [data-experience='cinematic'] .cin-foot-info {
-  left: 48px;
+  left: var(--side);
   top: 338px;
   width: 340px;
 }
@@ -117,6 +121,8 @@
   top: 352px;
   width: 1440px;
   height: 300px;
+  transform: scale(var(--mark-grow));
+  transform-origin: 50% 100%;
   overflow: hidden;
   pointer-events: none;
   color: #fff;
@@ -135,7 +141,7 @@
 }
 
 [data-experience='cinematic'] .cin-foot-nav {
-  right: 48px;
+  right: var(--side);
   top: 338px;
   text-align: right;
 }
@@ -169,8 +175,8 @@
 }
 
 [data-experience='cinematic'] .cin-foot-bottom {
-  left: 48px;
-  right: 48px;
+  left: var(--side);
+  right: var(--side);
   top: 850px;
   display: flex;
   justify-content: space-between;

@@ -2,13 +2,14 @@
 
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import type React from 'react';
-import type { ElementType } from 'react';
+import { type ElementType, useContext } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { HashLink } from 'react-router-hash-link';
 
+import { MotionContext } from '@/experience/experience-context';
 import { preloadPortfolioRoute } from '@/lib/route-preload';
-import { runViewTransition } from '@/lib/view-transition';
+import { dipToBlack, runViewTransition } from '@/lib/view-transition';
 
 import { cn } from '../../lib/utils';
 import { buttonVariants } from '../ui/button';
@@ -29,14 +30,24 @@ interface LinkProps extends Omit<React.ComponentProps<typeof HashLink>, 'to'> {
   withArrowRight?: boolean;
   withArrowLeft?: boolean;
   unstyled?: boolean;
+  routeTransition?: (navigate: () => void) => Promise<void>;
 }
 
 const isWebLink = (url: string): boolean => url.startsWith('http://') || url.startsWith('https://');
 const isNativeProtocol = (url: string): boolean => url.startsWith('mailto:') || url.startsWith('tel:');
 
-export const Link = ({ onClick, withArrowRight, withArrowLeft, unstyled = false, to, ...props }: LinkProps) => {
+export const Link = ({
+  onClick,
+  withArrowRight,
+  withArrowLeft,
+  unstyled = false,
+  to,
+  routeTransition,
+  ...props
+}: LinkProps) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const motion = useContext(MotionContext);
 
   // Handle external links
   if (isWebLink(to) || isNativeProtocol(to)) {
@@ -74,7 +85,7 @@ export const Link = ({ onClick, withArrowRight, withArrowLeft, unstyled = false,
   }
 
   // Handle internal links
-  const preloadRoute = () => void preloadPortfolioRoute(to);
+  const preloadRoute = () => void preloadPortfolioRoute(to, motion);
 
   return (
     <HashLink
@@ -110,9 +121,14 @@ export const Link = ({ onClick, withArrowRight, withArrowLeft, unstyled = false,
           // A view transition must see the new route in the DOM when its callback returns.
           // eslint-disable-next-line @eslint-react/dom-no-flush-sync
           flushSync(() => navigate(to));
-          window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+          if (destination.hash !== '#projects')
+            window.scrollTo({ top: 0, left: 0, behavior: routeTransition ? 'instant' : 'auto' });
         };
-        const transition = runViewTransition(navigateToDestination, { kind: 'route' });
+        const transition = routeTransition
+          ? routeTransition(navigateToDestination)
+          : motion
+            ? dipToBlack(navigateToDestination)
+            : runViewTransition(navigateToDestination, { kind: 'route' });
 
         void transition.catch(() => navigateToDestination());
 

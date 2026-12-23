@@ -28,33 +28,35 @@
   perspective-origin: 720px 450px;
 }
 [data-experience='cinematic'] .cin-reel .reel-band {
-  left: 40px;
-  width: 1360px;
+  left: calc(40px - var(--bleed));
+  width: calc(1360px + 2 * var(--bleed));
   border-top: 1px solid rgba(255, 255, 255, 0.15);
   border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   pointer-events: none;
 }
 [data-experience='cinematic'] .cin-reel .reel-label {
-  left: 40px;
-  top: 216px;
+  left: calc(40px - var(--bleed));
+  top: 56px;
   width: 300px;
+  height: 804px;
 }
 [data-experience='cinematic'] .cin-reel .reel-label b {
   position: relative;
   display: block;
-  font: 400 19px/1.1 var(--reel-disp);
+  font: 400 44px/1 var(--reel-disp);
   text-transform: uppercase;
   letter-spacing: 0.01em;
   color: #fff;
 }
+/* The heading takes the top corner and its line the bottom one. */
 [data-experience='cinematic'] .cin-reel .reel-label > span {
-  position: relative;
-  display: block;
-  font: 400 14px/1.5 var(--reel-text);
+  bottom: 0;
+  left: 0;
+  font: 400 17px/1.5 var(--reel-text);
   color: #fff;
 }
 [data-experience='cinematic'] .cin-reel .reel-index {
-  left: 40px;
+  left: calc(40px - var(--bleed));
   top: 414px;
   width: 90px;
   height: 72px;
@@ -78,7 +80,7 @@
   text-align: center;
 }
 [data-experience='cinematic'] .cin-reel .reel-index-of {
-  left: 120px;
+  left: calc(120px - var(--bleed));
   top: 466px;
   font: 500 12px/1 var(--reel-text);
   color: #989898;
@@ -108,9 +110,9 @@
   pointer-events: none;
 }
 [data-experience='cinematic'] .cin-reel .wt {
-  left: 1050px;
+  left: calc(1050px + 0.4 * var(--bleed));
   top: 450px;
-  width: 320px;
+  width: calc(320px + 0.6 * var(--bleed));
 }
 [data-experience='cinematic'] .cin-reel .wt .hd {
   position: relative;
@@ -346,20 +348,8 @@
   background: #222;
 }
 /* Under a mouse the picture is drawn as cloth on a canvas over its layers, which step aside while it shows. */
-[data-experience='cinematic'] .cin-reel .wimg .reel-sheet {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-[data-experience='cinematic'] .cin-reel .wimg.is-sheet .reel-layer img {
+[data-experience='cinematic'] .cin-reel .wimg.is-sheet .reel-layer {
   visibility: hidden;
-}
-/* Keep the colour reveal when WebGL is unavailable or the screenshot is still decoding. */
-[data-experience='cinematic'] .cin-reel .wimg.is-flat:hover .reel-layer img.c {
-  opacity: 1 !important;
-  filter: none;
 }
 [data-experience='cinematic'] .cin-reel .wt b {
   cursor: pointer;

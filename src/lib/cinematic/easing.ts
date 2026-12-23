@@ -39,11 +39,6 @@ export function easeSegment(time: number, [start, end]: TimeRange): number {
   return easeInOutCubic(segmentProgress(time, start, end));
 }
 
-/** Used by the project beats that snap at the halfway point of a segment. */
-export function snapProgress(progress: number, reducedMotion: boolean): number {
-  return reducedMotion ? (progress >= 0.5 ? 1 : 0) : progress;
-}
-
 export function dampingFactor(dt: number, rate: number): number {
   return 1 - Math.exp(-dt * rate);
 }

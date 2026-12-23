@@ -53,8 +53,16 @@ interface HeroElements {
 }
 
 const CARD_START = { x: 672, y: 758, width: 96, height: 118 };
-const CARD_END = { x: WINDOW_LEFT, y: WINDOW_TOP, width: WINDOW_WIDTH, height: WINDOW_HEIGHT };
+/** The build's window, which the card opens into, as large as the stage draws it. */
+const cardEnd = (grow: number) => ({
+  x: 720 - (720 - WINDOW_LEFT) * grow,
+  y: 450 - (450 - WINDOW_TOP) * grow,
+  width: WINDOW_WIDTH * grow,
+  height: WINDOW_HEIGHT * grow
+});
 const LETTER_LEFT = 24;
+/** The name's width at its base size; it widens with the window, as in hero.css. */
+const NAME_WIDTH = 1392;
 const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
 // Where the figure sits in the photo, in the photo's pixels.
 const FIGURE = { x: 492, y: 252 };
@@ -135,7 +143,8 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const nodes = elements.current;
         const portrait = card.current;
         if (!nodes || !portrait) return false;
-        const { t, now, pointer, reducedMotion } = frame;
+        const { t, now, pointer, reducedMotion, geometry } = frame;
+        const nameScale = 1 + (2 * geometry.bleed) / NAME_WIDTH;
         const enter = (delay: number, duration: number) => {
           if (reducedMotion || (intro.startedAt !== null && intro.startedAt < 0)) return 1;
           if (intro.startedAt === null) return 0;
@@ -144,7 +153,8 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const up = segmentProgress(t, ...HOME_TIMELINE.nameUp);
         const hover = !reducedMotion && pointer.on ? 1 - segmentProgress(t, 0, 0.12) : 0;
         nodes.letters.forEach((letter, i) => {
-          const dx = (pointer.stage.x - (letterCenters.current[i] ?? 720)) / 150;
+          const center = 720 + ((letterCenters.current[i] ?? 720) - 720) * nameScale;
+          const dx = (pointer.stage.x - center) / 150;
           const lift = hover * -8 * Math.exp(-(dx ** 2)) * (pointer.stage.y < 360 ? 1 : 0.45);
           style(
             letter,
@@ -178,10 +188,11 @@ export const Hero = forwardRef<HeroHandle, { onProjects: (keyboard: boolean) => 
         const morph = smoothstep(segmentProgress(t, ...HOME_TIMELINE.morph));
         // Match the source layout's tenth-pixel card rounding before applying the intro. The card stays still under
         // the pointer; only the name and the mark answer it.
-        const width = Number(lerp(CARD_START.width, CARD_END.width, morph).toFixed(1));
-        const height = Number(lerp(CARD_START.height, CARD_END.height, morph).toFixed(1));
-        const x = Number(lerp(CARD_START.x, CARD_END.x, morph).toFixed(1));
-        const y = Number(lerp(CARD_START.y, CARD_END.y, morph).toFixed(1));
+        const end = cardEnd(geometry.grow);
+        const width = Number(lerp(CARD_START.width, end.width, morph).toFixed(1));
+        const height = Number(lerp(CARD_START.height, end.height, morph).toFixed(1));
+        const x = Number(lerp(CARD_START.x, end.x, morph).toFixed(1));
+        const y = Number(lerp(CARD_START.y, end.y, morph).toFixed(1));
         const entry = intro.handedAt === undefined ? enter(560, 900) : 1;
         const opacity =
           (1 - smoothstep(segmentProgress(t, ...HOME_TIMELINE.portraitOut))) *

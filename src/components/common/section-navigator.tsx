@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { cn } from '@/lib/utils';
 
@@ -9,6 +10,8 @@ type NavigatorItem = {
 };
 
 export const SectionNavigator = ({ items, className }: { items: NavigatorItem[]; className?: string }) => {
+  const navigate = useNavigate();
+  const { search, hash, state } = useLocation();
   const [activeId, setActiveId] = useState(items[0]?.id ?? '');
   const [availableIds, setAvailableIds] = useState(() => new Set(items.map(({ id }) => id)));
 
@@ -48,16 +51,19 @@ export const SectionNavigator = ({ items, className }: { items: NavigatorItem[];
 
   const visibleItems = items.filter((item) => availableIds.has(item.id));
   const goToSection = (id: string) => {
+    if (hash !== '#' + id) {
+      void navigate({ search, hash: '#' + id }, { replace: true, state, preventScrollReset: true });
+      return;
+    }
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-    window.history.replaceState(null, '', `${window.location.pathname}#${id}`);
   };
 
   return (
     <nav
       aria-label="On this page"
       className={cn(
-        'group/sections fixed right-5 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-end xl:flex 2xl:right-8',
+        'group/sections fixed right-2 top-1/2 z-40 hidden -translate-y-1/2 flex-col items-end xl:flex 2xl:right-8',
         className
       )}>
       {visibleItems.map((item) => {
@@ -69,17 +75,17 @@ export const SectionNavigator = ({ items, className }: { items: NavigatorItem[];
             aria-current={active ? 'location' : undefined}
             data-signal
             data-signal-color={item.color}
-            className="group/section flex min-h-8 items-center gap-2 px-1"
+            className="group/section flex size-8 items-center justify-end px-1"
             onClick={(event) => {
               event.preventDefault();
               goToSection(item.id);
             }}>
-            <span className="section-navigator-label translate-x-1.5 whitespace-nowrap bg-background px-1.5 py-0.5 text-xs font-medium text-foreground opacity-0 transition-[opacity,transform] duration-200">
+            <span className="section-navigator-label pointer-events-none absolute right-full translate-x-1.5 whitespace-nowrap bg-background px-1.5 py-0.5 text-xs font-medium text-foreground opacity-0 transition-[opacity,transform] duration-200">
               {item.label}
             </span>
             <span
-              className="block h-1.5 origin-right transition-[width,height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-              style={{ backgroundColor: item.color, width: active ? '1.5rem' : '0.375rem' }}
+              className="section-navigator-mark block h-1.5 w-1.5 origin-right transition-[width,height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-aria-[current]/section:w-6"
+              style={{ backgroundColor: item.color }}
               aria-hidden="true"
             />
           </a>

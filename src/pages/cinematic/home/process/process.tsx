@@ -73,7 +73,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
     ref,
     () => ({
       measure(geometry) {
-        const density = Math.max(1, geometry.scale * geometry.viewport.dpr);
+        const density = Math.max(1, geometry.scale * geometry.grow * geometry.viewport.dpr);
         backend.current?.measure(density);
         matching.current?.measure(density);
         appWindow.current?.measure();
@@ -81,7 +81,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
       paint(frame, reel = REEL_FALLBACK) {
         const panel = scene.current;
         if (!panel) return;
-        const { t } = frame;
+        const { t, geometry } = frame;
         const rulerMoving = ruler.current?.paint(frame);
         // The stack stops changing after parallax hands off to the finished reel.
         const flatAndStill = t >= K.toRow[0];
@@ -92,11 +92,11 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         const shipIn = easeSegment(t, K.shipIn) * (1 - easeSegment(t, K.shipOut));
         const toRow = easeSegment(t, K.toRow);
         const scale = lerp(
-          lerp(1, SHIP_WINDOW_SCALE, shipIn),
+          geometry.grow * lerp(1, SHIP_WINDOW_SCALE, shipIn),
           (reelScale(reel.cursor) * REEL_IMAGE_HEIGHT) / WINDOW_HEIGHT,
           toRow
         );
-        const dx = lerp(lerp(0, SHIP_WINDOW_SHIFT, shipIn), projectRows[0][4], toRow);
+        const dx = lerp(geometry.grow * lerp(0, SHIP_WINDOW_SHIFT, shipIn), projectRows[0][4], toRow);
         const { y, z, angle } = reel.firstRow;
         const translate = 'translate(' + dx.toFixed(1) + 'px,' + (y - 450).toFixed(1) + 'px)';
         const perspective = angle ? 'perspective(1000px) ' : '';
@@ -135,7 +135,8 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
               : null;
           appWindow.current?.paint(frame, {
             stack,
-            selectable: easeSegment(t, K.workIn) > 0.6 && distance < 0.2,
+            selectable: easeSegment(t, K.workIn) > 0.6 && distance < 2,
+            centred: distance < 0.2,
             rowProgress: toRow,
             color: toRow >= 1 ? reel.color : 0,
             glare,

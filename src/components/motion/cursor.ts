@@ -1,6 +1,8 @@
+import './cursor.css';
+
 import { clamp, dampingFactor } from '@/lib/cinematic/easing';
 
-// The pointer: a dot that is the pointer, and a ring that trails it and answers what is under it. Over a link or a
+// The animated version's pointer, in the film and on the pages it opens: a dot that is the pointer, and a ring that trails it and answers what is under it. Over a link or a
 // button the ring goes round it and the link leans toward the pointer. Over something a click acts on
 // (`data-cursor`), the ring fills with the word for what the click does. Over anything else that answers to the
 // pointer, the ring grows. A press squeezes the ring, and a click sends a ring out from where it landed.
@@ -17,17 +19,25 @@ const LEAN_SHARE = [0.2, 0.3] as const;
 const LEAN_MOST = [7, 5] as const;
 const BURSTS = 3;
 /** While the page scrolls under a still pointer, how often to look again at what is under it. */
-const RESCAN_MS = 120;
+const RESCAN_MS = 48;
+/** Controls that mark their own place: the ring does not go round them. */
+const UNWRAPPED = '.cin-chapters,.project-section-nav,.participant-picker';
+
+/** Where the mouse was last seen, so the pointer is still there when another page takes over. */
+let lastSeen: { x: number; y: number } | null = null;
 
 export interface CursorScene {
-  /** True when the element is part of the film, where the custom pointer shows. */
-  inFilm(element: Element | null): boolean;
+  /** True when the element is part of the scene, where the custom pointer shows. */
+  inScene(element: Element | null): boolean;
+  /** Whether a link gives toward the pointer; every link does when left out. */
+  leans?(element: Element): boolean;
+  pointAt?(element: Element | null, x: number, y: number): void;
   /** Asked only when no link and no labelled element is under the pointer: a word for what a click does there,
    * true for the ring to grow, or false. */
   answers(x: number, y: number, target: Element | null): string | boolean;
 }
 
-export interface HomeCursor {
+export interface Cursor {
   /** Follow a mouse move. */
   move(event: PointerEvent): void;
   /** A press: the ring squeezes, and the click sends out a ring unless motion is reduced. */
@@ -60,10 +70,10 @@ interface Box {
   readonly height: number;
 }
 
-export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | null, scene: CursorScene): HomeCursor {
+export function createCursor(dot: HTMLElement | null, ring: HTMLElement | null, scene: CursorScene): Cursor {
   const label = ring?.querySelector<HTMLElement>('.cin-cursor-label') ?? null;
-  const pointer = { x: -100, y: -100, in: false };
-  const at = { x: -100, y: -100 };
+  const pointer = { x: lastSeen?.x ?? -100, y: lastSeen?.y ?? -100, in: !!lastSeen };
+  const at = { x: pointer.x, y: pointer.y };
   const leans = new Map<HTMLElement, Lean>();
   /** The link under the pointer, its box without its lean, and whether the ring goes round it. */
   let link: HTMLElement | null = null;
@@ -73,7 +83,7 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
   let word = '';
   let ringSize = '';
   let scanned = { y: 0, at: 0 };
-  let rescanOnRest = false;
+  let rescanOnRest = pointer.in;
   const bursts = Array.from({ length: ring?.parentElement ? BURSTS : 0 }, () => {
     const burst = document.createElement('i');
     burst.className = 'cin-cursor-burst';
@@ -83,13 +93,15 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
   });
   let nextBurst = 0;
   let inverted = false;
+  if (lastSeen && dot) dot.style.translate = `${lastSeen.x}px ${lastSeen.y}px`;
 
   const show = (shown: boolean) => {
     for (const node of [dot, ring]) if (node) node.style.opacity = shown ? '1' : '0';
   };
   const setWord = (next: string) => {
+    if (word === next) return;
     word = next;
-    if (label && next && label.textContent !== next) label.textContent = next;
+    if (label && label.textContent !== next) label.textContent = next;
     ring?.classList.toggle('is-label', !!next);
     dot?.classList.toggle('is-quiet', !!next);
   };
@@ -125,14 +137,15 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
     for (const [element, lean] of leans) {
       if (element !== link) lean.toX = lean.toY = 0;
     }
-    if (!link || !box || reducedMotion) return;
+    if (!link || !box || reducedMotion || scene.leans?.(link) === false) return;
     let lean = leans.get(link);
     if (!lean) leans.set(link, (lean = { x: 0, y: 0, toX: 0, toY: 0, written: '' }));
     lean.toX = clamp((pointer.x - box.x) * LEAN_SHARE[0], -LEAN_MOST[0], LEAN_MOST[0]);
     lean.toY = clamp((pointer.y - box.y) * LEAN_SHARE[1], -LEAN_MOST[1], LEAN_MOST[1]);
   };
   const aim = (element: Element | null, rescan = false) => {
-    const under = element?.closest('.cin-chapters') ? null : (element?.closest<HTMLElement>(LINKS) ?? null);
+    scene.pointAt?.(element, pointer.x, pointer.y);
+    const under = element?.closest(UNWRAPPED) ? null : (element?.closest<HTMLElement>(LINKS) ?? null);
     const marked = element?.closest<HTMLElement>('[data-cursor]') ?? null;
     // A link inside a labelled element is still a link.
     labelled = marked && !(under && under !== marked && marked.contains(under)) ? marked : null;
@@ -144,10 +157,17 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
     }
     wrapped = !word && !!box && box.width > 0 && box.width <= WRAP_MOST[0] && box.height <= WRAP_MOST[1];
     ring?.classList.toggle('is-wrap', wrapped);
-    ring?.classList.toggle('is-big', !word && !wrapped && (!!element?.closest(HOVER_TARGETS) || reply === true));
+    ring?.classList.toggle(
+      'is-big',
+      !word &&
+        !wrapped &&
+        !element?.closest('.participant-picker') &&
+        (!!element?.closest(HOVER_TARGETS) || reply === true)
+    );
     aimLean();
   };
   const leave = () => {
+    scene.pointAt?.(null, pointer.x, pointer.y);
     link = labelled = null;
     box = null;
     wrapped = false;
@@ -164,7 +184,8 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
       pointer.x = event.clientX;
       pointer.y = event.clientY;
       const element = event.target instanceof Element ? event.target : null;
-      pointer.in = scene.inFilm(element);
+      lastSeen = { x: pointer.x, y: pointer.y };
+      pointer.in = scene.inScene(element);
       show(pointer.in);
       if (dot) dot.style.translate = `${event.clientX}px ${event.clientY}px`;
       if (pointer.in) aim(element);
@@ -190,6 +211,7 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
       dot?.classList.remove('is-pressed');
     },
     hide() {
+      lastSeen = null;
       pointer.in = false;
       show(false);
       leave();
@@ -202,12 +224,14 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
     scan(scrollY, now, filmMoving) {
       // The spring keeps moving the images after native scroll stops. Always check the final frame.
       if (!pointer.in) return;
-      if (!filmMoving && !rescanOnRest && scrollY === scanned.y) return;
-      rescanOnRest = filmMoving;
+      const scrolled = scrollY !== scanned.y;
+      if (!filmMoving && !rescanOnRest && !scrolled) return;
+      // This look comes before the frame draws the new scroll position, so a jump needs one more look after it.
+      rescanOnRest = filmMoving || scrolled;
       if (filmMoving && now - scanned.at <= RESCAN_MS) return;
       scanned = { y: scrollY, at: now };
       const element = document.elementFromPoint(pointer.x, pointer.y);
-      pointer.in = scene.inFilm(element);
+      pointer.in = scene.inScene(element);
       show(pointer.in);
       if (pointer.in) aim(element, true);
       else leave();
@@ -258,11 +282,11 @@ export function createHomeCursor(dot: HTMLElement | null, ring: HTMLElement | nu
         Object.assign(ring.style, { width: '', height: '', margin: '', borderRadius: '' });
       }
       ringSize = size;
-      const follow = reducedMotion ? 1 : dampingFactor(dt, RING_FOLLOW);
+      const follow = reducedMotion || word ? 1 : dampingFactor(dt, RING_FOLLOW);
       at.x += (toX - at.x) * follow;
       at.y += (toY - at.y) * follow;
       if (ring) ring.style.translate = `${at.x.toFixed(1)}px ${at.y.toFixed(1)}px`;
-      return moving || Math.abs(toX - at.x) + Math.abs(toY - at.y) > 0.1;
+      return moving || rescanOnRest || Math.abs(toX - at.x) + Math.abs(toY - at.y) > 0.1;
     },
     dispose() {
       for (const burst of bursts) burst.remove();

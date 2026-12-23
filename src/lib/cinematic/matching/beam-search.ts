@@ -20,7 +20,7 @@ export interface MatchSimulation {
   readonly scores: Float32Array;
   /** Row-major symmetric reveal order, starting at zero. Skip diagonal cells. */
   readonly pairRanks: Int16Array;
-  /** Final beam winner in ascending participant order. Participant zero is "you". */
+  /** The chosen participant first, then the other members in ascending order. */
   readonly matchedGroup: readonly number[];
 }
 
@@ -97,15 +97,16 @@ function createBestExtensions(capacity: number) {
   };
 }
 
-function findMatchedGroup(scores: Float32Array): readonly number[] {
-  let beam: MatchCandidate[] = [{ members: [0], score: 0 }];
+function findMatchedGroup(scores: Float32Array, anchor: number): readonly number[] {
+  let beam: MatchCandidate[] = [{ members: [anchor], score: 0 }];
   for (let step = 1; step < MATCH_GROUP_SIZE; step++) {
     const best = createBestExtensions(MATCH_BEAM_WIDTH);
     let proposed = 0;
     beam.forEach((parent, parentIndex) => {
       // Ascending member IDs mean each group is proposed only once.
-      const firstMember = parent.members[parent.members.length - 1] + 1;
+      const firstMember = step === 1 ? 0 : parent.members[parent.members.length - 1] + 1;
       for (let member = firstMember; member < MATCH_PARTICIPANT_COUNT; member++) {
+        if (member === anchor) continue;
         let addedScore = 0;
         for (const existing of parent.members) addedScore += scores[existing * MATCH_PARTICIPANT_COUNT + member];
         best.offer(parent.score + addedScore, proposed++, parentIndex, member);
@@ -137,7 +138,10 @@ function createPairRanks(): Int16Array {
 }
 
 /** Build fresh matching data for a replay seed owned by the home scene. */
-export function simulateMatch(seed: number): MatchSimulation {
+export function simulateMatch(seed: number, anchor = 0): MatchSimulation {
+  if (!Number.isInteger(anchor) || anchor < 0 || anchor >= MATCH_PARTICIPANT_COUNT) {
+    throw new RangeError('Choose a participant from the simulated pool.');
+  }
   const randomSeed = seed * SEED_STRIDE + SEED_OFFSET;
   if (!Number.isSafeInteger(seed) || seed < MATCH_INITIAL_SEED || !Number.isSafeInteger(randomSeed)) {
     throw new RangeError('The matching seed must be a positive integer with an exact replay seed.');
@@ -156,6 +160,6 @@ export function simulateMatch(seed: number): MatchSimulation {
     participantCount: MATCH_PARTICIPANT_COUNT,
     scores,
     pairRanks: createPairRanks(),
-    matchedGroup: findMatchedGroup(scores)
+    matchedGroup: findMatchedGroup(scores, anchor)
   };
 }

@@ -1,132 +1,119 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Plus } from 'lucide-react';
+import { useState } from 'react';
 
 import { Link } from '@/components/common/link';
+import { ProjectArrow } from '@/components/icons/project-arrow';
 import { RollText } from '@/components/motion/roll-text';
 
-// Findafew's build, stage by stage: the motion version's build section, read instead of watched. Every figure is
-// from its accessible description in data/cinematic/home-copy.
+import { Backend, Data, Interface, Ship } from './diagrams';
+
 const STAGES = [
   {
     label: 'Data',
-    headline: '127 tables, 295 relations.',
-    tools: 'PostgreSQL, Prisma'
+    detail: '127 tables, 295 relations',
+    tools: 'PostgreSQL, Prisma',
+    insight: 'Each GroupMember row links one person to one group.',
+    Drawing: Data
   },
   {
     label: 'Backend',
-    headline: '28 modules, 287 routes.',
-    tools: 'NestJS, Socket.IO'
+    detail: '28 modules, 287 routes',
+    tools: 'NestJS, Socket.IO',
+    insight: 'Six people make 15 pairs. I score each pair once and reuse the scores.',
+    Drawing: Backend
   },
   {
     label: 'Interface',
-    headline: 'Wireframe to the real screen.',
-    tools: 'React, Vite, Tailwind'
+    detail: 'Wireframe to live UI',
+    tools: 'React, Vite, Tailwind',
+    insight: 'I put the activity first so you can pick a plan before browsing profiles.',
+    Drawing: Interface
   },
   {
-    label: 'Ship',
-    headline: '3,116 tests in all.',
-    tools: 'GitHub Actions, Oracle Cloud, Cloudflare Pages'
+    label: 'Deployment',
+    detail: '7 checks, 3,116 tests',
+    tools: 'GitHub Actions, Oracle Cloud, Cloudflare Pages',
+    insight: 'The app runs on Cloudflare Pages. The API runs on Oracle Cloud.',
+    Drawing: Ship
   }
 ] as const;
 
-const STACK = [
-  'PostgreSQL',
-  'Prisma',
-  'NestJS',
-  'Socket.IO',
-  'React',
-  'Vite',
-  'TanStack Router',
-  'TanStack Query',
-  'Zustand',
-  'Tailwind',
-  'GitHub Actions',
-  'Oracle Cloud',
-  'Cloudflare Pages'
-] as const;
+export const Lab = () => {
+  const [openStage, setOpenStage] = useState<string | null>(null);
 
-const FIGURES = [
-  '127 tables',
-  '295 relations',
-  '28 modules',
-  '287 routes',
-  '1,275 pairs',
-  'Beam width 2,048',
-  '7 gates',
-  '3,116 tests'
-] as const;
+  return (
+    <section id="lab" aria-labelledby="lab-title" className="section-rule">
+      <div className="content-shell px-5 py-14 md:px-8 md:py-24 lg:px-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <h2 id="lab-title" className="section-type">
+            The build
+          </h2>
+          <p className="text-balance text-sm text-muted-foreground md:pb-1 md:text-base">
+            Findafew, from the first table to the live app.
+          </p>
+        </div>
 
-const Rail = ({ items, reverse = false }: { items: readonly string[]; reverse?: boolean }) => (
-  <div className="border-y border-current/15 py-3" aria-hidden="true">
-    <div
-      className={`signal-rail flex w-max whitespace-nowrap font-mono text-sm font-medium uppercase tracking-[0.12em] text-foreground/70 ${reverse ? 'signal-rail-reverse' : ''}`}>
-      {[0, 1].map((copy) => (
-        <span key={copy} className="flex shrink-0 items-center gap-7 pr-7">
-          {items.map((item) => (
-            <span key={`${copy}-${item}`} className="flex items-center gap-7">
-              {item}
-              <span className="size-1 rounded-full bg-current" />
-            </span>
-          ))}
-        </span>
-      ))}
-    </div>
-  </div>
-);
+        <ol aria-label="Build stages" className="build-stages mt-6 grid sm:grid-cols-2 md:mt-10 lg:grid-cols-4">
+          {STAGES.map(({ label, detail, tools, insight, Drawing }) => {
+            const open = openStage === label;
+            const id = `build-${label.toLowerCase()}`;
+            return (
+              <li
+                key={label}
+                data-open={open}
+                className="grid min-w-0 grid-cols-[1fr_34%] items-center gap-x-3 gap-y-2 py-5 sm:flex sm:flex-col sm:items-stretch sm:gap-y-0 sm:px-[clamp(1rem,1.7vw,2rem)] sm:py-6 xl:py-8">
+                <h3>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={id}
+                    onClick={() => setOpenStage(open ? null : label)}
+                    className="flex w-full items-center gap-2.5 text-lg font-semibold leading-tight tracking-tight sm:text-xl xl:text-2xl">
+                    {label}
+                    <Plus aria-hidden className="ml-auto size-4 sm:size-5" />
+                  </button>
+                </h3>
+                <svg
+                  aria-hidden
+                  viewBox="0 0 240 160"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  className="build-diagram col-start-2 row-span-2 row-start-1 mx-auto w-full max-w-56 sm:my-8 sm:w-[86%] xl:my-10">
+                  <Drawing />
+                </svg>
+                <div className="build-caption grid text-sm leading-snug xl:text-base">
+                  <div aria-hidden={open} className="col-start-1 row-start-1 aria-hidden:invisible">
+                    <p className="font-medium">{detail}</p>
+                    <p className="mt-1 text-balance text-xs text-muted-foreground sm:text-sm">{tools}</p>
+                  </div>
+                  <p id={id} aria-hidden={!open} className="col-start-1 row-start-1 text-pretty aria-hidden:invisible">
+                    {insight}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
 
-export const Lab = () => (
-  <section id="lab" aria-labelledby="lab-title" className="overflow-hidden border-b border-current/20">
-    <Rail items={STACK} />
-
-    <div className="content-shell px-5 py-16 md:px-8 md:py-24 lg:px-12 lg:py-28">
-      <div className="grid gap-8 border-t border-current/20 pt-5 lg:grid-cols-12 lg:items-end">
-        <h2 id="lab-title" className="section-type lg:col-span-7">
-          The build
-        </h2>
-        <p className="max-w-md text-xl leading-relaxed lg:col-span-4 lg:col-start-9">
-          Findafew, from a table to a live app.
-        </p>
-      </div>
-
-      {/* Scrolls sideways on phones, so the keyboard can reach and scroll it too. */}
-      <ol
-        tabIndex={0}
-        aria-label="Build stages"
-        className="mobile-scroll-strip relative -mx-5 mt-8 flex snap-x snap-mandatory overflow-x-auto border-y border-current/25 px-5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current md:mx-0 md:mt-10 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4">
-        {STAGES.map((stage) => (
-          <li
-            key={stage.label}
-            data-reactive
-            className="reactive-layer relative grid min-h-[15rem] w-[72vw] max-w-[18rem] shrink-0 snap-start content-between gap-7 border-r border-current/20 px-5 py-7 last:border-r-0 md:min-h-[16rem] md:w-auto md:max-w-none md:border-b md:px-7 md:[&:nth-child(2n)]:border-r-0 md:[&:nth-last-child(-n+2)]:border-b-0 lg:min-h-[17rem] lg:border-b-0 lg:border-r lg:[&:nth-child(2n):not(:last-child)]:border-r lg:last:border-r-0 lg:first:pl-0 lg:last:pr-0">
-            <div>
-              <p className="text-sm text-muted-foreground">{stage.label}</p>
-              <h3 className="mt-5 max-w-[12ch] font-display text-3xl uppercase leading-[0.95] md:text-4xl">
-                {stage.headline}
-              </h3>
-            </div>
-            <p className="max-w-xs border-t border-current/20 pt-4 text-sm leading-relaxed text-foreground/85">
-              {stage.tools}
-            </p>
-          </li>
-        ))}
-      </ol>
-
-      <div className="grid gap-5 border-b border-current/25 py-6 md:grid-cols-[1fr_auto] md:items-center md:py-7">
-        <p className="max-w-3xl font-display text-2xl uppercase leading-tight md:text-4xl">
-          Live at{' '}
-          <a href="https://findafew.today" target="_blank" rel="noopener" className="reactive-link">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pt-3 md:pt-5">
+          <a
+            href="https://findafew.today"
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-12 items-center gap-1 text-sm text-muted-foreground hover:text-foreground focus-visible:text-foreground sm:text-base">
             <RollText text="findafew.today" hover />
+            <ArrowUpRight aria-hidden size={16} />
           </a>
-        </p>
-        <Link
-          to="/projects/findafew"
-          unstyled
-          className="reactive-link group inline-flex min-h-12 shrink-0 items-center gap-2 justify-self-start whitespace-nowrap border-b border-current/50 font-medium hover:border-current">
-          <RollText text="How I built Findafew" hover />
-          <ArrowUpRight className="size-4 transition-transform duration-200 group-hover:rotate-45" aria-hidden="true" />
-        </Link>
+          <Link
+            to="/projects/findafew"
+            unstyled
+            className="reactive-link group inline-flex min-h-12 items-center gap-2 whitespace-nowrap text-sm font-medium sm:text-lg">
+            <RollText text="How I built Findafew" hover />
+            <ProjectArrow className="size-8 sm:size-9" />
+          </Link>
+        </div>
       </div>
-    </div>
-
-    <Rail items={FIGURES} reverse />
-  </section>
-);
+    </section>
+  );
+};

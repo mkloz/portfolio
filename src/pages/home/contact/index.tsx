@@ -44,32 +44,32 @@ export const Contact = () => {
 
           {/* On a phone the details sit in a hairline grid like the email row below: number and city on one row,
               the four links as two by two cells. From the small tablet up they are two plain lists. */}
-          <div className="grid gap-8 border-t border-current/30 pt-6 sm:grid-cols-2 sm:gap-6 lg:col-span-4 lg:grid-cols-2">
+          <div className="grid gap-8 border-t border-rule pt-6 sm:grid-cols-2 sm:gap-6 lg:col-span-4 lg:grid-cols-2">
             <div>
               <h3 className="text-sm text-muted-foreground">Reach me</h3>
-              <ul className="mt-3 grid grid-cols-2 border-y border-current/25 text-base sm:block sm:space-y-1 sm:border-0">
-                <li className="min-w-0 border-r border-current/25 pr-4 sm:border-0 sm:pr-0">
+              <ul className="mt-3 grid grid-cols-2 border-y border-rule-soft text-base sm:block sm:space-y-1 sm:border-0">
+                <li className="min-w-0 border-r border-rule-soft pr-4 sm:border-0 sm:pr-0">
                   <a
                     href={footer.phoneHref}
-                    className="reactive-link flex min-h-14 items-center whitespace-nowrap sm:inline-flex sm:min-h-11">
+                    className="reactive-link flex min-h-14 items-center whitespace-nowrap max-[23rem]:text-sm sm:inline-flex sm:min-h-11">
                     <RollText text={footer.phone} hover />
                   </a>
                 </li>
-                <li className="flex min-h-14 min-w-0 items-center pl-4 text-foreground/70 sm:min-h-11 sm:pl-0">
+                <li className="flex min-h-14 min-w-0 items-center pl-4 text-foreground/70 max-[23rem]:text-sm sm:min-h-11 sm:pl-0">
                   {footer.location}
                 </li>
               </ul>
             </div>
             <div>
               <h3 className="text-sm text-muted-foreground">Elsewhere</h3>
-              <ul className="mt-3 grid grid-cols-2 border-t border-current/25 text-base sm:block sm:space-y-1 sm:border-0">
+              <ul className="mt-3 grid grid-cols-2 border-t border-rule-soft text-base sm:block sm:space-y-1 sm:border-0">
                 {footer.elsewhere.map(([label, href], index) => {
                   const name = label.replace(/\s*↗$/, '');
                   return (
                     <li
                       key={href}
                       className={cn(
-                        'min-w-0 border-b border-current/25 sm:border-0 sm:p-0',
+                        'min-w-0 border-b border-rule-soft sm:border-0 sm:p-0',
                         index % 2 === 0 ? 'border-r pr-4' : 'pl-4'
                       )}>
                       <a
@@ -88,7 +88,7 @@ export const Contact = () => {
           </div>
         </div>
 
-        <div className="mt-9 grid border-y border-current/40 md:mt-20 md:grid-cols-[1fr_auto]">
+        <div className="email-rule mt-9 grid md:mt-20 md:grid-cols-[1fr_auto]">
           <a
             href={`mailto:${footer.email}`}
             data-cursor="Write an email"
@@ -111,7 +111,7 @@ export const Contact = () => {
               copyStatus === 'copied' ? 'Copied' : copyStatus === 'fallback' ? 'Email opened' : 'Copy address'
             }
             data-state={copyStatus}
-            className="copy-email-control flex min-h-14 min-w-40 items-center justify-center gap-2 border-t border-current/40 bg-foreground px-5 font-medium text-background sm:min-h-16 md:min-h-full md:border-l md:border-t-0"
+            className="copy-email-control flex min-h-14 min-w-40 items-center justify-center gap-2 border-t border-rule-strong bg-foreground px-5 font-medium text-background sm:min-h-16 md:min-h-full md:border-l md:border-t-0"
             aria-live="polite">
             {copyStatus === 'idle' ? <Copy aria-hidden="true" /> : <Check aria-hidden="true" />}
             <RollText text={copyLabel} hover />
@@ -119,13 +119,13 @@ export const Contact = () => {
         </div>
       </div>
 
-      <footer className="border-t border-current/25 px-5 md:px-8 lg:px-12">
-        <div className="content-shell grid min-h-16 grid-cols-[1fr_auto] items-center gap-6 py-4 text-sm text-muted-foreground sm:grid-cols-3">
+      <footer className="border-t border-rule-soft px-5 md:px-8 lg:px-12">
+        <div className="content-shell grid min-h-16 grid-cols-[1fr_auto] items-center gap-2 py-4 text-sm max-[23rem]:text-xs text-muted-foreground sm:gap-6 lg:grid-cols-3">
           <p>{footer.copyright}</p>
-          <ExperienceSwitch className="hidden min-h-11 items-center justify-self-center whitespace-nowrap text-foreground/80 underline-offset-4 hover:underline sm:inline-flex" />
+          <ExperienceSwitch className="hidden min-h-11 items-center justify-self-center whitespace-nowrap text-foreground/80 hover:text-foreground sm:inline-flex" />
           <a
             href="#hero"
-            className="group inline-flex min-h-11 items-center gap-2 justify-self-end text-foreground/80 hover:text-foreground">
+            className="group col-end-[-1] inline-flex min-h-11 items-center gap-2 justify-self-end text-foreground/80 hover:text-foreground">
             <RollText text="Back to the top" hover />
             <ArrowUpRight
               className="size-4 -rotate-45 transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none"

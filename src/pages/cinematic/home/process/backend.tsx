@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from 'react';
 import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { dampingFactor, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
-import { STAGE_HEIGHT, STAGE_WIDTH } from '@/lib/cinematic/stage';
+import { intoGrown, STAGE_HEIGHT, STAGE_WIDTH } from '@/lib/cinematic/stage';
 import { HOME_OUTER_FOCUS, HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
@@ -28,7 +28,14 @@ const MODULE_DEPTH = 300;
 const API_DEPTH = 600;
 const INTERFACE_DEPTH = 900;
 const INTERFACE_ENTRY_DEPTH = 520;
-const LAYER_LABEL_X = 318;
+const LAYER_LABEL_X = 250;
+/** How large the tilted stack is drawn: three sheets fill the stage, and it draws back to fit the fourth. */
+const STACK_SCALE = 0.58;
+const STACK_SCALE_FULL = 0.46;
+/** Where the tilted stack stands: right of the middle, to leave its labels room, and lower as it gets taller. */
+const STACK_X = 72;
+const STACK_Y = 98;
+const STACK_Y_FULL = 138;
 const FOCUS_MODULES = ['chat', 'plans', 'group-proposals'] as const;
 /** The module card's text inset, as in backend.css. */
 const TILE_PADDING_X = 12;
@@ -124,7 +131,7 @@ export const Backend = forwardRef<
       paint(frame) {
         const view = dom.current;
         if (!view) return;
-        const { t, T, now, dt, pointer, reducedMotion } = frame;
+        const { t, T, now, dt, pointer, reducedMotion, geometry } = frame;
         const current = state.current;
         const flattened = easeSegment(t, K.flat);
         const tilted = easeSegment(t, K.tilt) * (1 - flattened);
@@ -139,12 +146,13 @@ export const Backend = forwardRef<
         const apiDepth = lerp(moduleDepth, API_DEPTH * (1 - flattened), apiProgress);
         const interfaceDepth =
           lerp(INTERFACE_DEPTH + INTERFACE_ENTRY_DEPTH, INTERFACE_DEPTH, uiDrop) * (1 - flattened) + 0.5;
-        const scale = lerp(1, lerp(0.48, 0.44, uiDrop), tilted);
+        const scale = lerp(1, lerp(STACK_SCALE, STACK_SCALE_FULL, uiDrop), tilted);
         const parallax = reducedMotion
           ? 0
           : segmentProgress(t, 0.95, 1.1) * (1 - segmentProgress(t, 8, 8.12)) * (1 - zoom);
         const camera: StackCamera = {
-          y: lerp(0, lerp(50, 110, uiDrop), tilted) * (1 - zoom),
+          x: STACK_X * tilted * (1 - zoom),
+          y: lerp(0, lerp(STACK_Y, STACK_Y_FULL, uiDrop), tilted) * (1 - zoom),
           scale: Math.exp(lerp(Math.log(scale), Math.log(WINDOW_WIDTH / TILE_WIDTH), zoom)),
           pitch: 60 * tilted * (1 - zoom) - pointer.smoothed.y * 2.4 * parallax,
           yaw: pointer.smoothed.x * 3.4 * parallax,
@@ -158,7 +166,7 @@ export const Backend = forwardRef<
           view.stack,
           'transform',
           [
-            'translateY(' + camera.y.toFixed(2) + 'px)',
+            'translate(' + camera.x.toFixed(2) + 'px,' + camera.y.toFixed(2) + 'px)',
             'scale(' + camera.scale.toFixed(4) + ')',
             'rotateX(' + camera.pitch.toFixed(2) + 'deg)',
             'rotateY(' + camera.yaw.toFixed(2) + 'deg)',
@@ -340,7 +348,13 @@ export const Backend = forwardRef<
         current.engaged = interactive && (current.engaged || moved);
         const hit =
           interactive && (!focus || current.engaged) && current.labelHover < 0
-            ? findStackHit(project, pointer.stage, moduleDepth, apiDepth, apiProgress > 0.5 ? apiReveal : 0)
+            ? findStackHit(
+                project,
+                intoGrown(pointer.stage, geometry.grow),
+                moduleDepth,
+                apiDepth,
+                apiProgress > 0.5 ? apiReveal : 0
+              )
             : null;
         if (hit?.kind === 'api' || hit?.kind === 'module') {
           focus = { module: hit.module, progress: 0.8, hover: true, api: hit.kind === 'api' };

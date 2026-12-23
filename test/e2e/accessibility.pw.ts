@@ -61,7 +61,8 @@ test.describe('the animated version', () => {
 
   test('the Findafew page', async ({ page }) => {
     await page.goto('/projects/findafew');
-    await settle(page);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/Findafew/i);
+    await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0, { timeout: SETTLE_MS });
     expect(await failures(page)).toEqual([]);
   });
 });

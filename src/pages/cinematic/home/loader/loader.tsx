@@ -3,10 +3,10 @@ import './loader.css';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import type { CinematicImageAsset } from '@/assets/cinematic/images';
+import { createSheetRenderer, flightCloth, type Sheet, type SheetRenderer } from '@/components/motion/sheet-gl';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeInOutExpo, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
 
-import { createSheetRenderer, flightCloth, type Sheet, type SheetRenderer } from '../sheet-gl';
 import type { LoaderDestination } from './destination';
 import { loaderRowPicture } from './destination';
 

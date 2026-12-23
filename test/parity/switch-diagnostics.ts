@@ -28,7 +28,7 @@ export async function verifySwitchControl(page: Page) {
   if (initialIndex < 0) throw new Error('No Cinematic switch is visible in the initial viewport.');
   const control = controls.nth(initialIndex);
   await expect(control).toBeVisible();
-  await expect(control).toHaveAccessibleName('View without motion');
+  await expect(control).toHaveAccessibleName('Simple view');
   const name = await control.ariaSnapshot();
   const [rootRole] = name.split('\n', 1);
   expect(rootRole, 'The motion switch control must expose a button or switch role').toMatch(/^- (button|switch)\b/);

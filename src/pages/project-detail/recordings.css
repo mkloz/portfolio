@@ -1,0 +1,357 @@
+.recording-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: clamp(20px, 3.2vw, 48px);
+}
+
+@media (max-width: 23rem) {
+  .recording-heading .case-study-primary-type {
+    font-size: 10.4vw;
+  }
+}
+.recording-live {
+  display: inline-flex;
+  min-height: 44px;
+  gap: 12px;
+  align-items: center;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.recording-live:hover {
+  color: var(--foreground);
+}
+.recording-strip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(76px, 0.57fr);
+  gap: 24px clamp(12px, 1.65vw, 28px);
+}
+.recording-preview {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  text-align: left;
+}
+.recording-preview:first-child {
+  grid-column: 1/-1;
+}
+.recording-print {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  background: #111;
+  outline: 1px solid #ffffff24;
+  outline-offset: -1px;
+}
+.recording-preview:first-child .recording-print {
+  aspect-ratio: 2.11;
+  width: 100%;
+}
+.recording-preview:nth-child(2) .recording-print {
+  aspect-ratio: 1.55;
+  width: 100%;
+}
+.recording-print img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: grayscale(1) contrast(1.04) brightness(0.86);
+}
+.recording-caption {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: clamp(8px, 0.85vw, 14px);
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.recording-length {
+  font: 400 0.8rem/1 var(--font-mono);
+  letter-spacing: -0.025em;
+  color: #aaa;
+}
+.recording-play {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  aspect-ratio: 1;
+  padding-left: 2px;
+  border: 1px solid #ffffff7a;
+  border-radius: 50%;
+}
+.recording-preview:is(:hover, :focus-visible) .recording-print img {
+  filter: none;
+  transform: scale(1.025);
+}
+.recording-preview:is(:hover, :focus-visible) .recording-play,
+.recording-feedback .recording-play {
+  color: #080808;
+  background: white;
+}
+@media (min-width: 48rem) {
+  .recording-strip[data-count='3'] {
+    grid-template-columns: minmax(0, 2.11fr) minmax(0, 1.55fr) minmax(0, 0.57fr);
+  }
+  .recording-strip[data-count='3'] .recording-preview:first-child {
+    grid-column: auto;
+  }
+}
+@media (max-width: 76rem) {
+  .recording-strip[data-count='3'] .recording-caption {
+    grid-template-columns: auto 1fr;
+    gap: 3px 8px;
+    font-size: 0.95rem;
+    padding-block: 12px;
+  }
+  .recording-strip[data-count='3'] .recording-play {
+    width: 30px;
+    grid-row: span 2;
+  }
+  .recording-strip[data-count='3'] .recording-length {
+    font-size: 0.7rem;
+  }
+}
+@media (max-width: 25rem) {
+  .recording-strip .recording-preview:last-child .recording-caption {
+    gap: 3px 4px;
+    font-size: 0.85rem;
+  }
+  .recording-strip[data-count='3'] .recording-preview:last-child .recording-play {
+    width: 24px;
+  }
+  .recording-strip[data-count='3'] .recording-preview:last-child svg {
+    width: 10px;
+  }
+}
+
+.recording-preview:focus-visible,
+.recording-live:focus-visible,
+.recording-dialog button:focus-visible,
+.recording-dialog input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.recording-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) max(12px, 3vw) env(safe-area-inset-bottom);
+  background: #090909;
+  color: #f2f2f2;
+  overscroll-behavior: contain;
+}
+.recording-dialog[open],
+.recording-frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.recording-dialog::backdrop {
+  background: black;
+}
+.recording-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: clamp(60px, 9dvh, 90px);
+  font-weight: 600;
+}
+.recording-project {
+  display: none;
+  font: 400 1.75rem/1 var(--font-display);
+  text-transform: uppercase;
+}
+.recording-switch {
+  display: flex;
+  gap: clamp(12px, 3vw, 44px);
+}
+.recording-switch button {
+  min-height: 44px;
+  text-transform: capitalize;
+  font-size: clamp(0.85rem, 1.4vw, 1rem);
+  color: #7c7c7c;
+}
+.recording-switch button:hover {
+  color: white;
+}
+.recording-switch button[aria-pressed='true'] {
+  color: white;
+}
+.recording-action {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.recording-action:hover {
+  color: black;
+  background: white;
+}
+.recording-frame {
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  background: #090909;
+}
+.recording-frame:fullscreen {
+  padding: 0 2vw env(safe-area-inset-bottom);
+}
+.recording-surface {
+  position: relative;
+  background: black;
+  min-height: 0;
+  overflow: hidden;
+}
+.recording-dialog .recording-surface:focus-visible {
+  outline-offset: -3px;
+}
+.recording-surface video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.recording-feedback {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  background: #0009;
+  font-size: 0.95rem;
+}
+.recording-feedback .recording-play {
+  width: 64px;
+}
+.recording-spinner {
+  width: 28px;
+  height: 28px;
+  border: 2px solid #ffffff45;
+  border-right-color: white;
+  border-radius: 50%;
+}
+.recording-controls {
+  display: flex;
+  align-items: center;
+  gap: clamp(2px, 1.2vw, 20px);
+  min-height: clamp(60px, 9dvh, 90px);
+}
+.recording-time {
+  font: 400 clamp(0.68rem, 1.2vw, 0.85rem)/1 var(--font-mono);
+  white-space: nowrap;
+}
+.recording-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  appearance: none;
+  cursor: pointer;
+  background: linear-gradient(white, white) left center no-repeat;
+}
+.recording-controls input::-webkit-slider-runnable-track {
+  height: 3px;
+  background: #ffffff50;
+}
+.recording-controls input::-moz-range-track {
+  height: 3px;
+  background: #ffffff50;
+}
+.recording-controls input::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  margin-top: -4.5px;
+}
+.recording-controls input::-moz-range-thumb {
+  background: white;
+  border: none;
+}
+.recording-controls input:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+@media (min-width: 48rem) {
+  .recording-toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .recording-project {
+    display: block;
+  }
+  .recording-toolbar .recording-action {
+    justify-self: end;
+  }
+}
+@media (max-width: 36rem) {
+  .recording-controls {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto auto;
+    grid-template-rows: 34px 44px;
+    padding-bottom: 8px;
+  }
+  .recording-controls input {
+    grid-column: 1/-1;
+    grid-row: 1;
+    width: 100%;
+    height: 34px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .recording-spinner {
+    animation: recording-spin 0.7s linear infinite;
+  }
+  .recording-live svg,
+  .recording-play,
+  .recording-caption,
+  .recording-action {
+    transition:
+      color 0.18s,
+      background-color 0.18s,
+      border-color 0.18s,
+      transform 0.22s;
+  }
+  .recording-live:hover svg {
+    transform: translate(2px, -2px);
+  }
+  .recording-print img {
+    transition:
+      transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.36s;
+  }
+  .recording-dialog[open] {
+    animation: recording-enter 0.22s ease-out;
+  }
+}
+@keyframes recording-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes recording-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+.recording-speed {
+  font: 500 0.85rem var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

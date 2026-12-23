@@ -1,0 +1,43 @@
+/* A project opening in the animated version; see project-flight.ts. The page's grain and the pointer stay above it. */
+.flight,
+.flight-ground,
+.flight-frame,
+.flight-shade {
+  position: fixed;
+  inset: 0;
+}
+.flight {
+  z-index: 80;
+  overflow: hidden;
+  contain: strict;
+  color: var(--foreground);
+}
+.flight-ground,
+.flight-shade {
+  background: #000;
+}
+.flight-frame {
+  overflow: hidden;
+  background: #111;
+  transform-origin: 0 0;
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.flight-frame img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+/* The heading it lands on, at the size the page gives it: while the film is still up, a rem is not yet the page's. */
+.flight-name {
+  font-size: clamp(5 * var(--page-rem), 11vw, 12 * var(--page-rem));
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  transform-origin: 0 0;
+  will-change: transform;
+}

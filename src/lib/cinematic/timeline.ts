@@ -1,4 +1,4 @@
-import { clamp, dampingFactor, lerp } from './easing';
+import { clamp, lerp } from './easing';
 
 export const HOME_SCENE_END = 17.4;
 // One scroll unit is 1,000 CSS pixels along the pin, independent of viewport size.
@@ -102,16 +102,18 @@ const REDUCED_KEY_TOLERANCE = 0.001;
 export const HOME_SCROLL_MAP = [
   [0, 0],
   [1.3, 1],
-  [3.7, 2.9],
-  [4.7, 3.55],
-  [6.8, 3.94],
-  [7.8, 4.26],
-  [10.2, 4.72],
-  [10.7, 4.9],
-  [13.1, 6.42],
-  [15.3, 7.94],
-  [16.1, 8.42],
-  [17.2, 9.2],
+  [3.25, 2.9],
+  [4.1, 3.55],
+  [5.75, 3.94],
+  [6.75, 4.26],
+  // Leave the finished group on screen long enough to choose another player.
+  [8.85, 4.72],
+  [9.4, 4.74],
+  [9.65, 4.9],
+  [12.05, 6.42],
+  [14.25, 7.94],
+  [15.05, 8.42],
+  [16.15, 9.2],
   [20.04, 11.61],
   [21.2, 12.25],
   // Change pace before the text fades so the full stop travels and opens on one continuous scroll scale.
@@ -200,15 +202,4 @@ export function advanceHomeScroll(
     return { units: targetUnits, velocity: 0 };
   }
   return { units: units + speed * dt, velocity: speed };
-}
-
-// Project scroll and pointer smoothing use different rates in the source.
-const PROJECT_SCROLL_DAMPING = 8;
-const PROJECT_SCROLL_REST_DISTANCE = 0.0001;
-
-export function advanceProjectProgress(current: number, target: number, dt: number, reducedMotion: boolean): number {
-  if (reducedMotion) return target;
-
-  const progress = current + (target - current) * dampingFactor(dt, PROJECT_SCROLL_DAMPING);
-  return Math.abs(target - progress) < PROJECT_SCROLL_REST_DISTANCE ? target : progress;
 }

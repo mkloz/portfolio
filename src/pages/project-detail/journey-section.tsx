@@ -1,6 +1,7 @@
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 
+import { StepTitle } from '@/components/motion/step-title';
 import type { Project } from '@/data/projects';
 import { cn } from '@/lib/utils';
 
@@ -11,29 +12,35 @@ interface ProjectJourneySectionProps {
 }
 
 export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) => {
-  const [expandedStep, setExpandedStep] = useState<number | null>(0);
+  const [expandedSteps, setExpandedSteps] = useState([0]);
 
   return (
-    <section id="journey" className="border-b border-current/25 py-16 md:py-32">
+    <section id="journey" className="scroll-mt-8 md:scroll-mt-0 section-rule py-16 md:py-32">
       <div className="content-shell grid gap-8 px-5 md:px-8 lg:grid-cols-12 lg:gap-14 lg:px-12">
-        <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
-          <h2 className="case-study-primary-type">How I built it</h2>
+        <div className="lg:sticky lg:top-12 lg:col-span-4 lg:self-start">
+          <h2 className="case-study-primary-type">
+            <StepTitle text="How I built it" />
+          </h2>
         </div>
-        <div className="border-t-2 border-current lg:col-span-8">
+        <div className="heading-rule lg:col-span-8">
           {project.developmentJourney.steps.map((step, index) => {
-            const isExpanded = expandedStep === index;
+            const isExpanded = expandedSteps.includes(index);
             const triggerId = `build-step-trigger-${index}`;
             const panelId = `build-step-panel-${index}`;
 
             return (
-              <article key={`${step.id}-${step.title}`} className="reactive-stack-row border-b border-current/25">
+              <article key={`${step.id}-${step.title}`} className="reactive-stack-row border-b border-rule-soft">
                 <button
                   id={triggerId}
                   type="button"
                   aria-expanded={isExpanded}
                   aria-controls={panelId}
-                  onClick={() => setExpandedStep((current) => (current === index ? null : index))}
-                  data-cursor={isExpanded ? 'Collapse' : 'Open decision'}
+                  onClick={() =>
+                    setExpandedSteps((current) =>
+                      current.includes(index) ? current.filter((i) => i !== index) : [...current, index]
+                    )
+                  }
+                  data-cursor={isExpanded ? 'Close' : 'Open'}
                   data-signal
                   data-signal-color={SIGNAL_COLORS[index % SIGNAL_COLORS.length]}
                   className={cn(
@@ -65,7 +72,7 @@ export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) =
                   id={panelId}
                   role="region"
                   aria-labelledby={triggerId}
-                  {...(!isExpanded ? ({ inert: '' } as Record<string, string>) : {})}
+                  inert={!isExpanded}
                   className={cn(
                     'grid transition-[grid-template-rows] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                     isExpanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
@@ -77,12 +84,12 @@ export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) =
                         isExpanded ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
                       )}>
                       <div>
-                        <h3 className="border-b border-current/25 pb-3 text-xl font-bold tracking-[-0.02em]">
+                        <h3 className="border-b border-rule-soft pb-3 text-xl font-bold tracking-[-0.02em]">
                           What I chose
                         </h3>
                         <ul className="mt-6 space-y-6 text-base leading-relaxed text-muted-foreground">
                           {step.decisions.map((item) => (
-                            <li key={item.decision} className="reactive-decision">
+                            <li key={item.decision}>
                               <strong className="mb-1 block text-lg leading-snug text-foreground">
                                 {item.decision}
                               </strong>
@@ -92,19 +99,17 @@ export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) =
                         </ul>
                       </div>
                       <div>
-                        <h3 className="border-b border-current/25 pb-3 text-xl font-bold tracking-[-0.02em]">
+                        <h3 className="border-b border-rule-soft pb-3 text-xl font-bold tracking-[-0.02em]">
                           What I built
                         </h3>
                         <ul className="mt-6 space-y-4 text-base leading-relaxed text-muted-foreground">
                           {step.achievements.map((achievement) => (
-                            <li key={achievement} className="reactive-achievement">
-                              {achievement}
-                            </li>
+                            <li key={achievement}>{achievement}</li>
                           ))}
                         </ul>
                       </div>
                       {step.technologies && (
-                        <p className="border-t border-current/25 pt-4 text-sm text-muted-foreground md:col-span-2">
+                        <p className="border-t border-rule-soft pt-4 text-sm text-muted-foreground md:col-span-2">
                           {step.technologies.join(', ')}
                         </p>
                       )}

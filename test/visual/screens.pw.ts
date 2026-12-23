@@ -4,7 +4,7 @@ import { expect, type Page, test } from '@playwright/test';
 // against the change to compare; scripts/quality/visual-diff.mjs does both.
 
 // The grain and the pointer move on their own, so they stay out of the pictures.
-const HIDE = '.cin-home-grain, .cin-cursor-dot, .cin-cursor-ring, .cin-pj-cursor { visibility: hidden !important; }';
+const HIDE = '.cin-home-grain, .cin-cursor-dot, .cin-cursor-ring { visibility: hidden !important; }';
 // A pixel counts as changed only past this colour difference, on Playwright's 0 to 1 scale.
 const PIXEL = 0.1;
 // The share of a screen that may change. The simple pages hold still, so one moved heading shows; the film's
@@ -20,7 +20,7 @@ const MOVING: Record<string, number> = {
   'project-4.5': 0.015
 };
 // The paragraph halfway through and fully lit, then the growing and open Skills card, skills and footer.
-const HOME_SCROLL = [0, 600, 1500, 3000, 6000, 9000, 12000, 17200, 21000, 22300, 23400, 24200, 24900, 28400, 31400];
+const HOME_SCROLL = [0, 600, 1500, 3000, 6000, 9000, 12000, 16150, 21000, 22300, 23400, 24200, 24900, 28400, 31400];
 const PROJECT_SCREENS = [0, 0.8, 1.7, 2.25, 3.2, 4.5];
 const SETTLE_MS = 7_000;
 const STEP_MS = 1_800;
@@ -89,7 +89,7 @@ test.describe('the animated version on a desktop', () => {
     await page.goto('/projects/findafew');
     await page.waitForTimeout(SETTLE_MS);
     for (const screens of PROJECT_SCREENS) {
-      await page.locator('.cin-pj').evaluate((root, at) => (root.scrollTop = at * innerHeight), screens);
+      await page.evaluate((at) => scrollTo({ top: at * innerHeight, behavior: 'instant' }), screens);
       await page.waitForTimeout(STEP_MS);
       await match(page, `project-${screens}`);
     }

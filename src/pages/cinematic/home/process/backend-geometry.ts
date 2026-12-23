@@ -28,6 +28,7 @@ export const tableUsers = schema.nodes.map((_, i) =>
 export const tableRects = schema.nodes.map((_, i) => zoomedNodeRect(i));
 
 export interface StackCamera {
+  readonly x: number;
   readonly y: number;
   readonly scale: number;
   readonly pitch: number;
@@ -51,7 +52,7 @@ export interface ModuleFocus {
 export function makeStackProjection(camera: StackCamera): ProjectStack {
   const matrix = new DOMMatrix()
     .translate(WINDOW_CX, WINDOW_CY)
-    .translate(0, camera.y)
+    .translate(camera.x, camera.y)
     .scale(camera.scale, camera.scale, 1)
     .rotateAxisAngle(1, 0, 0, camera.pitch)
     .rotateAxisAngle(0, 1, 0, camera.yaw)

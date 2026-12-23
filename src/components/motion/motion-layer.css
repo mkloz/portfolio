@@ -1,0 +1,207 @@
+/*
+ * The animated version of the pages both versions share. Layout, content and links are the shared page's own; here
+ * they get the film's behaviour: headings step in, rows and rules arrive with the scroll, pictures turn on the
+ * reel's drum, and the side navigation looks like the film's. Everything hangs off html[data-version='motion'],
+ * which is never set for reduced motion, touch screens or small windows.
+ */
+@property --drawn {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+/* The film's pointer replaces the system one, once it is there; a dialog keeps the system pointer. */
+@media (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  html[data-version='motion'][data-pointer='film'] body :not(dialog, dialog *) {
+    cursor: none !important;
+  }
+  html[data-version='motion'] dialog {
+    cursor: auto;
+  }
+}
+
+/* Headings: before its turn, a letter waits below its line. */
+.step-title[data-waiting] .roll-ch {
+  transform: translateY(calc(1lh + 0.3em));
+}
+
+/* A picture that has lifted off as cloth leaves its frame empty. The ring says what a click does, so the corner
+   button and the edge line stay with the simple version. */
+:is(.gallery-print, .recording-print).is-sheet img {
+  visibility: hidden;
+}
+html[data-version='motion'] :is(.gallery-print, .recording-print) img {
+  transform: none;
+}
+html[data-version='motion'] .gallery-expand,
+html[data-version='motion'] .gallery-tile::after {
+  display: none;
+}
+
+/* The side navigation, as the film's chapters: a tick for each section, longer where you are, names on approach. */
+html[data-version='motion'] .project-section-nav {
+  right: clamp(6px, 0.7vw, 18px);
+}
+html[data-version='motion'] .project-section-nav::before {
+  content: '';
+  position: absolute;
+  inset: -58px -18px -58px -250px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--background) 48%);
+  mask-image: linear-gradient(transparent, black 17% 84%, transparent);
+  opacity: 0;
+  transition: opacity 220ms;
+}
+html[data-version='motion'] .project-section-nav a {
+  position: relative;
+  width: 34px;
+  height: clamp(34px, 4.8vh, 48px);
+}
+html[data-version='motion'] .project-section-nav a:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 4px;
+  width: 5px;
+  height: 1px;
+  background: var(--foreground);
+  opacity: 0.28;
+}
+html[data-version='motion'] .section-navigator-mark {
+  width: 12px;
+  height: 1px;
+  opacity: 0.52;
+  transition:
+    width 240ms,
+    opacity 200ms;
+}
+html[data-version='motion'] a:is([aria-current], :hover, :focus-visible) > .section-navigator-mark {
+  width: 26px;
+  opacity: 1;
+}
+html[data-version='motion'] a[aria-current] > .section-navigator-mark {
+  height: 2px;
+}
+html[data-version='motion'] .section-navigator-label {
+  right: 43px;
+  padding: 0;
+  background: none;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transform: translateX(6px);
+}
+html[data-version='motion'] .project-section-nav:is(:hover, :has(:focus-visible))::before {
+  opacity: 1;
+}
+html[data-version='motion'] .project-section-nav:is(:hover, :has(:focus-visible)) .section-navigator-label {
+  opacity: 0.72;
+  transform: none;
+}
+html[data-version='motion'] .project-section-nav a:is([aria-current], :hover, :focus-visible) .section-navigator-label {
+  opacity: 0;
+}
+html[data-version='motion']
+  .project-section-nav:is(:hover, :has(:focus-visible))
+  a:is([aria-current], :hover, :focus-visible)
+  .section-navigator-label {
+  opacity: 1;
+}
+
+/* What follows the scroll. A browser without scroll timelines shows the page at rest. */
+@supports (animation-timeline: view()) and (animation-range: cover 0px cover 10px) {
+  /* The opening hangs back as it leaves, and the first section is drawn up over it. */
+  html[data-version='motion'] #hero {
+    view-timeline: --opening;
+  }
+  html[data-version='motion'] #hero > .content-shell {
+    animation: motion-hang linear both;
+    animation-timeline: --opening;
+    animation-range: exit 0% exit 100%;
+  }
+
+  html[data-version='motion'] .section-rule {
+    border-image-source: linear-gradient(90deg, var(--rule) var(--drawn), transparent var(--drawn));
+    animation: motion-draw linear both;
+    animation-timeline: view();
+    animation-range: entry-crossing 100% entry-crossing calc(100% + 150px);
+  }
+
+  html[data-version='motion']
+    :is(.reactive-capability > *, .reactive-stack-row, .project-next-label, .project-next-meta) {
+    animation: motion-rise linear both;
+    animation-timeline: view();
+    animation-range: cover 20px cover 240px;
+  }
+  /* The description follows its title. */
+  html[data-version='motion'] .reactive-capability > :last-child {
+    animation-range: cover 60px cover 300px;
+  }
+
+  /* Screenshots turn on a drum, like the reel's: rising from below, facing you, and turning away at the top. */
+  html[data-version='motion'] .gallery-tile {
+    animation: motion-drum linear both;
+    animation-timeline: view();
+    animation-range: cover;
+  }
+  html[data-version='motion'] .recording-preview {
+    animation: motion-lift linear both;
+    animation-timeline: view();
+    animation-range: cover 0px cover 460px;
+  }
+
+  html[data-version='motion'] .project-next-art img {
+    animation: motion-settle linear both;
+    animation-timeline: view();
+    animation-range: cover 0% contain 60%;
+  }
+}
+
+@keyframes motion-hang {
+  to {
+    transform: translateY(22vh);
+    opacity: 0.2;
+  }
+}
+@keyframes motion-draw {
+  from {
+    --drawn: 0%;
+  }
+  to {
+    --drawn: 100%;
+  }
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    translate: 0 3rem;
+  }
+}
+@keyframes motion-drum {
+  0% {
+    transform: perspective(900px) translateZ(-180px) rotateX(-52deg);
+    opacity: 0;
+  }
+  30% {
+    transform: perspective(900px) translateZ(0) rotateX(0deg);
+    opacity: 1;
+  }
+  82% {
+    transform: perspective(900px) translateZ(0) rotateX(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(900px) translateZ(-120px) rotateX(42deg);
+    opacity: 0.4;
+  }
+}
+@keyframes motion-lift {
+  from {
+    transform: perspective(1400px) translateY(4rem) rotateX(-26deg);
+    opacity: 0;
+  }
+}
+@keyframes motion-settle {
+  from {
+    transform: scale(1.22);
+  }
+}

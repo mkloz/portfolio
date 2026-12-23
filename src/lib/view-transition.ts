@@ -32,3 +32,15 @@ export const runViewTransition = (update: () => void | Promise<void>, options: T
     root.style.removeProperty('--transition-y');
   });
 };
+
+/** The animated version's way back to the film: the page goes to black, and the film comes up from it. */
+export async function dipToBlack(update: () => void) {
+  const page = document.getElementById('root');
+  const fade = page?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+  try {
+    await fade?.finished;
+    update();
+  } finally {
+    fade?.cancel();
+  }
+}
