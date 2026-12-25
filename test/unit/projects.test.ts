@@ -17,6 +17,11 @@ describe('projects', () => {
     expect(slugs.map((slug) => getNextPriorityProject(slug)?.slug)).toEqual([...slugs.slice(1), slugs[0]]);
   });
 
+  it('name on their card only tools their page lists', () => {
+    for (const { technologies, detailedTechnologies } of projects)
+      expect(detailedTechnologies.map(({ name }) => name)).toEqual(expect.arrayContaining(technologies));
+  });
+
   it('each have something their name does', () => {
     expect(slugs.filter((slug) => !hasTrick(slug))).toEqual([]);
   });

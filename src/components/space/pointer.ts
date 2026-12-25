@@ -1,6 +1,5 @@
-import { normalizeHomePointer } from '@/lib/cinematic/cursor-spring';
-import { dampingFactor } from '@/lib/cinematic/easing';
-import { clientToStage } from '@/lib/cinematic/stage';
+import { clamp, dampingFactor } from '@/lib/cinematic/easing';
+import { clientToStage, STAGE_HEIGHT, STAGE_WIDTH } from '@/lib/cinematic/stage';
 import type { Point, StageGeometry } from '@/lib/cinematic/types';
 
 // How fast the smoothed pointer follows, per second.
@@ -19,6 +18,12 @@ export const createHomePointer = (): HomePointer => ({
   normalized: { x: 0, y: 0 },
   smoothed: { x: 0, y: 0 },
   on: false
+});
+
+/** From -1 to 1 across and down the stage; past its edges, in the rest of the window, it stays at them. */
+export const normalizeHomePointer = ({ x, y }: Point): Point => ({
+  x: clamp((2 * x) / STAGE_WIDTH - 1, -1, 1),
+  y: clamp((2 * y) / STAGE_HEIGHT - 1, -1, 1)
 });
 
 /** The pointer moved to this point, in client pixels. */

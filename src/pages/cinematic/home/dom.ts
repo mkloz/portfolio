@@ -41,17 +41,6 @@ export function focusWhenReady(target: () => HTMLElement | null | undefined) {
   requestAnimationFrame(attempt);
 }
 
-/** Scale the film out of the loader's window; `origin` null clears it. */
-export function scaleFrom(
-  node: HTMLElement | null | undefined,
-  origin: { x: number; y: number } | null,
-  scale: number
-) {
-  if (!node) return;
-  node.style.transformOrigin = origin ? `${origin.x.toFixed(1)}px ${origin.y.toFixed(1)}px` : '';
-  node.style.transform = scale === 1 ? '' : `scale(${scale})`;
-}
-
 /** The visible area without the scrollbar, as the prototype measures it. */
 export function viewportGeometry(): StageGeometry {
   const root = document.documentElement;

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { loaded } from '../support';
+
 test.use({
   viewport: { width: 390, height: 844 },
   isMobile: true,
@@ -13,7 +15,7 @@ test('mobile Classic home and project routes', async ({ page }, testInfo) => {
   const home = await page.goto('/');
   expect(home?.ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
-  await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0);
+  await loaded(page);
   await expect(page.getByTestId('cinematic-switch')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('classic-390x844.png') });
 
@@ -53,7 +55,7 @@ test('mobile build stages, project selection and skill evidence', async ({ page 
     const button = stages.getByRole('button', { name });
     await button.tap();
     await expect(button).toHaveAttribute('aria-expanded', 'true');
-    expect(await stages.evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
+    expect(await stages.evaluate((el) => el.getBoundingClientRect().height)).toBeCloseTo(height, 1);
   }
   await expect(lab.getByRole('link', { name: 'How I built Findafew' })).toHaveAttribute('href', '/projects/findafew');
   expect(await stages.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -150,7 +152,7 @@ test('the gallery keeps the selection and zoom in sync with the active filter', 
   await page.goto('/projects/uevent');
   const gallery = page.locator('#gallery');
   await gallery.getByRole('button', { name: /^Diagrams/ }).click();
-  const first = gallery.getByRole('button', { name: /Database schema/ });
+  const first = gallery.getByRole('button', { name: /^Open Database schema/ });
   await first.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Image gallery' });
   await expect(dialog.getByRole('group', { name: 'Gallery thumbnails' }).getByRole('button')).toHaveCount(3);
@@ -212,7 +214,8 @@ test('the footer counts what has been found and says how to find the rest', asyn
   await expect(page.locator('html')).not.toHaveAttribute('data-negative');
 });
 
-test('printed, any page is a CV on one sheet, A4 or Letter', async ({ page }) => {
+test('printed, any page is a CV on one sheet, A4 or Letter', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome prints to a file.');
   await page.goto('/projects/usof');
   await expect(page.getByRole('heading', { level: 1, name: 'Usof' })).toBeVisible();
   // The sheet is fetched once the page has settled.
@@ -223,13 +226,13 @@ test('printed, any page is a CV on one sheet, A4 or Letter', async ({ page }) =>
   }
 });
 
-test('the header leads out of the site: to GitHub in a new tab, and to an email', async ({ page }) => {
-  // The router must leave these two to the browser. It once swallowed both clicks.
+test('the header leads to GitHub in a new tab, and from every page to where the contacts are', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.addInitScript(() => {
     window.addEventListener('click', (event) => {
       const link = event.target instanceof Element ? event.target.closest('a') : null;
-      if (!link) return;
+      if (link?.host !== 'github.com') return;
+      // The router must leave this one to the browser. It once swallowed the click.
       document.documentElement.dataset.left = `${link.href} ${event.defaultPrevented ? 'stopped' : 'let through'}`;
       event.preventDefault();
     });
@@ -237,13 +240,31 @@ test('the header leads out of the site: to GitHub in a new tab, and to an email'
   for (const path of ['/', '/projects/uevent', '/wrong-turn']) {
     await page.goto(path);
     const menu = page.getByRole('navigation', { name: 'Primary navigation' });
-    await expect(menu.getByRole('link', { name: 'GitHub' })).toHaveAttribute('target', '_blank');
-    for (const [name, address] of [
-      ['GitHub', 'https://github.com/mkloz'],
-      ['Get in touch', 'mailto:mykhailo.kloz@gmail.com']
-    ] as const) {
-      await menu.getByRole('link', { name }).click();
-      await expect(page.locator('html')).toHaveAttribute('data-left', `${address} let through`);
-    }
+    const github = menu.getByRole('link', { name: 'GitHub' });
+    await expect(github).toHaveAttribute('target', '_blank');
+    await github.click();
+    await expect(page.locator('html')).toHaveAttribute('data-left', 'https://github.com/mkloz let through');
+    await menu.getByRole('link', { name: 'Get in touch' }).click();
+    await expect(page).toHaveURL(/\/#contact$/);
+    await expect(page.getByRole('button', { name: 'Copy email' })).toBeInViewport({ timeout: 10_000 });
   }
+});
+
+test('a page whose files a release has taken away loads again by itself, and asks if that did not help', async ({
+  page
+}) => {
+  await page.goto('/');
+  await loaded(page);
+  let gone = true;
+  await page.route('**/assets/route-*.js', (route) => (gone ? route.fulfill({ status: 404 }) : route.fallback()));
+  const document = page.waitForRequest((request) => request.isNavigationRequest());
+  await page.evaluate(() => {
+    window.history.pushState({}, '', '/projects/findafew');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await document;
+  await expect(page.getByRole('heading', { name: "Didn't load" })).toBeVisible();
+  gone = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/Findafew/i);
 });

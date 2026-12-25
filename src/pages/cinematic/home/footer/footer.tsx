@@ -13,19 +13,19 @@ import { useCopyEmail } from '@/components/secrets/use-copy-email';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/easing';
-import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
+import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
+import { isKeyboardClick } from '@/lib/plain-click';
 import { LOST_PAGE, NAME_PAGE } from '@/lib/secrets';
 
 import { type Chapter, chapterTime } from '../chapters';
-import { opacity, style } from '../frame-dom';
+import { attribute, style } from '../frame-dom';
+import type { Layer } from '../process/tours';
 import { READING_IDS } from '../reading-order';
 import { FooterClock } from './footer-clock';
 
-/** Where the tables hang and can be taken, where the build’s checks run, and where the paragraph has been read to its full stop. */
-const TABLES_T = homeExternalTime(2.15);
-const BUILD_T = homeExternalTime(6.8);
-const STOP_T = homeExternalTime(12.46);
+/** Where the paragraph has been read to its full stop. */
+const STOP_T = 12.46;
 
 /** How far the footer's letters shift with the pointer, in the stage's units. */
 const MARK_GIVES = 22;
@@ -36,27 +36,36 @@ export interface FooterHandle {
   paint(frame: HomeFrame): void;
   /** The email link under "Let's talk", where the contact skip link puts focus. */
   talkLink(): HTMLAnchorElement | null;
+  /** Lay it out ahead of time, while the page is idle. */
+  prepare(): void;
 }
 
 interface FooterProps {
   /** `section` is set when the link was pressed from the keyboard, so focus can follow into it. */
-  readonly onSeek: (outerTime: number, section: FooterSection | null) => void;
+  readonly onSeek: (time: number, section: FooterSection | null) => void;
+  /** A layer of the build is to play as far as the thing hidden in it. */
+  readonly onPlay: (layer: Layer) => void;
   /** Keyboard and touch keep the letters behind the photo shown; a mouse simply hovers. */
   readonly onPortraitLock: (locked: boolean) => void;
   readonly onLeave: () => void;
 }
 
-export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ onSeek, onPortraitLock, onLeave }, ref) {
+export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
+  { onSeek, onPlay, onPortraitLock, onLeave },
+  ref
+) {
   const root = useRef<HTMLElement>(null);
   const talk = useRef<HTMLAnchorElement>(null);
   const items = useRef<(HTMLElement | null)[]>([]);
   const mark = useRef<HTMLSpanElement>(null);
+  const shield = useRef<HTMLSpanElement>(null);
   const visible = useRef(false);
   const pointerType = useRef('mouse');
   const { status, times, run, copy } = useCopyEmail();
   const copied = status === 'copied';
   const answer = times > 1 ? 'And again' : 'Copied';
-  const [keyed, setKeyed] = useState(false);
+  /** The pointer is not on the address to say that it was copied, so the page says it. */
+  const [aside, setAside] = useState(false);
   // The pointer rests on the address while its word changes.
   useEffect(lookAgain, [copied, answer]);
   const [locked, setLocked] = useState(false);
@@ -69,31 +78,45 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
   const go = (event: MouseEvent, section: FooterSection) => {
     event.preventDefault();
     // A click from the keyboard reports no pointer presses.
-    onSeek(chapterTime[section], event.detail === 0 ? section : null);
+    onSeek(chapterTime[section], isKeyboardClick(event) ? section : null);
   };
 
   useImperativeHandle(ref, () => ({
     talkLink: () => talk.current,
+    prepare() {
+      const node = root.current;
+      if (!node || visible.current) return;
+      style(node, 'contentVisibility', 'visible');
+      void node.offsetHeight;
+      style(node, 'contentVisibility', 'hidden');
+    },
     paint({ t, pointer, reducedMotion }) {
       const node = root.current;
       if (!node) return;
       const shown = segmentProgress(t, K.desc[0], K.desc[1]);
       visible.current = shown > 0;
-      opacity(node, shown > 0 ? 1 : 0);
-      style(node, 'pointerEvents', shown > 0.9 ? 'auto' : 'none');
+      // Out of sight, its two thousand boxes are skipped, and nothing in it takes the pointer or the focus. With
+      // `visibility` and `pointer-events`, which are inherited, every one of them was styled again on the very frame it
+      // came in, and the letters on their way to the portrait stood still for it.
+      style(node, 'contentVisibility', shown > 0 ? 'visible' : 'hidden');
+      const reached = shown > 0.9;
+      attribute(node, 'data-reached', String(reached));
       if (shown <= 0) return;
+      if (shield.current) style(shield.current, 'visibility', reached ? 'hidden' : 'visible');
       // The blocks rise in turn as the skills fall into the footer.
       items.current.forEach((item, index) => {
         if (!item) return;
         const rise = easeInOutCubic(segmentProgress(t, K.desc[0] + index * 0.05, K.desc[1] + index * 0.03));
-        opacity(item, segmentProgress(rise, 0, 0.6));
+        style(item, 'opacity', segmentProgress(rise, 0, 0.6).toFixed(3));
         style(item, 'transform', `translateY(${((1 - rise) * (300 + index * 36)).toFixed(1)}px)`);
       });
       if (mark.current) {
         const up = easeOutCubic(segmentProgress(t, K.wm[0], K.wm[1]));
         // The letters stand behind the portrait, and shift against it with the pointer.
         const x = reducedMotion ? 0 : -pointer.smoothed.x * MARK_GIVES;
-        style(mark.current, 'transform', `translate(${x.toFixed(1)}px,${((1 - up) * 104).toFixed(1)}%) scaleX(1.32)`);
+        // On a layer of its own: painted where it is, a line of it stayed behind at the edge it comes up from.
+        const down = ((1 - up) * 104).toFixed(1);
+        style(mark.current, 'transform', `translate3d(${x.toFixed(1)}px,${down}%,0) scaleX(1.32)`);
       }
     }
   }));
@@ -110,7 +133,13 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
           href={`mailto:${footer.email}`}
           title={`Email ${footer.email}`}
           aria-label={footer.heading}
-          data-glass="caps">
+          data-glass="caps"
+          data-cursor={copied ? answer : undefined}
+          // Without a mail program nothing opens, so the address is copied as well, and the page says so beside it.
+          onClick={() => {
+            setAside(true);
+            void copy();
+          }}>
           <RollText text={footer.heading} hover />
           <i aria-hidden="true">↗</i>
         </a>
@@ -127,15 +156,14 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
               title="Copy the email address"
               aria-label={`Copy ${footer.email}`}
               onClick={(event) => {
-                setKeyed(event.detail === 0);
+                setAside(isKeyboardClick(event));
                 void copy();
               }}>
               <RollText text={footer.email} hover />
               {/* The block that shows what was copied; a new one for each press. */}
               {copied && <span key={times} className="copy-sweep" aria-hidden="true" />}
             </button>
-            {/* Without a pointer there, the page says it itself. */}
-            <span className="cin-foot-copied" data-shown={copied && keyed} aria-hidden="true">
+            <span className="cin-foot-copied" data-shown={copied && aside} aria-hidden="true">
               <StepText key={run} text={answer} />
             </span>
           </div>
@@ -156,7 +184,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
           ))}
         </div>
       </div>
-      <div className="cin-foot-mark" aria-hidden="true">
+      <div className="cin-foot-mark" aria-hidden="true" translate="no">
         <span ref={mark}>MK</span>
       </div>
       <button
@@ -199,8 +227,8 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
           onLeave={onLeave}
           places={{
             name: () => onSeek(chapterTime.top, null),
-            table: () => onSeek(TABLES_T, null),
-            build: () => onSeek(BUILD_T, null),
+            table: () => onPlay(0),
+            build: () => onPlay(3),
             stop: () => onSeek(STOP_T, null),
             names: NAME_PAGE,
             turn: LOST_PAGE,
@@ -208,6 +236,8 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
           }}
         />
       </div>
+      {/* Until it has come to rest, nothing in it can be pressed. */}
+      <span ref={shield} className="cin-foot-shield" aria-hidden="true" />
     </footer>
   );
 });

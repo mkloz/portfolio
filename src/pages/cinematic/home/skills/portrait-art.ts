@@ -9,7 +9,8 @@ import { pathSample, type Ribbon, samplePath } from './ribbon-paths';
 
 const CACHE_MARGIN = 30;
 const REVEAL_FEATHER = 110;
-const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
+/** Every letter has landed by then; from there the portrait is drawn from a cache. */
+export const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
 const PHOTO_CENTER_X = 720;
 /** Where the photo forms from, and where the letters come back from when the footer's toggle asks for them. */
 const FACE = { x: PHOTO_CENTER_X, y: portraitPhoto.y + portraitPhoto.height * 0.42 };
@@ -70,7 +71,8 @@ function drawRaster(
 export interface PortraitCache extends Raster {
   readonly letters: HTMLCanvasElement;
   readonly letterMask: HTMLCanvasElement;
-  readonly photoMask: HTMLCanvasElement;
+  /** The photo over its cutout, which hides the footer's mark behind it. */
+  readonly photo: HTMLCanvasElement | null;
 }
 
 /**
@@ -190,6 +192,19 @@ function lightened(photo: HTMLImageElement, width: number, height: number) {
   return canvas;
 }
 
+/** The photo at the size and in the place it is shown: from the picture itself it would be unpacked and scaled for every
+ * frame that shows it. */
+function photoRaster(photo: HTMLImageElement, silhouette: HTMLCanvasElement, fit: CanvasFit, place: Raster) {
+  const canvas = rasterCanvas(fit);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  toStage(context, fit, place);
+  const { x, y, width, height } = portraitPhoto;
+  context.drawImage(silhouette, x, y, width, height);
+  context.drawImage(photo, x, y, width, height);
+  return canvas;
+}
+
 export function buildPortraitCache(
   portrait: PortraitLetters,
   atlas: GlyphAtlas,
@@ -200,15 +215,12 @@ export function buildPortraitCache(
   if (fit.scale <= 0) return null;
   const letters = rasterCanvas(fit);
   const letterMask = rasterCanvas(fit);
-  const photoMask = document.createElement('canvas');
-  photoMask.width = Math.ceil(portraitPhoto.width * fit.scale);
-  photoMask.height = Math.ceil(portraitPhoto.height * fit.scale);
   const context = letters.getContext('2d');
   if (!context) return null;
   const place = rasterOf(fit);
   toStage(context, fit, place);
   const { x, y, width, height } = portraitPhoto;
-  const light = photo && lightened(photo, photoMask.width, photoMask.height);
+  const light = photo && lightened(photo, width * fit.scale, height * fit.scale);
   for (let i = 0; i < portrait.count; i++) {
     if (!light) context.globalAlpha = portrait.alpha[i];
     drawLandedLetter(context, atlas, portrait, i);
@@ -223,13 +235,13 @@ export function buildPortraitCache(
     context.globalAlpha = 1;
     context.drawImage(silhouette, x, y, width, height);
   }
-  return { ...place, letters, letterMask, photoMask };
+  return { ...place, letters, letterMask, photo: photo && silhouette && photoRaster(photo, silhouette, fit, place) };
 }
 
 export function releasePortraitCache(cache: PortraitCache) {
   cache.letters.width = 0;
   cache.letterMask.width = 0;
-  cache.photoMask.width = 0;
+  if (cache.photo) cache.photo.width = 0;
 }
 
 /**
@@ -290,6 +302,7 @@ export function updatePortraitReveal(
   );
 }
 
+/** Take the letters away inside a circle, or leave them only there; either way its edge is soft. */
 function mask(
   context: CanvasRenderingContext2D,
   mode: 'destination-in' | 'destination-out',
@@ -308,49 +321,19 @@ function mask(
   );
   gradient.addColorStop(0, 'rgba(0,0,0,1)');
   gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  context.setTransform(1, 0, 0, 1, 0, 0);
   context.globalCompositeOperation = mode;
   context.fillStyle = gradient;
   context.fillRect(0, 0, context.canvas.width, context.canvas.height);
   context.globalCompositeOperation = 'source-over';
 }
 
-/**
- * The landed portrait. It is letters until the page scrolls on (formed 0), then turns into the photo from the face
- * outward (formed 0 to 1). Once it is the photo, the letters come back under the pointer (reveal.amount).
- */
-function paintLandedPortrait(
-  context: CanvasRenderingContext2D,
-  cache: PortraitCache,
-  image: HTMLImageElement | null,
-  silhouette: HTMLCanvasElement | null,
-  fit: CanvasFit,
-  reveal: PortraitReveal,
-  formed: number
-) {
-  const { scale } = fit;
+/** The letters with the part of them gone that is the photo already, on their own canvas. */
+function maskLetters(cache: PortraitCache, fit: CanvasFit, { x, y }: Point, share: number, forming: boolean) {
+  const { letters, letterMask, left, top } = cache;
+  const context = letterMask.getContext('2d');
+  if (!context) return false;
   const photo = portraitPhoto;
-  context.globalAlpha = 1;
-  if (formed <= 0 || !image || !silhouette) {
-    drawRaster(context, cache.letters, cache, fit);
-    return;
-  }
-  const back = formed >= 1 ? reveal.amount : 0;
-  if (formed >= 1 && back <= 0) {
-    // The photo, whole, over its cutout, which hides the footer's mark behind it.
-    context.drawImage(silhouette, photo.x, photo.y, photo.width, photo.height);
-    context.drawImage(image, photo.x, photo.y, photo.width, photo.height);
-    return;
-  }
-  const letter = cache.letterMask.getContext('2d');
-  const photoContext = cache.photoMask.getContext('2d');
-  if (!letter || !photoContext) return;
-
-  // The cutout hides the footer mark through the half-dissolved photo and letters.
-  context.drawImage(silhouette, photo.x, photo.y, photo.width, photo.height);
-  // Forming, the photo shows inside a circle growing from the face and the letters outside it; coming back, the
-  // letters show inside a circle growing from the pointer and the photo outside it.
-  const forming = formed < 1;
-  const { x, y } = forming ? FACE : reveal;
   const right = photo.x + photo.width;
   const bottom = photo.y + photo.height;
   const fullRadius =
@@ -360,33 +343,55 @@ function paintLandedPortrait(
       Math.hypot(x - photo.x, y - bottom),
       Math.hypot(x - right, y - bottom)
     ) + 60;
-  const radius = Math.pow(forming ? formed : back, 1.5) * fullRadius;
-
-  letter.clearRect(0, 0, cache.letterMask.width, cache.letterMask.height);
-  letter.drawImage(cache.letters, 0, 0);
+  context.clearRect(0, 0, letterMask.width, letterMask.height);
+  context.drawImage(letters, 0, 0);
   mask(
-    letter,
+    context,
     forming ? 'destination-out' : 'destination-in',
-    x * scale + fit.x - cache.left,
-    y * scale + fit.y - cache.top,
-    radius,
-    scale
+    x * fit.scale + fit.x - left,
+    y * fit.scale + fit.y - top,
+    Math.pow(share, 1.5) * fullRadius,
+    fit.scale
   );
-  drawRaster(context, cache.letterMask, cache, fit);
+  return true;
+}
 
-  const { width, height } = cache.photoMask;
-  photoContext.clearRect(0, 0, width, height);
-  photoContext.drawImage(silhouette, 0, 0, width, height);
-  photoContext.drawImage(image, 0, 0, width, height);
-  mask(
-    photoContext,
-    forming ? 'destination-in' : 'destination-out',
-    (x - photo.x) * scale,
-    (y - photo.y) * scale,
-    radius,
-    scale
-  );
-  context.drawImage(cache.photoMask, photo.x, photo.y, photo.width, photo.height);
+/**
+ * The landed portrait. It is letters until the page scrolls on (formed 0), then turns into the photo from the face
+ * outward (formed 0 to 1). Once it is the photo, the letters come back under the pointer (reveal.amount). The photo
+ * lies whole under what is left of the letters: they are as solid as it is.
+ */
+function paintLandedPortrait(
+  context: CanvasRenderingContext2D,
+  cache: PortraitCache,
+  fit: CanvasFit,
+  reveal: PortraitReveal,
+  formed: number
+) {
+  context.globalAlpha = 1;
+  const { photo, letters, letterMask } = cache;
+  if (formed <= 0 || !photo) {
+    drawRaster(context, letters, cache, fit);
+    return;
+  }
+  drawRaster(context, photo, cache, fit);
+  const forming = formed < 1;
+  const share = forming ? formed : reveal.amount;
+  if (share > 0 && maskLetters(cache, fit, forming ? FACE : reveal, share, forming))
+    drawRaster(context, letterMask, cache, fit);
+}
+
+/**
+ * Draw all of it once where nobody sees it. A canvas drawn ahead is only a list of what to draw until it is used, and
+ * the photo is not unpacked before then: left to the scroll, all of that came due on the frame the letters set off.
+ */
+export function rehearsePortrait(cache: PortraitCache, gathered: GatherCache | null, fit: CanvasFit) {
+  if (!maskLetters(cache, fit, FACE, 0.5, true)) return;
+  const context = cache.letterMask.getContext('2d');
+  if (cache.photo) context?.drawImage(cache.photo, 0, 0);
+  if (!gathered) return;
+  gathered.context.drawImage(cache.letterMask, 0, 0);
+  gathered.context.clearRect(0, 0, gathered.canvas.width, gathered.canvas.height);
 }
 
 export function paintPortrait(
@@ -397,14 +402,12 @@ export function paintPortrait(
   ribbons: readonly Ribbon[],
   t: number,
   cache: PortraitCache | null,
-  image: HTMLImageElement | null,
-  silhouette: HTMLCanvasElement | null,
   reveal: PortraitReveal,
   gathered: GatherCache | null
 ) {
   if (t <= K.gather[0]) return;
   if (t >= GATHER_COMPLETE && cache) {
-    paintLandedPortrait(context, cache, image, silhouette, fit, reveal, photoFormed(t));
+    paintLandedPortrait(context, cache, fit, reveal, photoFormed(t));
     return;
   }
   const first = gathered && cache ? gatherTo(gathered, cache.letters, portrait, t, fit) : 0;

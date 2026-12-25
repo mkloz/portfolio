@@ -35,20 +35,24 @@ export function traceInk(element: HTMLElement, text: string): Ink | null {
   context.fillText(word, (width - measured.width) / 2, baseline);
 
   const { data } = context.getImageData(0, 0, width, height);
+  const inked = (x: number, y: number) => data[(y * width + x) * 4 + 3] >= DARK;
   const top = new Float32Array(width).fill(Infinity);
   let left = width;
   let right = 0;
   let upper = height;
   let lower = 0;
   for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      if (data[(y * width + x) * 4 + 3] < DARK) continue;
-      top[x] = Math.min(top[x], y);
-      left = Math.min(left, x);
-      right = Math.max(right, x + 1);
-      upper = Math.min(upper, y);
-      lower = Math.max(lower, y + 1);
-    }
+    let first = 0;
+    while (first < height && !inked(x, first)) first++;
+    if (first === height) continue;
+    top[x] = first;
+    left = Math.min(left, x);
+    right = x + 1;
+    upper = Math.min(upper, first);
+    // From the foot up, no farther than the lowest so far.
+    let last = height;
+    while (last > lower && !inked(x, last - 1)) last--;
+    lower = last;
   }
   return right > left ? { width, height, top, left, right, upper, lower } : null;
 }

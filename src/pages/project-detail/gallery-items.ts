@@ -10,4 +10,3 @@ export const imageKey = ({ image }: GalleryItem) =>
     .split('/')
     .pop()
     ?.replace(/\.webp$/, '') ?? image;
-export type ShowImage = (item: GalleryItem, filter?: string) => void;

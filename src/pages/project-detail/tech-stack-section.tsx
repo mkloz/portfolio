@@ -4,6 +4,8 @@ import { SystemArtwork } from '@/components/common/system-artwork';
 import { StepTitle } from '@/components/motion/step-title';
 import type { Project } from '@/data/projects';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
+import { arrowStep } from '@/lib/arrow-step';
+import { reducedMotion } from '@/lib/media';
 
 import { ProjectSignalRail } from './signal-rail';
 import { PROJECT_SYSTEM_META, type TechnologyGroup } from './technology-groups';
@@ -29,7 +31,7 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
   const list = useRef<HTMLUListElement>(null);
   const [picked, setPicked] = useState<{ tool: string } | null>(null);
   useLayoutEffect(() => {
-    if (!picked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!picked || reducedMotion()) return;
     const item = Array.from(list.current?.children ?? []).find(({ textContent }) => textContent === picked.tool);
     item?.animate([{ color: 'var(--project)' }, { color: 'var(--project)', offset: 0.45 }, { color: 'inherit' }], {
       duration: 1400,
@@ -73,7 +75,6 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                     key={group.name}
                     data-project-skill-index={index}
                     data-signal
-                    data-signal-color={PROJECT_SYSTEM_META[group.name].color}
                     type="button"
                     role="tab"
                     aria-selected={activeTechnologyGroup === index}
@@ -84,14 +85,8 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                     onPointerDown={cancelTechnologyGroupPreview}
                     onClick={() => setActiveTechnologyGroup(index)}
                     onKeyDown={(event) => {
-                      if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-                        event.preventDefault();
-                        selectAdjacentTechnologyGroup(1);
-                      }
-                      if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-                        event.preventDefault();
-                        selectAdjacentTechnologyGroup(-1);
-                      }
+                      const step = arrowStep(event);
+                      if (step) selectAdjacentTechnologyGroup(step);
                     }}
                     data-on={activeTechnologyGroup === index}
                     className="key flex min-h-14 min-w-0 flex-1 items-center justify-center px-2 md:font-bold md:tracking-[-0.025em] lg:w-full lg:justify-start lg:px-6 lg:text-left lg:text-xl simple:lg:flex-none simple:lg:justify-between simple:lg:border-b simple:lg:border-rule-soft simple:lg:px-5 simple:lg:last:border-b-0 xl:text-2xl">
@@ -119,7 +114,7 @@ export const TechStackSection = ({ project, technologyGroups }: TechStackSection
                     className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:mt-7 sm:gap-x-6 sm:gap-y-3 sm:text-base md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
                     aria-label={`${activeGroup} technologies used in ${project.title}`}>
                     {activeTechnologies.map((technology) => (
-                      <li key={technology} className="reactive-token pb-3 font-semibold">
+                      <li key={technology} className="pb-3 font-semibold">
                         {technology}
                       </li>
                     ))}

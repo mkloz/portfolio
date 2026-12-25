@@ -4,6 +4,7 @@
 .cin-cursor-dot,
 .cin-cursor-ring,
 .cin-cursor-label,
+.cin-cursor-hint,
 .cin-cursor-burst {
   display: none;
   position: fixed;
@@ -62,20 +63,24 @@
     inset -6px 0 7px -5px rgb(255 255 255 / 45%);
 }
 
-/* The word for what a click does: the dot opens into it, and it closes into the dot again. */
-.cin-cursor-label {
-  margin: -16px 0 0;
+/* The words of the pointer stand on white, with an edge for when that lies on something white too. */
+.cin-cursor-label,
+.cin-cursor-hint {
   padding: 0 13px;
   border-radius: 16px;
   background-color: #fff;
-  /* An edge for when it lies on something white. */
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 30%);
-  color: transparent;
   font:
     500 13px/32px 'Cinematic DM Sans',
     'DM Sans',
     sans-serif;
   white-space: nowrap;
+}
+
+/* The word for what a click does: the dot opens into it, and it closes into the dot again. */
+.cin-cursor-label {
+  margin: -16px 0 0;
+  color: transparent;
   transform: translateX(-50%);
   box-sizing: border-box;
   clip-path: inset(calc(50% - 3px) round 16px);
@@ -110,26 +115,10 @@
 
 /* A word or two beside the resting pointer: something here answers. */
 .cin-cursor-hint {
-  display: none;
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 400;
   margin: 18px 0 0 18px;
-  padding: 0 13px;
-  border-radius: 16px;
-  background-color: #fff;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 30%);
   color: #000;
-  font:
-    500 13px/32px 'Cinematic DM Sans',
-    'DM Sans',
-    sans-serif;
   letter-spacing: 0;
-  white-space: nowrap;
-  opacity: 0;
   clip-path: inset(-30% 100% -30% 0);
-  pointer-events: none;
   transition:
     opacity 0.18s,
     clip-path 0.42s cubic-bezier(0.25, 1, 0.5, 1);

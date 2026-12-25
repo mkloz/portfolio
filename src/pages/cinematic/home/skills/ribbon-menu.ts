@@ -159,12 +159,11 @@ export function spreadRibbon(ribbon: Ribbon, sheet: Sheet) {
   }
 }
 
-/** Opens the ribbon under the pointer at once. Returns whether there was one. */
+/** Opens the ribbon under the pointer at once. */
 export function pressRibbon(menu: RibbonMenu, frame: { t: number; now: number; x: number; y: number }, height: number) {
-  if (menu.hover < 0 || menu.hover === menu.open) return false;
+  if (menu.hover < 0 || menu.hover === menu.open) return;
   openRibbonMenu(menu, menu.hover, frame, height, frame.t, frame.now, 'pointer');
   menu.hover = -1;
-  return true;
 }
 
 export function updateRibbonMenu(

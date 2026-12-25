@@ -10,6 +10,14 @@ export interface AnimationDriver {
   clearTimer(handle: number): void;
 }
 
+export const browserDriver: AnimationDriver = {
+  now: () => performance.now(),
+  requestFrame: (callback) => window.requestAnimationFrame(callback),
+  cancelFrame: (handle) => window.cancelAnimationFrame(handle),
+  setTimer: (callback, delay) => window.setTimeout(callback, delay),
+  clearTimer: (handle) => window.clearTimeout(handle)
+};
+
 /** Return 'active' for the next frame, an absolute deadline for sparse work, or nothing to park. */
 export type FrameDemand = 'active' | number | void;
 
@@ -21,9 +29,8 @@ const DRIFT_WAKE_MS = 25;
 /** The demand for a frame that only drifts. */
 export const driftDemand = (now: number): FrameDemand => now + DRIFT_WAKE_MS;
 
-export interface AnimationRegistration<Inputs> {
-  /** Cache fresh event/layout inputs and wake only this participant. */
-  setInputs(inputs: Inputs): void;
+export interface AnimationRegistration {
+  /** Wake only this participant. */
   invalidate(): void;
   dispose(): void;
 }
@@ -132,13 +139,9 @@ export function createAnimationScheduler(driver: AnimationDriver, options: Sched
     }
   }
 
-  function register<Inputs>(
-    draw: (timing: FrameTiming, inputs: Inputs) => FrameDemand,
-    initialInputs: Inputs
-  ): AnimationRegistration<Inputs> {
-    let inputs = initialInputs;
+  function register(draw: Participant['draw']): AnimationRegistration {
     const participant: Participant = {
-      draw: (timing) => draw(timing, inputs),
+      draw,
       dirty: true,
       wakeAt: Infinity,
       last: undefined,
@@ -149,18 +152,12 @@ export function createAnimationScheduler(driver: AnimationDriver, options: Sched
       schedule();
     }
 
-    function invalidateParticipant() {
-      if (!participants.has(participant)) return;
-      participant.dirty = true;
-      schedule();
-    }
-
     return {
-      setInputs(next: Inputs) {
-        inputs = next;
-        invalidateParticipant();
+      invalidate() {
+        if (!participants.has(participant)) return;
+        participant.dirty = true;
+        schedule();
       },
-      invalidate: invalidateParticipant,
       dispose() {
         participants.delete(participant);
         schedule();

@@ -24,11 +24,11 @@ Visitors usually arrive from a job application, a social profile, or a shared li
 
 ## Capabilities and constraints
 
-- Preserve React, TypeScript, Tailwind, Vite, routing, theme switching, direct contact behavior, and project data.
+- Preserve React, TypeScript, Tailwind, Vite, routing, the switch between the two versions, direct contact behavior, and project data.
 - Every project and primary action must remain usable with keyboard and touch input.
 - Motion must respect `prefers-reduced-motion` and cannot carry essential information by itself.
 - Project claims must come from repository data or supplied assets. Do not invent clients, adoption, performance figures, or outcomes.
-- Scroll-linked motion is allowed when it explains content, but it is not the default navigation model.
+- On a desktop with a mouse the home page is a film that the scroll plays, with a menu and skip links to every part of it. Phones, small windows and visitors who ask for reduced motion get a plain page with the same content.
 
 ## Brand commitments
 
@@ -36,9 +36,9 @@ Use the name Mykhailo Kloz and the role full-stack engineer. The voice is direct
 
 ## Evidence on hand
 
-- Personal, education, language, contact, availability, and timeline data in `src/data/me.ts`.
+- Name, role, email, location, and profiles in `src/data/me.ts`; education and the text of the CV in `src/data/cv.ts`.
 - Six project records with descriptions, technologies, repositories, screenshots, demonstrations, galleries, and build decisions in `src/data/projects/`.
-- Generated editorial assets and their provenance in `public/editorial/` and `DESIGN.md`.
+- Generated editorial assets in `public/editorial/`.
 - Existing quality checks, accessibility rules, and release scripts in `package.json`, `AGENTS.md`, and `.agents/`.
 - No client testimonials, commercial results, or verified audience metrics are supplied. Future work must not fabricate them.
 

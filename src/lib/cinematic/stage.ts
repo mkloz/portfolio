@@ -50,11 +50,11 @@ export function fitStage(viewport: Viewport): StageGeometry {
   };
 }
 
-/** Pass a cached measured rect for the exact browser box after layout or other transforms. */
-export function clientToStage(geometry: StageGeometry, point: Point, rect = geometry.clientRect): Point {
+export function clientToStage({ clientRect, baseWidth, baseHeight }: StageGeometry, { x, y }: Point): Point {
+  const { left, top, width, height } = clientRect;
   return {
-    x: rect.width > 0 ? ((point.x - rect.left) / rect.width) * geometry.baseWidth : geometry.baseWidth / 2,
-    y: rect.height > 0 ? ((point.y - rect.top) / rect.height) * geometry.baseHeight : geometry.baseHeight / 2
+    x: width > 0 ? ((x - left) / width) * baseWidth : baseWidth / 2,
+    y: height > 0 ? ((y - top) / height) * baseHeight : baseHeight / 2
   };
 }
 

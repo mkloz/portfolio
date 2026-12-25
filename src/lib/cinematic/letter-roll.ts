@@ -9,7 +9,6 @@ const EASE = 'cubic-bezier(0.76, 0, 0.24, 1)';
 const STEP = 'calc(1lh + 0.3em)';
 
 export interface StepOptions {
-  readonly delay?: number;
   /** Between one letter and the next, in milliseconds. */
   readonly stagger?: number;
   readonly duration?: number;
@@ -22,13 +21,13 @@ function stop(letters: readonly HTMLElement[]) {
 /** Letters step up into place from below, one after another; before their turn they wait out of sight. */
 export function stepIn(
   letters: readonly HTMLElement[],
-  { delay = 0, stagger = 34, duration = 700 }: StepOptions = {}
+  { stagger = 34, duration = 700 }: StepOptions = {}
 ): Animation[] {
   stop(letters);
   return letters.map((letter, i) =>
     letter.animate([{ transform: `translateY(${STEP})` }, { transform: 'none' }], {
       duration,
-      delay: delay + i * stagger,
+      delay: i * stagger,
       easing: EASE,
       fill: 'backwards'
     })
@@ -46,9 +45,4 @@ export function stepOut(letters: readonly HTMLElement[], { stagger = 22, duratio
       fill: 'forwards'
     })
   );
-}
-
-/** Shows letters in place at once, as reduced motion needs. */
-export function stepSettle(letters: readonly HTMLElement[]) {
-  stop(letters);
 }

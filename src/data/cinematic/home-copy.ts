@@ -1,14 +1,13 @@
-import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from './home-skills';
+import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from './home-skills.ts';
 
 // Copy from the approved 01-process prototype.
 export const hero = {
   name: 'Mykhailo Kloz',
   role: 'Full-stack engineer  /  Manchester, UK',
-  introduction: ['Instead of a list', 'of what I can do,', "here's one product,", 'built in front of you.'],
   navigation: [
-    ['Projects', '#', 'work'],
+    ['Projects', '#projects', 'work'],
     ['GitHub', 'https://github.com/mkloz'],
-    ['Get in touch', 'mailto:mykhailo.kloz@gmail.com']
+    ['Get in touch', '#contact', 'contact']
   ]
 } as const;
 
@@ -22,11 +21,11 @@ export const footer = {
     ['GitHub ↗', 'https://github.com/mkloz'],
     ['LinkedIn ↗', 'https://www.linkedin.com/in/mkloz'],
     ['Telegram ↗', 'https://mkl0z.t.me'],
-    ['WhatsApp ↗', 'https://wa.me/380994577468']
+    ['WhatsApp ↗', 'https://wa.me/447388232276']
   ],
   navigation: [
-    ['The build', 'process'],
     ['Projects', 'work'],
+    ['The build', 'process'],
     ['Skills', 'skills'],
     ['Back to the top ↑', 'top']
   ],
@@ -44,19 +43,20 @@ export const matchingCopy = {
 } as const;
 
 export const accessibleProcess = {
-  heading: 'The build: Findafew, from a table to a live app',
+  heading: 'The build: Findafew, layer by layer',
   paragraphs: [
     'Data: the core tables (users, interests, user interests, personality assessments, activities, groups, group members, plans, group proposals, pair scores, chats and messages), then the whole schema: 127 tables and 295 relations in PostgreSQL through Prisma.',
-    'Backend: 28 NestJS modules, 287 HTTP routes and a Socket.IO gateway. Matching scores every pair once (54% Big Five traits, 40% shared interests, 6% personality type; up to 1,275 pairs) and a beam search of width 2,048 forms the group.',
-    'Interface: React, Vite, TanStack Router and Query, Zustand and Tailwind, from a wireframe to the Open plans screen as it is in the app.',
-    'Ship: seven checks side by side in GitHub Actions (static checks, contract tests, secret scan, unit, integration and end-to-end tests, build), then deployment to an ARM server on Oracle Cloud; the PWA goes to Cloudflare Pages. 3,116 tests in all.',
-    'Live at findafew.today. The finished screen becomes the first entry of the project reel: Findafew, UEvent, Webster, Chronos, Usof and Citywheels.'
+    'Modules: 28 NestJS modules and a core. Matching, one of them, scores every pair once (54% Big Five traits, 40% shared interests, 6% personality type; up to 1,275 pairs) and a beam search of width 2,048 forms the group.',
+    'API: 287 HTTP routes and a Socket.IO gateway.',
+    'Interface: React, Vite, TanStack Router and Query, Zustand and Tailwind.',
+    'Before it ships: seven checks side by side in GitHub Actions (static checks, contract tests, secret scan, unit, integration and end-to-end tests, build), then deployment to an ARM server on Oracle Cloud; the PWA goes to Cloudflare Pages. 3,116 tests in all.',
+    'It is live at findafew.today.'
   ]
 } as const;
 
 export const reelHeading = ['Selected work', 'Six projects, 2023 to now'] as const;
 
-/** Leads from the projects to the skills: its full stop goes on to throw up the next section's word. */
+/** Leads from the projects to what is behind one of them. */
 export const bridgeLines = [
   "So far you've only seen the screens.",
   'Most of the work is behind them,',

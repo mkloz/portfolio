@@ -9,6 +9,8 @@ import {
   useState
 } from 'react';
 
+import { content } from '@/lib/content';
+
 import { formatPlaybackTime } from './playback';
 
 /** The thumb's width: a range input keeps it whole at both ends, so its middle runs this much short of the track. */
@@ -74,7 +76,7 @@ export function RecordingSeek({
   const point = (share: number, seconds: number) => {
     window.clearTimeout(hideTimer.current);
     if (!root.current || !label.current) return;
-    label.current.textContent = formatPlaybackTime(seconds);
+    content(label.current, formatPlaybackTime(seconds));
     root.current.style.setProperty('--at', String(share));
     root.current.dataset.pointing = '';
   };

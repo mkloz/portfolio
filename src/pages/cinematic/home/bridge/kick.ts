@@ -124,8 +124,7 @@ export function createKick(foot: HTMLElement, words: readonly KickWord[]) {
     },
     /** How much of its way from home the timeline lets it keep. */
     leash: (t: number) =>
-      smoothstep(segmentProgress(t, ...K.bridgeTextIn)) *
-      (1 - smoothstep(segmentProgress(t, K.bridgeTextOut[0], K.bridgeWord[0]))),
+      smoothstep(segmentProgress(t, ...K.bridgeTextIn)) * (1 - smoothstep(segmentProgress(t, ...K.bridgeTextOut))),
     /** It has been drawn here, in client pixels: that is where a click finds it. */
     place(x: number, y: number) {
       drawn = { x, y };

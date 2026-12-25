@@ -64,7 +64,7 @@
   transform-origin: 0 0;
 }
 [data-experience='cinematic'] .cin-loader-color img {
-  filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
+  filter: saturate(0.64) brightness(0.94);
 }
 /* The cards drawn as cloth: one canvas over the row, at the cards' own height. */
 [data-experience='cinematic'] .cin-loader-sheets {

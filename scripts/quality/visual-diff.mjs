@@ -3,8 +3,10 @@
 //   node scripts/quality/visual-diff.mjs <base build folder>
 // The screens and their allowances are in test/visual/screens.pw.ts; differences land in temp/visual/results.
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { rmSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 
 const baseBuild = process.argv[2];
 if (!baseBuild) {
@@ -12,26 +14,30 @@ if (!baseBuild) {
   process.exit(2);
 }
 const BASELINE = 'temp/visual/base';
+const VITE = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url));
 rmSync('temp/visual', { recursive: true, force: true });
 
 const serve = async (outDir, port) => {
+  // Not through npx, which would leave the server running when it is stopped: Vite serves one build of a project at a time.
   const server = spawn(
-    'npx',
-    ['vite', 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', `${port}`, '--strictPort'],
-    {
-      stdio: 'ignore'
-    }
+    process.execPath,
+    [VITE, 'preview', '--outDir', outDir, '--host', '127.0.0.1', '--port', `${port}`, '--strictPort'],
+    { stdio: 'ignore' }
   );
+  const stop = async () => {
+    const gone = once(server, 'exit');
+    if (server.kill()) await gone;
+  };
   const origin = `http://127.0.0.1:${port}`;
   for (let attempt = 0; attempt < 150; attempt++) {
     try {
-      if ((await fetch(origin)).ok) return { origin, stop: () => server.kill() };
+      if ((await fetch(origin)).ok) return { origin, stop };
     } catch {
       // Not listening yet.
     }
     await sleep(200);
   }
-  server.kill();
+  await stop();
   throw new Error(`The preview server for ${outDir} did not start.`);
 };
 
@@ -47,12 +53,12 @@ const screens = (origin, update) =>
 
 const base = await serve(baseBuild, 4180);
 const took = screens(base.origin, true);
-base.stop();
+await base.stop();
 if (took !== 0) {
   console.error('Could not take the base build’s screens.');
   process.exit(1);
 }
 const change = await serve('dist', 4181);
 const compared = screens(change.origin, false);
-change.stop();
+await change.stop();
 process.exit(compared ?? 1);

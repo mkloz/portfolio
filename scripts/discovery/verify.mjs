@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const outputDirectory = path.resolve('dist');
@@ -18,15 +18,31 @@ for (const route of indexableRoutes) {
 
   assert.match(document, /<meta name="description" content="[^"]+" \/>/u, `${route} is missing a description.`);
   assert.ok(document.includes(`<link rel="canonical" href="${canonicalUrl}" />`), `${route} has a wrong canonical.`);
-  assert.ok(document.includes('<meta name="robots" content="index, follow" />'), `${route} must be indexable.`);
+  assert.ok(
+    document.includes('<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />'),
+    `${route} must be indexable.`
+  );
   assert.ok(document.includes('property="og:title"'), `${route} is missing Open Graph metadata.`);
   assert.ok(document.includes('name="twitter:card"'), `${route} is missing Twitter metadata.`);
   assert.ok(document.includes('id="portfolio-structured-data"'), `${route} is missing structured data.`);
   assert.ok(document.includes('data-discovery-fallback'), `${route} is missing non-JavaScript discovery content.`);
 }
 
+for (const { slug, title } of portfolio.projects) {
+  const document = await readOutput(`projects/${slug}.html`);
+  assert.ok(document.includes(`<h1>${title}</h1>`), `/projects/${slug} does not hold its own text.`);
+  assert.ok(
+    document.includes(`${canonicalOrigin}/social/${slug}.jpg`),
+    `/projects/${slug} has no picture for link previews.`
+  );
+  await access(path.join(outputDirectory, `social/${slug}.jpg`));
+}
+
 const contactSuccess = await readOutput('contact/success.html');
 assert.ok(contactSuccess.includes('noindex, nofollow, noarchive'), 'Contact success must be noindex.');
+
+const security = await readOutput('.well-known/security.txt');
+assert.match(security, /^Expires: \d{4}-/mu, 'security.txt does not say until when it holds.');
 
 const notFound = await readOutput('404.html');
 assert.ok(notFound.includes('Page not found'), 'The generated 404 page is missing its title.');

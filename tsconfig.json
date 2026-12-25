@@ -10,7 +10,10 @@
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "isolatedModules": true,
+    "allowJs": true,
+    "verbatimModuleSyntax": true,
+    // Node reads the data files too (vite.config.ts), and only strips their types.
+    "erasableSyntaxOnly": true,
     "noEmit": true,
     "jsx": "react-jsx",
 
@@ -19,6 +22,7 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
 
     "paths": {
       "@/*": ["./src/*"]

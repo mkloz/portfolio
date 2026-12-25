@@ -1,41 +1,33 @@
 import '@/assets/cinematic/fonts/runtime.css';
 import './home.css';
 
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { startTransition, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
-import { cinematicImages } from '@/assets/cinematic/images';
+import { type CinematicImageAsset, cinematicImages } from '@/assets/cinematic/images';
 import { createCursor } from '@/components/motion/cursor';
+import { onLookAgain } from '@/components/motion/look-again';
 import { flyToProject } from '@/components/motion/project-flight';
 import { Pile } from '@/components/space/pile';
 import { createHomePointer, followHomePointer, type HomePointer, placeHomePointer } from '@/components/space/pointer';
 import { airView } from '@/components/space/views';
-import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { bridgeLines } from '@/data/cinematic/home-copy';
-import { projectSlugs } from '@/data/cinematic/home-reel';
+import { projectRows, projectSlugs } from '@/data/cinematic/home-reel';
 import { getProjectSummaryBySlug } from '@/data/project-summaries';
 import { SkipIntroContext } from '@/experience/experience-context';
 import type { CinematicProps } from '@/experience/experience-gate';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
-import {
-  HOME_SCROLL_END,
-  HOME_SCROLL_UNIT,
-  HOME_TIMELINE,
-  homeLogicalTime,
-  homeSceneToScroll,
-  homeScrollToScene,
-  homeScrollUnits,
-  snapReducedHome
-} from '@/lib/cinematic/timeline';
+import { partsAt, restAt, timeAt, unitsAt } from '@/lib/cinematic/score';
+import { HOME_SCROLL_END, HOME_SCROLL_UNIT, HOME_TIMELINE, homeScrollUnits } from '@/lib/cinematic/timeline';
 import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 import { lastProjectIndex } from '@/lib/last-project';
 import { preloadPortfolioRoute } from '@/lib/route-preload';
 
 import { Bridge, type BridgeHandle } from './bridge/bridge';
 import { ChapterNav, type ChapterNavHandle } from './chapter-nav';
-import { chapterTime, reelRowTime } from './chapters';
-import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry, whenIdle } from './dom';
+import { type Chapter, chapterTime, LAYERS_T } from './chapters';
+import { earliest, focusWhenReady, loaderRect, viewportGeometry, whenIdle } from './dom';
 import { useFilmLoop } from './film-loop';
-import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
+import { Footer, type FooterHandle } from './footer/footer';
 import { FloatingCards, type FloatingCardsHandle } from './hero/floating-cards';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
 import {
@@ -47,24 +39,35 @@ import {
 import { Loader, type LoaderHandle } from './loader/loader';
 import { restoreHomeScroll } from './loader/scroll-restore';
 import { useLoaderHandoff } from './loader/use-loader-handoff';
+import { pictureFile } from './pictures/picture-stage';
 import { Process, type ProcessHandle } from './process/process';
 import { READ_AFTER_BUILD, READ_BEFORE_BUILD, READING_IDS } from './reading-order';
+import { reelTimeAt } from './reel/detent';
 import { Reel, type ReelHandle } from './reel/reel';
-import { SceneGuides, type SceneGuidesHandle } from './scene-guides';
 import { Skills, type SkillsHandle } from './skills/skills';
 import { SkillsSummary } from './skills-summary';
-import { SkipLinks, type SkipTarget } from './skip-links';
+import { SkipLinks } from './skip-links';
 import { Space, type SpaceHandle } from './space/space';
 import { useHomeScroll } from './use-home-scroll';
 
-const { work: PROJECTS_T, skills: SKILLS_T, contact: CONTACT_T } = chapterTime;
+/** The sections that an address can open the film at. */
+const OPENS_AT: Readonly<Record<string, number>> = { '#projects': chapterTime.work, '#contact': chapterTime.contact };
 // The hero's own intro plays for this long once the loader hands over.
 const HERO_INTRO_MS = 1600;
 // The pointer inverts what is under it over the hero's name and photo, and from the white drop, through the skills'
-// word, to their ribbons breaking, which light up white under it (logical time). Elsewhere the film is dark and the
+// word, to their ribbons breaking, which light up white under it. Elsewhere the film is dark and the
 // pointer is plain white.
-const INVERT_HERO = HOME_TIMELINE.photoOut[1];
+const INVERT_HERO = HOME_TIMELINE.nameUp[1];
 const INVERT_DROP_TO_RIBBONS = [HOME_TIMELINE.dropGather[0], HOME_TIMELINE.brk[1]] as const;
+
+/** A project's picture as the loader takes it. */
+const rowImage = (row: number): CinematicImageAsset => ({
+  src: pictureFile(projectRows[row].picture, true),
+  width: 960,
+  height: 566,
+  role: 'reel-project',
+  loading: 'lazy'
+});
 
 /** How far the viewer leans with the pointer, in the stage's units: what is far off moves by it. */
 const LEANS = [150, 110] as const;
@@ -80,14 +83,13 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     () =>
       !skipIntro &&
       !reducedMotion &&
-      window.location.hash !== '#projects' &&
+      !(window.location.hash in OPENS_AT) &&
       !document.documentElement.dataset.projectTransition
   );
   // Without the loader the film comes up from black: back from a project, or over from the simple version.
   const [entrance] = useState(!showLoader);
   const pin = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const guides = useRef<SceneGuidesHandle>(null);
   const space = useRef<SpaceHandle>(null);
   const [pile] = useState(() => new Pile());
   const cards = useRef<FloatingCardsHandle>(null);
@@ -101,6 +103,8 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
   const loader = useRef<LoaderHandle>(null);
   const dot = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
+  /** Moves what draws the pointer into a dialog, which is over all the rest, and back out of it. */
+  const standPointer = useRef<((host: HTMLElement | null) => void) | null>(null);
   const geometry = useRef(initialGeometry);
   const pointer = useRef<HomePointer>(createHomePointer());
   const { schedulerRef, wakeRef, reduced, invalidate, getScheduler } = useFilmLoop(reducedMotion);
@@ -112,15 +116,13 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     seek
   } = useHomeScroll({ invalidate, draw: () => drawNow.current() });
 
-  const frameAt = (timing: FrameTiming, targetUnits: number, units: number, covered = false): HomeFrame => {
-    const outer = homeScrollToScene(units);
-    const T = timing.reducedMotion ? snapReducedHome(outer) : outer;
+  const frameAt = (timing: FrameTiming, target: number, units: number, covered = false): HomeFrame => {
+    const [targetUnits, scrollUnits] = timing.reducedMotion ? [restAt(target), restAt(units)] : [target, units];
     return {
       ...timing,
       targetUnits,
-      scrollUnits: units,
-      T,
-      t: homeLogicalTime(T),
+      scrollUnits,
+      t: timeAt(scrollUnits),
       geometry: geometry.current,
       pointer: pointer.current,
       covered
@@ -128,39 +130,31 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
   };
 
   // From the keyboard: go there at once and put focus inside the section, as the skip links do.
-  const sectionFocus: Record<FooterSection | 'contact', () => HTMLElement | null | undefined> = {
+  const sectionFocus: Record<Chapter, () => HTMLElement | null | undefined> = {
     top: () => stage.current?.querySelector<HTMLElement>('.cin-hero-nav a'),
     process: () => process.current?.focusTarget(),
     work: () => reel.current?.link(0),
     skills: () => skills.current?.focusTarget(),
     contact: () => footerRef.current?.talkLink()
   };
-  const jumpTo = (outerTime: number, target: () => HTMLElement | null | undefined) => {
-    jumpScroll(outerTime);
+  const jumpTo = (time: number, target: () => HTMLElement | null | undefined) => {
+    jumpScroll(time);
     focusWhenReady(target);
   };
-  const skipTo: Record<SkipTarget, () => void> = {
-    projects: () => jumpTo(PROJECTS_T, sectionFocus.work),
-    skills: () => jumpTo(SKILLS_T, sectionFocus.skills),
-    contact: () => jumpTo(CONTACT_T, sectionFocus.contact)
-  };
+  /** A link of the film's own to one of its sections. */
+  const goTo = (chapter: Chapter, keyboard: boolean) =>
+    keyboard ? jumpTo(chapterTime[chapter], sectionFocus[chapter]) : jumpScroll(chapterTime[chapter]);
 
   // The reel's pictures as they stand: the loader lands on the one nearest the middle, cropped as the page crops it.
   const reelTargets = (): ReelTarget[] =>
-    Array.from(document.querySelectorAll<HTMLElement>('[data-testid^="cinematic-reel-image-"]'))
+    (reel.current?.pictures() ?? [])
       // Rows waiting off stage are laid out where the focused one is, but hidden: skip them.
-      .filter((element) => element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
-      .map((element) => {
-        const index = Number(element.dataset.testid?.split('-').pop());
-        return {
-          rect: loaderRect(element.getBoundingClientRect(), 0),
-          // The row's own picture, as it shows until it is pointed at.
-          image: cinematicImages.reel[(index - 1) * 2],
-          color: false,
-          focus: [0.5, 0] as const
-        };
-      })
-      .filter((target) => Boolean(target.image));
+      .filter(({ element }) => element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true)
+      .map(({ index, element }) => ({
+        rect: loaderRect(element.getBoundingClientRect(), 0),
+        image: rowImage(index),
+        focus: [0.5, 0]
+      }));
 
   // Where the loader lands, with the hero painted at the given point of its intro.
   const measureDestination = (heroIntro: HeroIntro) => {
@@ -170,7 +164,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     const boxes = hero.current?.measure();
     const scale = geometry.current.scale;
     return resolveLoaderDestination({
-      scene: frame.T,
+      t: frame.t,
       geometry: geometry.current,
       hero: boxes ? { rect: loaderRect(boxes.portrait, 2 * scale), mark: loaderRect(boxes.mark, 0) } : undefined,
       reel: focusedLoaderReelTarget(reelTargets(), innerHeight)
@@ -180,15 +174,17 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     loader,
     showLoader,
     measure: measureDestination,
+    takeRow: (row, now) => cards.current?.open(row, now) ?? false,
     invalidate,
-    onDone: () => setShowLoader(false)
+    // The whole film renders again for it while the hero plays in, so it is done in slices.
+    onDone: () => startTransition(() => setShowLoader(false))
   });
 
   // The film's effect mounts once; through these it reaches the latest loop, scroll spring and loader.
   const sharedLoop = useEffectEvent(() => getScheduler());
   const restSpring = useEffectEvent(() => restScroll());
   const advanceSpring = useEffectEvent((dt: number, rm: boolean, scrollY: number) => advanceScroll(dt, rm, scrollY));
-  const slipTo = useEffectEvent((outerTime: number) => slipScroll(outerTime));
+  const slipTo = useEffectEvent((time: number) => slipScroll(time));
   const startLoader = useEffectEvent(() => handoff.start());
   const paintLoader = useEffectEvent((now: number, rm: boolean) => handoff.paint(now, rm));
   const introNow = useEffectEvent(() => handoff.heroIntro());
@@ -198,15 +194,14 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     const root = document.documentElement;
     root.dataset.experience = 'cinematic';
     const hash = window.location.hash;
-    const projects = initialRow > 0 ? reelRowTime(initialRow) : PROJECTS_T;
-    const destination =
-      hash === '#projects' ? homeSceneToScroll(projects) * HOME_SCROLL_UNIT : hash === '#hero' ? 0 : undefined;
+    const opensAt = hash === '#projects' && initialRow > 0 ? reelTimeAt(initialRow) : OPENS_AT[hash];
+    const destination = opensAt ? unitsAt(opensAt) * HOME_SCROLL_UNIT : hash === '#hero' ? 0 : undefined;
     const releaseScroll = restoreHomeScroll(initialPosition?.top ?? destination, restingHomeScroll);
     restSpring();
     const row = initialPosition?.row ?? (hash === '#projects' && !initialPosition ? initialRow : undefined);
     if (row !== undefined) focusWhenReady(() => reel.current?.link(row));
 
-    const measure = () => {
+    const measure = (faces = false) => {
       geometry.current = viewportGeometry();
       if (pointer.current.on && lastClient.current) {
         placeHomePointer(pointer.current, geometry.current, lastClient.current);
@@ -219,7 +214,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
         stage.current.style.setProperty('--grow', grow.toFixed(4));
       }
       hero.current?.measure();
-      process.current?.measure(geometry.current);
+      process.current?.measure(geometry.current, faces);
       bridge.current?.measure();
       skills.current?.measure(geometry.current);
       invalidate();
@@ -239,16 +234,21 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
         skills.current?.outline() ??
         null,
       hintAt: (x, y) => process.current?.hint(x, y) ?? null,
-      // The hero's floating pictures and the Findafew band open a page; a skill under the pointer grows the drop.
+      // The hero's floating pictures open a page; a skill under the pointer grows the drop.
       answers: (x, y, target) =>
-        cards.current?.opens(x, y, target) || reel.current?.bandAt(x, y, target)
-          ? 'Open'
-          : !!skills.current?.hovering(),
+        cards.current?.opens(x, y, target) ? 'Open' : (process.current?.says() ?? !!skills.current?.hovering()),
       // A floating picture turns and drifts, so its glass is drawn on it (hero/cards-gl.ts).
       gives: (x, y, target) =>
         cards.current?.opens(x, y, target) ? 'glass' : reading && !target?.closest('[data-hover]') && 'reading'
     });
+    const pointerHome = dot.current?.parentElement;
+    standPointer.current = (host) => {
+      const to = host ?? pointerHome;
+      if (to) pointerCursor.stand(to);
+      invalidate();
+    };
     let reading = false;
+    const drawnPicture = (picture: string) => cards.current?.draws(picture) ?? false;
     let filmMoving = false;
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
@@ -269,17 +269,25 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
           rm ? 0 : pointer.current.smoothed.y * LEANS[1]
         )
       );
-      const heroMoving = hero.current?.paint(frame, introNow(), nameCovered) ?? false;
-      const cardsDemand = cards.current?.paint(frame, introNow());
-      const reelPaint = reel.current?.paint(frame, pile, finePointer.matches);
-      // From the middle of a project's part of the scroll the way to the next one is always the same.
-      if (reelPaint?.centre != null) slipTo(reelRowTime(reelPaint.centre));
-      guides.current?.paint(frame, hero.current?.cardSnapshot());
-      const processDemand = process.current?.paint(frame, pile, reelPaint?.process);
-      const bridgeMoving = bridge.current?.paint(frame, reelPaint?.lastColor);
-      const skillsDemand = skills.current?.paint(frame);
-      const footerMoving = footerRef.current?.paint(frame);
-      const menuMoving = chaptersRef.current?.paint(frame);
+      const parts = partsAt(frame.scrollUnits);
+      /** The frame as a part sees it, at the time it plays. */
+      const at = (t: number): HomeFrame => ({ ...frame, t });
+      const heroMoving = hero.current?.paint(at(parts.hero), introNow(), nameCovered) ?? false;
+      const reelPaint = reel.current?.paint(at(parts.reel), pile, finePointer.matches, drawnPicture);
+      const bridgeMoving = bridge.current?.paint(at(parts.bridge), parts);
+      const cardsDemand = cards.current?.paint(at(parts.hero), introNow(), {
+        flight: parts.cards,
+        list: parts.cards > 0 ? (reelPaint?.list ?? null) : null
+      });
+      const processDemand = process.current?.paint(at(parts.app), pile, {
+        parts,
+        stack: at(parts.stack),
+        from: bridge.current?.leaving(),
+        word: bridge.current?.word() ?? null
+      });
+      const skillsDemand = skills.current?.paint(at(parts.skills));
+      footerRef.current?.paint(at(parts.skills));
+      chaptersRef.current?.paint(frame, process.current?.playing() ?? null);
       const spaceDemand = space.current?.paint(frame);
       reading = frame.t >= HOME_TIMELINE.bridgeTextIn[0] && frame.t < HOME_TIMELINE.bridgeTextOut[1];
       pointerCursor.invert(
@@ -300,16 +308,18 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
         pointerMoving ||
         ringMoving ||
         heroMoving ||
-        bridgeMoving ||
-        menuMoving ||
-        footerMoving;
+        bridgeMoving;
+      // From the middle of a project's part of the scroll the way to the next one is always the same. Last, as the browser
+      // lays the page out to scroll it.
+      if (reelPaint?.centre != null) slipTo(reelTimeAt(reelPaint.centre));
       return earliest(busy ? 'active' : undefined, cardsDemand, processDemand, skillsDemand, spaceDemand);
     };
     drawNow.current = () => {
       draw({ now: performance.now(), dt: 0, reducedMotion: reduced.current });
     };
-    const registration = loop.register(draw, null);
+    const registration = loop.register(draw);
     wakeRef.current = registration.invalidate;
+    const forgetLooks = onLookAgain(registration.invalidate);
 
     const onPointerMove = (event: PointerEvent) => {
       lastClient.current = { x: event.clientX, y: event.clientY };
@@ -335,53 +345,51 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       if (document.hidden) onPointerLeave();
       loop.setVisible(!document.hidden);
     };
-    window.addEventListener('blur', onPointerLeave);
-    window.addEventListener('scroll', invalidate, { passive: true });
-    window.addEventListener('resize', measure);
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
-    window.addEventListener('pointercancel', onPointerUp, { passive: true });
-    root.addEventListener('pointerleave', onPointerLeave);
-    document.addEventListener('visibilitychange', onVisibility);
+    const listening = new AbortController();
+    const listens = { passive: true, signal: listening.signal };
+    window.addEventListener('blur', onPointerLeave, listens);
+    window.addEventListener('scroll', invalidate, listens);
+    window.addEventListener('resize', () => measure(), listens);
+    window.addEventListener('pointermove', onPointerMove, listens);
+    window.addEventListener('pointerdown', onPointerDown, listens);
+    window.addEventListener('pointerup', onPointerUp, listens);
+    window.addEventListener('pointercancel', onPointerUp, listens);
+    root.addEventListener('pointerleave', onPointerLeave, listens);
+    document.addEventListener('visibilitychange', onVisibility, listens);
     let live = true;
     void document.fonts?.ready.then(() => {
       if (!live) return;
-      measure();
+      measure(true);
       remeasureLoader();
     });
 
     return () => {
       live = false;
       wakeRef.current = undefined;
+      standPointer.current = null;
+      forgetLooks();
       registration.dispose();
       loop.dispose();
       schedulerRef.current = null;
       cancelAssets?.();
       releaseScroll();
-      window.removeEventListener('scroll', invalidate);
-      window.removeEventListener('resize', measure);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
+      listening.abort();
       pointerCursor.dispose();
-      window.removeEventListener('blur', onPointerLeave);
-      root.removeEventListener('pointerleave', onPointerLeave);
-      document.removeEventListener('visibilitychange', onVisibility);
       delete root.dataset.experience;
     };
   }, [initialPosition, initialRow, invalidate, pile, reduced, schedulerRef, wakeRef]);
 
-  // What the film would otherwise work out on the first frame of a section (the matching's search, the portrait's
-  // letters) is worked out once the hero has played in and the page is idle, so reaching the section drops no frame.
+  // What the film would otherwise work out on the first frame of a section (the matching's search, the reel's wave, the
+  // portrait's letters) is worked out once the hero has played in and the page is idle, so reaching the section drops
+  // no frame.
   useEffect(() => {
     if (showLoader) return;
-    return whenIdle([() => process.current?.prepare(), () => skills.current?.prepare()], HERO_INTRO_MS);
+    const ahead = [process, skills, footerRef].map((section) => () => section.current?.prepare());
+    return whenIdle(ahead, HERO_INTRO_MS);
   }, [showLoader]);
 
   // The picture that was clicked becomes the way in: it grows over the film, and the project's page is behind it.
-  const openProject = (slug: string, row?: number, shown?: HTMLImageElement | null) => {
+  const openProject = (slug: string, row?: number, shown?: HTMLImageElement | null, from?: Element | null) => {
     const navigate = () => onOpenProject(slug, row);
     const project = getProjectSummaryBySlug(slug);
     if (reducedMotion || !project) {
@@ -390,13 +398,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     }
     void preloadPortfolioRoute(`/projects/${slug}`);
     void import('@/components/motion/motion-layer');
-    // The first row shows the finished build, live, in place of a picture.
-    const build = row === FEATURED_PROJECT.reelRow ? stage.current?.querySelector('.proc-pUI') : null;
-    const picture = build
-      ? { frame: build }
-      : shown
-        ? { frame: shown, image: shown }
-        : reel.current?.picture(row ?? -1);
+    const picture = from ? { frame: from } : shown ? { frame: shown, image: shown } : reel.current?.picture(row ?? -1);
     void flyToProject({
       project,
       picture,
@@ -404,12 +406,11 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       navigate
     });
   };
-  const openFeatured = () => openProject(FEATURED_PROJECT.slug, FEATURED_PROJECT.reelRow);
   const glide: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
 
   return (
     <div data-experience="cinematic" className="cin-home" data-entrance={entrance || undefined}>
-      {!showLoader && <SkipLinks onSkip={(target) => skipTo[target]()} />}
+      {!showLoader && <SkipLinks onSkip={(chapter) => goTo(chapter, true)} />}
       {/* Screen readers meet the sections in the film's order; see reading-order.ts. */}
       <div aria-owns={READ_BEFORE_BUILD} />
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
@@ -420,46 +421,52 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
           invalidate={invalidate}
           onOpenProject={(slug, image) => openProject(slug, undefined, image)}
         />
-        <SceneGuides ref={guides} />
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
           <Process
             ref={process}
             invalidate={invalidate}
-            onSelectFindafew={() =>
-              reel.current?.current() === FEATURED_PROJECT.reelRow
-                ? openFeatured()
-                : reel.current?.seek(FEATURED_PROJECT.reelRow)
-            }
+            onSelectFindafew={() => openProject('findafew', undefined, null, stage.current?.querySelector('.proc-pUI'))}
           />
           <div aria-owns={READ_AFTER_BUILD} />
-          <Reel ref={reel} onSeek={(T) => seek(T, glide)} onOpenProject={openProject} invalidate={invalidate} />
+          <Reel ref={reel} onSeek={(t) => seek(t, glide)} onOpenProject={openProject} invalidate={invalidate} />
           <Hero
             ref={hero}
-            onProjects={(keyboard) => (keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : jumpScroll(PROJECTS_T))}
+            onJump={goTo}
             covered={(x, y, target) => cards.current?.opens(x, y, target) ?? false}
             onSpelled={() => cards.current?.gather()}
+            onStand={(host) => standPointer.current?.(host)}
             invalidate={invalidate}
           />
           <Footer
             ref={footerRef}
-            onSeek={(T, section) => (section ? jumpTo(T, sectionFocus[section]) : jumpScroll(T))}
+            onSeek={(t, section) => (section ? jumpTo(t, sectionFocus[section]) : jumpScroll(t))}
+            onPlay={(layer) => {
+              jumpScroll(LAYERS_T);
+              process.current?.play(layer, true);
+            }}
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
             onLeave={onLeave}
           />
         </div>
-        <Bridge ref={bridge} onOpenProject={(slug, image) => openProject(slug, undefined, image)} />
+        <Bridge
+          ref={bridge}
+          onOpenProject={(slug, image) => openProject(slug, undefined, image)}
+          invalidate={invalidate}
+        />
         <p id={READING_IDS.bridge} className="cin-sr">
           {bridgeLines.join(' ')}
         </p>
-        <Skills ref={skills} onSeek={(T) => seek(T, 'auto')} invalidate={invalidate} />
+        <Skills ref={skills} onSeek={(t) => seek(t, 'auto')} invalidate={invalidate} />
         <ChapterNav
           ref={chaptersRef}
-          onSeek={(T, smooth) => seek(T, smooth ? 'smooth' : 'auto')}
-          invalidate={invalidate}
-          onJump={(key, keyboard) =>
-            keyboard ? jumpTo(chapterTime[key], sectionFocus[key]) : jumpScroll(chapterTime[key])
-          }
+          onPlay={(layer) => {
+            seek(LAYERS_T, glide);
+            process.current?.play(layer);
+          }}
+          onJump={goTo}
         />
+      </div>
+      <div className="cin-home-film" aria-hidden="true">
         <div className="cin-home-grain" style={{ backgroundImage: `url(${cinematicImages.grain.src})` }} />
       </div>
       <div ref={dot} className="cin-cursor-dot" aria-hidden="true" />
@@ -468,14 +475,10 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       {showLoader && (
         <Loader
           ref={loader}
-          offerSwitch
           destination={handoff.destination}
+          onOpen={(row, now) => handoff.open(row, now)}
           onLand={(landed, now) => handoff.land(landed, now)}
-          onOpening={(landed, scale) => scaleFrom(pin.current, landed.rect, scale)}
-          onSettle={() => {
-            scaleFrom(pin.current, null, 1);
-            handoff.settle();
-          }}
+          onSettle={() => handoff.settle()}
         />
       )}
     </div>

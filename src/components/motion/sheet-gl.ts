@@ -5,16 +5,19 @@
  * surface and not a warp. A sheet at rest is drawn flat and matches the picture the page shows.
  */
 
+import { clamp, smoothstep } from '@/lib/cinematic/easing';
+import { createProgram } from '@/lib/cinematic/gl';
+
 const COLUMNS = 24;
 const ROWS = 32;
 
-const VERTEX = `#version 300 es
-precision highp float;
-in vec2 aUv;
+const VERTEX = `
+layout(location = 0) in vec2 aUv;
 uniform vec4 uRect;
 uniform vec2 uView;
 uniform vec4 uCloth;
-uniform vec3 uReveal;
+// how far it bows as it slides out, and which way
+uniform vec2 uReveal;
 out vec2 vUv;
 out vec3 vNormal;
 const float PI = 3.14159265;
@@ -23,8 +26,8 @@ const float PI = 3.14159265;
 vec3 sheet(vec2 p) {
   vec3 rest = vec3((p.x - 0.5) * uRect.z, (p.y - 0.5) * uRect.w, 0.0);
   // Sliding out: the middle of its height runs ahead, sideways.
-  float bend = uReveal.y * sin(p.y * PI);
-  rest.x += uReveal.z * bend * uRect.z * 0.14;
+  float bend = uReveal.x * sin(p.y * PI);
+  rest.x += uReveal.y * bend * uRect.z * 0.14;
   rest.z = bend * uRect.z * 0.06;
   // In flight: a billow forward along the path, widest in the middle, and a ripple along the trailing half.
   if (uCloth.z >= 0.0001) {
@@ -48,7 +51,7 @@ void main() {
   vUv = aUv;
   vNormal = vec3(0.0, 0.0, 1.0);
   vec3 q = sheet(aUv);
-  if (max(uReveal.y, uCloth.z) >= 0.0001) {
+  if (max(uReveal.x, uCloth.z) >= 0.0001) {
     vec3 dx = sheet(aUv + vec2(0.001, 0.0)) - q;
     vec3 dy = sheet(aUv + vec2(0.0, 0.001)) - q;
     vNormal = normalize(cross(dx, dy));
@@ -57,30 +60,24 @@ void main() {
   gl_Position = vec4(pixel.x / uView.x * 2.0 - 1.0, 1.0 - pixel.y / uView.y * 2.0, 0.0, 1.0);
 }`;
 
-const FRAGMENT = `#version 300 es
-precision highp float;
+const FRAGMENT = `
 in vec2 vUv;
 in vec3 vNormal;
 uniform sampler2D uTexture;
 uniform vec4 uCrop;
 uniform vec4 uRect;
 uniform vec4 uBack;
-uniform vec4 uLook;
+// 0 grey, 1 a muted colour
+uniform float uTone;
 uniform vec4 uOpen;
-uniform vec4 uCloth;
-uniform vec3 uReveal;
 uniform float uMedia;
 uniform vec2 uApart;
 uniform float uOpacity;
 out vec4 outColor;
 
-vec3 reelTone(vec3 c) {
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, 0.64);
-  c = (c - 0.5) * 1.08 + 0.5;
-  c *= 0.94;
-  vec3 sepia = vec3(dot(c, vec3(0.393, 0.769, 0.189)), dot(c, vec3(0.349, 0.686, 0.168)), dot(c, vec3(0.272, 0.534, 0.131)));
-  return mix(c, sepia, 0.1);
+// The same as the pictures that float round the name begin with (floating-cards.tsx), and as loader.css has it.
+vec3 muted(vec3 c) {
+  return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.64) * 0.94;
 }
 
 void main() {
@@ -112,13 +109,8 @@ void main() {
   }
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec3 grey = vec3((l - 0.5) * 1.04 + 0.5);
-  // uLook: x tone (0 grey, 1 the reel's colour, 2 untouched), y picture opacity, z outline.
-  vec3 toned = uLook.x < 0.5 ? grey : uLook.x < 1.5 ? reelTone(c) : c;
-  float shown = picture.a * uLook.y;
-  vec3 rgb = mix(uBack.rgb, toned, shown);
-  float alpha = max(uBack.a, shown);
-  float edge = min(min(pixel.x, uRect.z - pixel.x), min(pixel.y, uRect.w - pixel.y));
-  rgb = mix(rgb, vec3(1.0), 0.11 * uLook.z * (1.0 - step(1.0, edge)));
+  vec3 rgb = mix(uBack.rgb, uTone < 0.5 ? grey : muted(c), picture.a);
+  float alpha = max(uBack.a, picture.a);
 
   // Light from the upper left: a flat sheet stays as it was, folds turn towards or away from it.
   vec3 normal = normalize(vNormal);
@@ -146,12 +138,10 @@ export interface Sheet {
   readonly bend: number;
   readonly phase: number;
   readonly opacity: number;
-  /** 0 grey, 1 the reel's muted colour, 2 untouched. */
-  readonly tone: 0 | 1 | 2;
-  readonly pictureOpacity?: number;
+  /** 0 grey, 1 a muted colour. */
+  readonly tone: 0 | 1;
   /** Behind the picture: colour 0..1 and its opacity. */
   readonly back?: readonly [number, number, number, number];
-  readonly outline?: number;
   /** Opening from the middle: share open, and whether across (0) or down (1). */
   readonly open?: number;
   readonly openDown?: boolean;
@@ -167,37 +157,10 @@ export interface Sheet {
 
 export interface SheetRenderer {
   readonly canvas: HTMLCanvasElement;
-  /** Whether this picture can be drawn now, uploading it if it has just arrived. */
+  /** Whether this picture can be drawn now, uploading it if it has just arrived. Never, where the shaders fail. */
   ready(image: HTMLImageElement): boolean;
   draw(sheets: readonly Sheet[], width: number, height: number): void;
   dispose(): void;
-}
-
-const UNIFORMS = [
-  'uRect',
-  'uView',
-  'uCloth',
-  'uReveal',
-  'uTexture',
-  'uCrop',
-  'uBack',
-  'uLook',
-  'uOpen',
-  'uMedia',
-  'uApart',
-  'uOpacity'
-] as const;
-
-function compile(gl: WebGL2RenderingContext, type: number, source: string) {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
 }
 
 /** A renderer on a new canvas, or null where WebGL 2 is not available. */
@@ -205,16 +168,18 @@ export function createSheetRenderer(): SheetRenderer | null {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: true, alpha: true });
   if (!gl) return null;
-  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
-  const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  gl.deleteShader(vertex);
-  gl.deleteShader(fragment);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  const program = createProgram(gl, VERTEX, FRAGMENT);
+  const { at } = program;
+  let broken = false;
+  const linked = () => {
+    if (broken) return false;
+    try {
+      return program.ready();
+    } catch {
+      broken = true;
+      return false;
+    }
+  };
 
   // One grid, 24 by 32 cells, drawn as triangles and shared by every sheet.
   const points: number[] = [];
@@ -232,21 +197,17 @@ export function createSheetRenderer(): SheetRenderer | null {
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, pointBuffer);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
-  const location = gl.getAttribLocation(program, 'aUv');
-  gl.enableVertexAttribArray(location);
-  gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
   gl.bindVertexArray(null);
 
-  const uniforms = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<
-    (typeof UNIFORMS)[number],
-    WebGLUniformLocation | null
-  >;
   const textures = new Map<HTMLImageElement, { texture: WebGLTexture; src: string }>();
   let pixelRatio = 1;
 
   const ready = (image: HTMLImageElement) => {
+    if (!linked()) return false;
     const known = textures.get(image);
     if (known && known.src === image.currentSrc) return true;
     if (!image.complete || !image.naturalWidth) return false;
@@ -280,27 +241,27 @@ export function createSheetRenderer(): SheetRenderer | null {
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (!sheets.length) return;
-      gl.useProgram(program);
+      program.begin();
       gl.bindVertexArray(vao);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.uniform2f(uniforms.uView, width, height);
-      gl.uniform1i(uniforms.uTexture, 0);
+      gl.uniform2f(at('uView'), width, height);
+      gl.uniform1i(at('uTexture'), 0);
       gl.activeTexture(gl.TEXTURE0);
       for (const sheet of sheets) {
         const texture = textures.get(sheet.image)?.texture;
         if (!texture || sheet.opacity <= 0) continue;
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.uniform4f(uniforms.uRect, sheet.x, sheet.y, sheet.width, sheet.height);
-        gl.uniform4f(uniforms.uCloth, sheet.flow[0], sheet.flow[1], sheet.bend, sheet.phase);
-        gl.uniform3f(uniforms.uReveal, 0, sheet.curve ?? 0, sheet.direction ?? 0);
-        gl.uniform4f(uniforms.uCrop, ...sheet.crop);
-        gl.uniform4f(uniforms.uBack, ...(sheet.back ?? ([0, 0, 0, 0] as const)));
-        gl.uniform4f(uniforms.uLook, sheet.tone, sheet.pictureOpacity ?? 1, sheet.outline ?? 0, 0);
-        gl.uniform4f(uniforms.uOpen, sheet.open ?? 1, sheet.openDown ? 1 : 0, sheet.radius ?? 0, 0);
-        gl.uniform1f(uniforms.uMedia, sheet.media ?? 1);
-        gl.uniform2f(uniforms.uApart, ...(sheet.apart ?? ([0, 0] as const)));
-        gl.uniform1f(uniforms.uOpacity, sheet.opacity);
+        gl.uniform4f(at('uRect'), sheet.x, sheet.y, sheet.width, sheet.height);
+        gl.uniform4f(at('uCloth'), sheet.flow[0], sheet.flow[1], sheet.bend, sheet.phase);
+        gl.uniform2f(at('uReveal'), sheet.curve ?? 0, sheet.direction ?? 0);
+        gl.uniform4f(at('uCrop'), ...sheet.crop);
+        gl.uniform4f(at('uBack'), ...(sheet.back ?? ([0, 0, 0, 0] as const)));
+        gl.uniform1f(at('uTone'), sheet.tone);
+        gl.uniform4f(at('uOpen'), sheet.open ?? 1, sheet.openDown ? 1 : 0, sheet.radius ?? 0, 0);
+        gl.uniform1f(at('uMedia'), sheet.media ?? 1);
+        gl.uniform2f(at('uApart'), ...(sheet.apart ?? ([0, 0] as const)));
+        gl.uniform1f(at('uOpacity'), sheet.opacity);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       }
       gl.bindVertexArray(null);
@@ -311,7 +272,6 @@ export function createSheetRenderer(): SheetRenderer | null {
       gl.deleteBuffer(pointBuffer);
       gl.deleteBuffer(indexBuffer);
       gl.deleteVertexArray(vao);
-      gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       canvas.remove();
     }
@@ -336,8 +296,7 @@ export function flightCloth(
   const distance = Math.hypot(dx, dy);
   if (distance <= 0.001 || progress <= 0 || progress >= 1)
     return { flow: [0, 1], bend: 0, phase: progress * RIPPLE_TURN };
-  const settle = Math.min(1, Math.max(0, (eased - 0.8) / 0.2));
-  const bend =
-    Math.sin(Math.PI * progress) ** 2 * (1 - settle * settle * (3 - 2 * settle)) * Math.min(1, distance / height);
+  const settle = smoothstep(clamp((eased - 0.8) / 0.2));
+  const bend = Math.sin(Math.PI * progress) ** 2 * (1 - settle) * Math.min(1, distance / height);
   return { flow: [dx / distance, dy / distance], bend, phase: progress * RIPPLE_TURN };
 }

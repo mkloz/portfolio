@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { createAnimationScheduler } from '@/lib/cinematic/scheduler';
+import { browserDriver, createAnimationScheduler } from '@/lib/cinematic/scheduler';
 
 export type FilmScheduler = ReturnType<typeof createAnimationScheduler>;
 
@@ -21,15 +21,9 @@ export function useFilmLoop(reducedMotion: boolean) {
     schedulerRef.current?.setReducedMotion(reducedMotion);
   }, [reducedMotion]);
   const getScheduler = () =>
-    (schedulerRef.current ??= createAnimationScheduler(
-      {
-        now: () => performance.now(),
-        requestFrame: (callback) => window.requestAnimationFrame(callback),
-        cancelFrame: (handle) => window.cancelAnimationFrame(handle),
-        setTimer: (callback, delay) => window.setTimeout(callback, delay),
-        clearTimer: (handle) => window.clearTimeout(handle)
-      },
-      { reducedMotion: reduced.current, visible: !document.hidden }
-    ));
+    (schedulerRef.current ??= createAnimationScheduler(browserDriver, {
+      reducedMotion: reduced.current,
+      visible: !document.hidden
+    }));
   return { schedulerRef, wakeRef, reduced, invalidate, getScheduler };
 }

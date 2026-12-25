@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { projectDetails, projectNumbers } from '@/data/cinematic/findafew';
 import { accessibleProcess, accessibleSkills, matchingCopy } from '@/data/cinematic/home-copy';
-import { matchingFormula, pipelineGates, processActs } from '@/data/cinematic/home-process';
-import { projectRows } from '@/data/cinematic/home-reel';
+import { layers, matchingFormula, pipelineGates } from '@/data/cinematic/home-process';
 import { schema } from '@/data/cinematic/home-schema';
 import { skillGroups } from '@/data/cinematic/home-skills';
+import { ALL_TESTS } from '@/pages/cinematic/home/process/test-counts';
 
 // Screen readers get text in place of the canvases and drawings; these keep that text to what is drawn.
 const summary = accessibleProcess.paragraphs.join(' ');
@@ -13,8 +12,8 @@ const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'
 const plural = (word: string) => (word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`);
 
 describe('the summary of the build names what the section draws', () => {
-  test('every act on the ruler', () => {
-    for (const [act] of processActs) expect(summary).toContain(act);
+  test('every layer', () => {
+    for (const [layer] of layers) expect(summary).toContain(`${layer}:`);
   });
 
   test('every core table of the data act', () => {
@@ -29,13 +28,12 @@ describe('the summary of the build names what the section draws', () => {
     }
   });
 
-  test('the counts the schema and the Findafew page draw', () => {
+  test('the counts that the build draws', () => {
     expect(summary).toContain(`${schema.nodes.length} tables`);
-    expect(summary).toContain(`${schema.mods.length} NestJS modules`);
-    const routes = projectNumbers.find(([, caption]) => caption === 'HTTP routes');
-    expect(summary).toContain(`${routes?.[0]} HTTP routes`);
-    const tests = projectDetails.findafew.facts.find(([term]) => term === 'Tests');
-    expect(summary).toContain(`${tests?.[1]} tests`);
+    // The core stands among the modules and is not one.
+    expect(summary).toContain(`${schema.use.length - 1} NestJS modules`);
+    expect(summary).toContain(`${schema.use.reduce((sum, [, routes]) => sum + routes, 0)} HTTP routes`);
+    expect(summary).toContain(`${ALL_TESTS.toLocaleString('en-GB')} tests`);
     expect(summary).toContain(`width ${matchingCopy.beamWidth}`);
   });
 
@@ -55,11 +53,6 @@ describe('the summary of the build names what the section draws', () => {
           .replace(/ tests$/, '')
       );
     }
-  });
-
-  test('the reel that follows, in order', () => {
-    const titles = projectRows.map(([title]) => title);
-    expect(summary).toContain(`${titles.slice(0, -1).join(', ')} and ${titles[titles.length - 1]}`);
   });
 });
 

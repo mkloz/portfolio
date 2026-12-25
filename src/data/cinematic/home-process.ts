@@ -1,18 +1,15 @@
 // Values from the approved 01-process prototype. Tuple order is preserved.
 
-export const processActs = [
-  ['Data', 1.02, 2.9],
-  ['Backend', 2.9, 4.6],
-  ['Interface', 4.6, 6.12],
-  ['Ship', 6.12, 7.64],
-  ['Live', 7.64, 8.18]
+/** The layers of the build from the lowest up, each with a fact. */
+export const layers = [
+  ['Data', '127 tables'],
+  ['Modules', '28 + core'],
+  ['API', '287 routes'],
+  ['Interface', 'phone and desktop']
 ] as const;
 
-export const interfaceConnections = [
-  [436, 89, 'explore'],
-  [370, 401, 'plans'],
-  [20, 170, 'chat']
-] as const;
+/** The modules that the interface calls while it stands over them. */
+export const interfaceCalls = ['explore', 'plans', 'chat'] as const;
 
 export const matchingFormula = 'score = round(54·traits + 40·interests + 6·type)' as const;
 

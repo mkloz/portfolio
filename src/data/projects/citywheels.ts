@@ -1,11 +1,10 @@
-import { technologies } from '../technologies';
-import { type Project, summaryOf } from './project';
+import { technologies } from '../technologies.ts';
+import { type Project, summaryOf } from './project.ts';
 
 export const citywheelsProject: Project = {
   ...summaryOf('citywheels'),
   status: 'Completed',
   website: 'https://citywheels.mkloz.com',
-  image: '/project-media/citywheels/hero.webp',
 
   highlights: [
     { title: 'Catalogue', description: "Browse by category, search, and filter by price, rating or what's on sale." },
@@ -62,7 +61,6 @@ export const citywheelsProject: Project = {
 
   developmentJourney: [
     {
-      id: 'design',
       title: 'The design',
       duration: 'Jul 2023',
       technologies: ['Figma', 'Database design'],
@@ -79,7 +77,6 @@ export const citywheelsProject: Project = {
       achievements: ['Designs of the main shopping pages, and a set of shared components']
     },
     {
-      id: 'backend',
       title: 'The API',
       duration: 'Jul 2023 to 2024',
       technologies: ['NestJS', 'Prisma', 'MySQL', 'JWT', 'Google OAuth', 'Jest'],
@@ -102,7 +99,6 @@ export const citywheelsProject: Project = {
       ]
     },
     {
-      id: 'frontend',
       title: 'The shop',
       duration: 'Jul to Aug 2024',
       technologies: ['Next.js', 'React', 'Tailwind CSS', 'shadcn/ui', 'React Hook Form', 'Zod'],
@@ -120,7 +116,6 @@ export const citywheelsProject: Project = {
       ]
     },
     {
-      id: 'deployment',
       title: 'Deployment',
       duration: '2023 to 2024',
       technologies: ['GitHub Actions', 'Docker', 'Nginx', 'PM2'],

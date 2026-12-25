@@ -1,6 +1,6 @@
 /**
  * What the film's sections put into the space behind them (space-gl.ts), written anew for each frame: sheets of paper,
- * blocks with round corners, and lines, in the order they are drawn, each seen through a camera.
+ * and blocks with round corners, in the order they are drawn, each seen through a camera.
  */
 
 import { createStir } from '@/lib/cinematic/stir';
@@ -8,13 +8,14 @@ import { createStir } from '@/lib/cinematic/stir';
 /** A camera: from a place, with `z` toward the viewer, to the window. Column by column, as the graphics card reads it. */
 export type Matrix = Float32Array;
 
-/** How many numbers describe one sheet, one block and one line; the writers below fill them in this order. */
+/** How many numbers describe one sheet and one block; the writers below fill them in this order. */
 const SHEET = 21;
 const BLOCK = 16;
-const LINE = 12;
 export const SHEETS_MOST = 1200;
-export const BLOCKS_MOST = 380;
-export const LINES_MOST = 16;
+export const BLOCKS_MOST = 480;
+/** So many pictures are kept, each as a square of so many pixels, whatever its shape. */
+export const PICTURES_MOST = 6;
+export const PICTURE_SIDE = 512;
 
 /** What is drawn on a sheet. */
 const PLAIN = 0;
@@ -68,17 +69,6 @@ export interface Block {
   readonly ink?: number;
   readonly print?: number;
 }
-export interface Line {
-  readonly from: readonly [number, number, number];
-  readonly to: readonly [number, number, number];
-  /** In the window's pixels. */
-  readonly width: number;
-  readonly alpha: number;
-  /** How much of it is drawn, from its start; how far its dashes have run, in pixels. */
-  readonly drawn: number;
-  readonly run: number;
-}
-
 /** A ring of words round the viewer, far behind the middle and near at the sides. */
 export interface Ring {
   readonly view: Matrix;
@@ -95,7 +85,7 @@ export type Light = readonly [number, number, number];
 /** It is over the viewer's left shoulder. */
 export const LIGHT: Light = [-0.42, -0.5, 0.76];
 
-export type PileKind = 'sheets' | 'blocks' | 'lines';
+export type PileKind = 'sheets' | 'blocks';
 
 /** A list of instances for the graphics card, written anew for each frame. */
 export interface Batch {
@@ -118,8 +108,7 @@ interface Run {
 export class Pile {
   readonly sheets = batch(SHEET, SHEETS_MOST);
   readonly blocks = batch(BLOCK, BLOCKS_MOST);
-  readonly lines = batch(LINE, LINES_MOST);
-  /** What to draw, in order: a run of sheets, blocks or lines, and the camera they are seen through. */
+  /** What to draw, in order: a run of sheets or of blocks, and the camera they are seen through. */
   readonly runs: Run[] = [];
   /** What is put down from now on is seen through this, in this light. */
   view: Matrix = new Float32Array(16);
@@ -144,7 +133,7 @@ export class Pile {
 
   /** A new frame, seen like this. */
   open(air: Matrix) {
-    this.sheets.count = this.blocks.count = this.lines.count = this.runs.length = 0;
+    this.sheets.count = this.blocks.count = this.runs.length = 0;
     this.ring = null;
     this.specks = { count: 0, shown: 0 };
     this.view = this.air = air;
@@ -159,58 +148,56 @@ export class Pile {
     const { data, count } = this.sheets;
     if (count >= SHEETS_MOST || sheet.alpha <= 0.003) return;
     const { x, y, z, width, height, corner, pitch = 0, yaw = 0, roll = 0 } = sheet;
-    const [sp, cp, sy, cy, sr, cr] = [
-      Math.sin(pitch),
-      Math.cos(pitch),
-      Math.sin(yaw),
-      Math.cos(yaw),
-      Math.sin(roll),
-      Math.cos(roll)
-    ];
     const [w, h] = [width / 2, height / 2];
-    data.set(
-      [
-        x,
-        y,
-        z,
-        // Across and down it, each half as long as it is.
-        (cr * cy + sr * sy * sp) * w,
-        sr * cp * w,
-        (-cr * sy + sr * cy * sp) * w,
-        (-sr * cy + cr * sy * sp) * h,
-        cr * cp * h,
-        (sr * sy + cr * cy * sp) * h,
-        w,
-        h,
-        Math.min(corner, w, h),
-        sheet.soft ?? 0,
-        sheet.tone,
-        sheet.alpha,
-        sheet.kind ?? PLAIN,
-        sheet.curl ?? 0,
-        sheet.lit ?? 0,
-        sheet.a ?? 0,
-        sheet.b ?? 0,
-        sheet.c ?? 0
-      ],
-      count * SHEET
-    );
+    const sp = Math.sin(pitch);
+    const cp = Math.cos(pitch);
+    const sy = Math.sin(yaw);
+    const cy = Math.cos(yaw);
+    const sr = Math.sin(roll);
+    const cr = Math.cos(roll);
+    // Straight into the list: there are hundreds of these in a frame.
+    let at = count * SHEET;
+    data[at++] = x;
+    data[at++] = y;
+    data[at++] = z;
+    // Across and down it, each half as long as it is.
+    data[at++] = (cr * cy + sr * sy * sp) * w;
+    data[at++] = sr * cp * w;
+    data[at++] = (-cr * sy + sr * cy * sp) * w;
+    data[at++] = (-sr * cy + cr * sy * sp) * h;
+    data[at++] = cr * cp * h;
+    data[at++] = (sr * sy + cr * cy * sp) * h;
+    data[at++] = w;
+    data[at++] = h;
+    data[at++] = Math.min(corner, w, h);
+    data[at++] = sheet.soft ?? 0;
+    data[at++] = sheet.tone;
+    data[at++] = sheet.alpha;
+    data[at++] = sheet.kind ?? PLAIN;
+    data[at++] = sheet.curl ?? 0;
+    data[at++] = sheet.lit ?? 0;
+    data[at++] = sheet.a ?? 0;
+    data[at++] = sheet.b ?? 0;
+    data[at] = sheet.c ?? 0;
     this.run('sheets', this.sheets.count++);
   }
   block(block: Block) {
     const { data, count } = this.blocks;
     if (count >= BLOCKS_MOST || block.alpha <= 0.003) return;
-    const { x, y, z, width, height, corner, tall, bevel, tone, alpha, label = -1, ink = 0, print = 1 } = block;
-    data.set(
-      [x, y, z, tall, width / 2, height / 2, corner, bevel, tone, alpha, label, ink, print, 0, 0, 0],
-      count * BLOCK
-    );
+    let at = count * BLOCK;
+    data[at++] = block.x;
+    data[at++] = block.y;
+    data[at++] = block.z;
+    data[at++] = block.tall;
+    data[at++] = block.width / 2;
+    data[at++] = block.height / 2;
+    data[at++] = block.corner;
+    data[at++] = block.bevel;
+    data[at++] = block.tone;
+    data[at++] = block.alpha;
+    data[at++] = block.label ?? -1;
+    data[at++] = block.ink ?? 0;
+    data[at] = block.print ?? 1;
     this.run('blocks', this.blocks.count++);
-  }
-  line({ from, to, width, alpha, drawn, run }: Line) {
-    const { data, count } = this.lines;
-    if (count >= LINES_MOST || alpha <= 0.003 || drawn <= 0) return;
-    data.set([...from, ...to, width, alpha, drawn, run, 0, 0], count * LINE);
-    this.run('lines', this.lines.count++);
   }
 }

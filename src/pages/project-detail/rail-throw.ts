@@ -22,36 +22,33 @@ export function driveRail(wrap: HTMLElement, reverse: boolean, onThrow: () => vo
   let resting = false;
   let held: { id: number; x: number; from: number; moved: boolean; trail: { x: number; time: number }[] } | null = null;
 
-  const animation = () => rail?.getAnimations()[0];
-  /** One round is half the rail, which holds its tools twice. */
-  const round = () => {
-    const duration = Number(animation()?.effect?.getTiming().duration) || 1;
-    return { duration, length: (rail?.scrollWidth ?? 0) / 2 };
-  };
-  const pace = () => {
-    const { duration, length } = round();
-    return (way * length * 1000) / duration;
-  };
+  /** The rail's animation in hand. One round of it is half the rail, which holds its tools twice. */
+  let run: Animation | undefined;
+  let length = 0;
+  let duration = 1;
+  /** The rail's own pace, in pixels per second. */
+  let pace = 0;
+
   const shift = (pixels: number) => {
-    const run = animation();
-    const { duration, length } = round();
     if (!run || !length) return;
     const time = Number(run.currentTime ?? 0) + (way * pixels * duration) / length;
     run.currentTime = ((time % duration) + duration) % duration;
   };
   /** From here on the rail runs by hand, from the speed it had. */
   const take = () => {
-    const run = animation();
+    run = rail?.getAnimations()[0];
     if (!run || !rail) return false;
+    length = rail.scrollWidth / 2;
+    duration = Number(run.effect?.getTiming().duration) || 1;
+    pace = (way * length * 1000) / duration;
     if (!rail.hasAttribute('data-thrown')) {
-      speed = pace() * run.playbackRate * (run.playState === 'running' ? 1 : 0);
+      speed = pace * run.playbackRate * (run.playState === 'running' ? 1 : 0);
       rail.setAttribute('data-thrown', '');
       run.pause();
     }
     return true;
   };
   const giveBack = () => {
-    const run = animation();
     if (!run || !rail) return;
     run.playbackRate = 1;
     run.play();
@@ -62,9 +59,8 @@ export function driveRail(wrap: HTMLElement, reverse: boolean, onThrow: () => vo
     frame = 0;
     const dt = previous ? Math.min(0.05, (now - previous) / 1000) : 1 / 60;
     previous = now;
-    const own = pace();
-    const target = resting ? 0 : own;
-    const rate = Math.abs(speed) > Math.abs(own) * 1.6 ? FRICTION : EASE;
+    const target = resting ? 0 : pace;
+    const rate = Math.abs(speed) > Math.abs(pace) * 1.6 ? FRICTION : EASE;
     speed += (target - speed) * (1 - Math.exp(-dt * rate));
     shift(speed * dt);
     if (Math.abs(target - speed) > 1.5) wake();

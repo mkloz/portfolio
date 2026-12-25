@@ -1,12 +1,8 @@
 import { schema } from '@/data/cinematic/home-schema';
 import type { Point } from '@/lib/cinematic/types';
 
-import { REEL_IMAGE_HEIGHT, REEL_IMAGE_WIDTH } from '../reel/geometry';
-
 export const WINDOW_WIDTH = 1040;
 export const WINDOW_HEIGHT = 600;
-/** What each side of the window loses when it becomes a picture on the reel. */
-export const REEL_CROP = (WINDOW_WIDTH - (REEL_IMAGE_WIDTH * WINDOW_HEIGHT) / REEL_IMAGE_HEIGHT) / 2;
 export const WINDOW_LEFT = 200;
 export const WINDOW_TOP = 150;
 export const WINDOW_CX = WINDOW_WIDTH / 2;

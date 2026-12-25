@@ -15,13 +15,12 @@ import { RecordingPlayer } from './recording-player';
 interface ProjectDemoSectionProps {
   project: Project;
   demos: Demo[];
-  fallbackPoster: string;
 }
 
 // Place the widest capture first, then keep the other screens in descending size.
 const deviceOrder = ['desktop', 'laptop', 'tablet', 'mobile'];
 
-export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDemoSectionProps) => {
+export const ProjectDemoSection = ({ project, demos }: ProjectDemoSectionProps) => {
   const motion = useContext(MotionContext);
   const [selected, setSelected] = useState<Demo | null>(null);
   const recordings = [...demos].sort((a, b) => deviceOrder.indexOf(a.device) - deviceOrder.indexOf(b.device));
@@ -44,7 +43,7 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
 
         <div className="recording-strip" data-count={recordings.length}>
           {recordings.map((demo) => {
-            const src = demo.preview ?? fallbackPoster;
+            const src = demo.preview ?? project.image;
             return (
               <button
                 type="button"
@@ -89,7 +88,7 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
           title={project.title}
           demo={selected}
           demos={recordings}
-          fallbackPoster={fallbackPoster}
+          fallbackPoster={project.image}
           onSelect={setSelected}
           onClose={() => setSelected(null)}
         />

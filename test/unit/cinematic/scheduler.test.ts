@@ -48,23 +48,25 @@ function fakeClock() {
 }
 
 describe('cinematic animation scheduler', () => {
-  it('coalesces registration and invalidation into one frame with the latest cached inputs', () => {
+  it('coalesces registration and invalidation into one frame', () => {
     const clock = fakeClock();
     const scheduler = createAnimationScheduler(clock.driver);
     const draws: [number, number, string][] = [];
-    const draw = ({ now, dt }: FrameTiming, label: string) => {
-      draws.push([now, dt, label]);
-    };
-    const home = scheduler.register<string>(draw, 'home old');
-    scheduler.register(draw, 'project');
-    home.setInputs('home new');
+    const draw =
+      (label: string) =>
+      ({ now, dt }: FrameTiming) => {
+        draws.push([now, dt, label]);
+      };
+    const home = scheduler.register(draw('home'));
+    scheduler.register(draw('project'));
+    home.invalidate();
     scheduler.invalidate();
     scheduler.invalidate();
 
     expect(clock.frames.size).toBe(1);
     clock.drawAt(16);
     expect(draws).toEqual([
-      [16, 0, 'home new'],
+      [16, 0, 'home'],
       [16, 0, 'project']
     ]);
     expect(clock.frames.size).toBe(0);
@@ -72,7 +74,7 @@ describe('cinematic animation scheduler', () => {
 
     home.invalidate();
     clock.drawAt(816);
-    expect(draws.slice(2)).toEqual([[816, 0, 'home new']]);
+    expect(draws.slice(2)).toEqual([[816, 0, 'home']]);
   });
 
   it('shares continuous frames and never lets a sparse wake redraw an idle participant', () => {
@@ -83,11 +85,11 @@ describe('cinematic animation scheduler', () => {
     scheduler.register(({ dt }) => {
       deltas.push(dt);
       if (deltas.length < 3) return 'active';
-    }, undefined);
+    });
     scheduler.register(({ now }) => {
       grainTimes.push(now);
       return now + 71;
-    }, undefined);
+    });
 
     clock.drawAt(16);
     expect(clock.frames.size).toBe(1);
@@ -108,26 +110,30 @@ describe('cinematic animation scheduler', () => {
     expect(clock.timers.size).toBe(0);
   });
 
-  it('replaces the earliest deadline when input wakes or removes a sparse participant', () => {
+  it('replaces the earliest deadline when a sparse participant wakes or is removed', () => {
     const clock = fakeClock();
     const scheduler = createAnimationScheduler(clock.driver);
     const draws: string[] = [];
-    const draw = (_: FrameTiming, input: { name: string; due: number }) => {
-      draws.push(input.name);
-      return input.due;
-    };
-    const slow = scheduler.register(draw, { name: 'slow', due: 500 });
-    const fast = scheduler.register(draw, { name: 'fast', due: 100 });
+    let due = 500;
+    const slow = scheduler.register(() => {
+      draws.push('slow');
+      return due;
+    });
+    const fast = scheduler.register(() => {
+      draws.push('fast');
+      return 100;
+    });
     clock.drawAt(16);
     expect([...clock.timers.values()].map((timer) => timer.due)).toEqual([100]);
     fast.dispose();
     expect([...clock.timers.values()].map((timer) => timer.due)).toEqual([500]);
 
-    slow.setInputs({ name: 'new input', due: 200 });
+    due = 200;
+    slow.invalidate();
     expect(clock.timers.size).toBe(0);
     expect(clock.frames.size).toBe(1);
     clock.drawAt(32);
-    expect(draws).toEqual(['slow', 'fast', 'new input']);
+    expect(draws).toEqual(['slow', 'fast', 'slow']);
     expect([...clock.timers.values()].map((timer) => timer.due)).toEqual([200]);
   });
 
@@ -136,14 +142,15 @@ describe('cinematic animation scheduler', () => {
     const scheduler = createAnimationScheduler(clock.driver);
     const home: FrameTiming[] = [];
     const grain: FrameTiming[] = [];
-    const registration = scheduler.register((timing, active: boolean) => {
+    let active = true;
+    const registration = scheduler.register((timing) => {
       home.push(timing);
       if (active) return 'active';
-    }, true);
+    });
     scheduler.register((timing) => {
       grain.push(timing);
       return timing.now + 100;
-    }, undefined);
+    });
 
     clock.drawAt(16);
     clock.drawAt(32);
@@ -151,7 +158,8 @@ describe('cinematic animation scheduler', () => {
     scheduler.setVisible(false);
     expect(clock.frames.size).toBe(0);
     expect(clock.timers.size).toBe(0);
-    registration.setInputs(false);
+    active = false;
+    registration.invalidate();
     clock.advanceTo(5000);
     expect(home.map(({ dt }) => dt)).toEqual([0, 0.016]);
 
@@ -175,7 +183,7 @@ describe('cinematic animation scheduler', () => {
     const preferences: boolean[] = [];
     scheduler.register(({ reducedMotion }) => {
       preferences.push(reducedMotion);
-    }, undefined);
+    });
     expect(clock.frames.size).toBe(0);
     scheduler.setVisible(true);
     clock.drawAt(16);
@@ -192,15 +200,17 @@ describe('cinematic animation scheduler', () => {
     const clock = fakeClock();
     const scheduler = createAnimationScheduler(clock.driver);
     const preferences: [string, boolean][] = [];
-    const first = scheduler.register(({ reducedMotion }, requestReduction: boolean) => {
+    let reduce = false;
+    const first = scheduler.register(({ reducedMotion }) => {
       preferences.push(['first', reducedMotion]);
-      if (requestReduction) scheduler.setReducedMotion(true);
-    }, false);
+      if (reduce) scheduler.setReducedMotion(true);
+    });
     scheduler.register(({ reducedMotion }) => {
       preferences.push(['second', reducedMotion]);
-    }, undefined);
+    });
     clock.drawAt(16);
-    first.setInputs(true);
+    reduce = true;
+    first.invalidate();
     clock.drawAt(32);
     clock.drawAt(48);
     expect(preferences).toEqual([
@@ -217,21 +227,20 @@ describe('cinematic animation scheduler', () => {
     const clock = fakeClock();
     const scheduler = createAnimationScheduler(clock.driver);
     const draws: string[] = [];
-    const home = scheduler.register((_, current: string) => {
-      draws.push(current);
-      if (current === 'home') {
-        scheduler.register(() => {
-          draws.push('project');
-        }, undefined);
-        home.setInputs('home after invalidation');
-      }
-    }, 'home');
+    const home = scheduler.register(() => {
+      draws.push('home');
+      if (draws.length > 1) return;
+      scheduler.register(() => {
+        draws.push('project');
+      });
+      home.invalidate();
+    });
 
     clock.drawAt(16);
     expect(draws).toEqual(['home']);
     expect(clock.frames.size).toBe(1);
     clock.drawAt(32);
-    expect(draws).toEqual(['home', 'home after invalidation', 'project']);
+    expect(draws).toEqual(['home', 'home', 'project']);
     expect(clock.frames.size).toBe(0);
   });
 
@@ -242,7 +251,7 @@ describe('cinematic animation scheduler', () => {
     const old = first.register(({ now }) => {
       draws.push('first');
       return now + 100;
-    }, undefined);
+    });
     clock.drawAt(16);
     const staleTimer = [...clock.timers.values()][0].callback;
     first.dispose();
@@ -252,7 +261,7 @@ describe('cinematic animation scheduler', () => {
     const second = createAnimationScheduler(clock.driver);
     const current = second.register(() => {
       draws.push('second');
-    }, undefined);
+    });
     staleTimer();
     old.invalidate();
     old.dispose();
@@ -273,7 +282,7 @@ describe('cinematic animation scheduler', () => {
     scheduler.register(({ now }) => {
       drawn.push(now);
       return driftDemand(now);
-    }, undefined);
+    });
     // Frames land on the screen's refreshes; the drift's wake falls between two of them.
     const refresh = 1000 / 60;
     for (let i = 1; i <= 8; i++) {

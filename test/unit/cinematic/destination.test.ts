@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { beatAt, unitsAt } from '@/lib/cinematic/score';
 import { createViewport, fitStage } from '@/lib/cinematic/stage';
-import { HOME_SCROLL_UNIT, HOME_TIMELINE, homeExternalTime, homeSceneToScroll } from '@/lib/cinematic/timeline';
+import { HOME_SCROLL_UNIT, HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import {
   focusedLoaderReelTarget,
   resolveLoaderDestination,
@@ -13,80 +14,58 @@ const geometry = fitStage(createViewport(1920, 1080));
 const elementRect = { x: 710, y: 790, width: 113, height: 139, radius: 2.4 };
 
 describe('loader destinations', () => {
-  it('uses the measured tilted hero portrait and MK at the opening threshold', () => {
+  it('uses the measured portrait and mark while the hero stands', () => {
     const mark = { ...elementRect, y: 729, height: 50, radius: 0 };
-    expect(resolveLoaderDestination({ scene: 0.299, geometry, hero: { rect: elementRect, mark } })).toEqual({
+    expect(resolveLoaderDestination({ t: 0.299, geometry, hero: { rect: elementRect, mark } })).toEqual({
       kind: 'hero',
       rect: elementRect,
       mark,
       image: cinematicImages.heroPortrait
     });
-    const build = resolveLoaderDestination({ scene: 0.3, geometry });
-    expect(build.kind).toBe('process');
-    expect(build.rect).toEqual({ x: 960, y: 540, width: 1248, height: 720, radius: 16.8 });
+    expect(resolveLoaderDestination({ t: 0.3, geometry }).kind).toBe('scene');
   });
 
-  it('flies to the nearest measurable reel row using the row color choice', () => {
-    const hidden = { rect: { ...elementRect, width: 3, y: 540 }, image: cinematicImages.reel[0], color: false };
-    const far = { rect: elementRect, image: cinematicImages.reel[2], color: false };
-    const near = { rect: { ...elementRect, y: 535 }, image: cinematicImages.reel[1], color: true };
+  it('flies to the project nearest the middle', () => {
+    const image = cinematicImages.heroPortrait;
+    const hidden = { rect: { ...elementRect, width: 3, y: 540 }, image };
+    const far = { rect: elementRect, image };
+    const near = { rect: { ...elementRect, y: 535 }, image };
     const reel = focusedLoaderReelTarget([hidden, far, near], geometry.viewport.height);
-    expect(resolveLoaderDestination({ scene: 9, geometry, reel })).toEqual({ kind: 'reel', ...near });
-    expect(resolveLoaderDestination({ scene: 9, geometry })).toMatchObject({
-      kind: 'reel',
-      rect: { x: 960, y: 540 },
-      soft: true
-    });
+    expect(resolveLoaderDestination({ t: 9, geometry, reel })).toEqual({ kind: 'reel', ...near });
+    expect(resolveLoaderDestination({ t: 9, geometry }).kind).toBe('scene');
   });
 
-  it('uses the centered skills window until the warped gather deadline', () => {
-    const skills = resolveLoaderDestination({ scene: 11.6, geometry });
-    expect(skills).toMatchObject({
-      kind: 'skills',
-      rect: { x: 960, y: 540, width: 180, radius: 4.8 }
-    });
-    expect(skills.rect.height).toBeCloseTo(220.8);
-    expect(resolveLoaderDestination({ scene: 16.699, geometry }).kind).toBe('skills');
-    expect(resolveLoaderDestination({ scene: 16.7, geometry }).kind).toBe('footer');
+  it('lets its picture go in the middle of a scene without one', () => {
+    for (const t of [2.55, 3.25, 4.43, 12.3, 14.8])
+      expect(
+        resolveLoaderDestination({ t, geometry, reel: { rect: elementRect, image: cinematicImages.grain } })
+      ).toEqual(
+        expect.objectContaining({ kind: 'scene', rect: expect.objectContaining({ x: 960, y: 540, width: 180 }) })
+      );
   });
 
-  it('uses the footer cutout dimensions and center at the bottom of the stage', () => {
-    expect(resolveLoaderDestination({ scene: 17.35, geometry, footerPortrait: { width: 550, height: 590 } })).toEqual({
+  it('stands the footer cutout on the foot of the stage', () => {
+    expect(resolveLoaderDestination({ t: 16.9, geometry })).toEqual({
       kind: 'footer',
-      rect: { x: 960, y: 726, width: 660, height: 708, radius: 0 },
+      rect: { x: 960, y: 720, width: 666, height: 720, radius: 0 },
       image: cinematicImages.footerPortrait
-    });
-  });
-
-  it('lets a direct project mark take precedence over every restored home scene', () => {
-    expect(resolveLoaderDestination({ scene: 17.35, geometry, projectMark: elementRect })).toEqual({
-      kind: 'findafew',
-      rect: { ...elementRect, radius: 8 },
-      image: cinematicImages.findafewLoader
     });
   });
 });
 
 describe('restoring the home scroll', () => {
-  const scrollAt = (logical: number) => homeSceneToScroll(homeExternalTime(logical)) * HOME_SCROLL_UNIT;
-  const lastProject = Math.round(scrollAt(HOME_TIMELINE.dropGather[0]));
-  const skills = Math.round(homeSceneToScroll(15.3) * HOME_SCROLL_UNIT);
+  const scrollAt = (t: number) => Math.round(unitsAt(t) * HOME_SCROLL_UNIT);
 
-  it('keeps every place outside the bridge from the projects to the skills', () => {
-    for (const y of [0, 2400, 14000, 18000, lastProject, 24640, 27840, 32140]) expect(restingHomeScroll(y)).toBe(y);
+  it('keeps every place where something stands', () => {
+    const names = ['top', 'work', 'read', 'arrive', 'layers', 'match', 'word', 'skills'];
+    for (const y of names.map((name) => Math.round((beatAt(name) + 0.1) * 1000))) expect(restingHomeScroll(y)).toBe(y);
   });
 
-  it('moves a place inside the bridge to the section on the nearer side of the full stop’s way', () => {
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.dropFall[0]))).toBe(lastProject);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeStrip[0] + 0.2))).toBe(lastProject);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeWord[0]))).toBe(skills);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeWord[1]))).toBe(skills);
-  });
-
-  it('moves a place where the footer portrait turns into the photo to where it has', () => {
-    const formed = Math.round(scrollAt(HOME_TIMELINE.toPhoto[1]));
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.toPhoto[0] + 0.1))).toBe(formed);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.toPhoto[1] - 0.01))).toBe(formed);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.gather[1]))).toBe(scrollAt(HOME_TIMELINE.gather[1]));
+  it('moves a place in the middle of a transition to what stands beside it', () => {
+    const { dropFall, bridgeSplash, gather, toPhoto } = HOME_TIMELINE;
+    for (const t of [dropFall[0], bridgeSplash[1]]) expect(restingHomeScroll(scrollAt(t))).toBe(scrollAt(11.23));
+    expect(restingHomeScroll((beatAt('turns') + 0.4) * 1000)).toBe(scrollAt(4.43));
+    expect(restingHomeScroll(scrollAt(toPhoto[0] + 0.1))).toBe(scrollAt(toPhoto[1]));
+    expect(restingHomeScroll(scrollAt(gather[1]) - 1)).toBe(scrollAt(gather[1]) - 1);
   });
 });

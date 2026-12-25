@@ -11,15 +11,17 @@ import {
   useState
 } from 'react';
 
+import { GithubMark } from '@/components/icons/github-mark';
 import type { Pile } from '@/components/space/pile';
 import { deploymentSteps, frontendTestCounts, pipelineCommands, pipelineGates } from '@/data/cinematic/home-process';
 import { clamp, easeInOutCubic, easeOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
+import { content } from '@/lib/content';
 import { hintWanted, learnHint } from '@/lib/hints';
 import { findSecret } from '@/lib/secrets';
 
-import { all, attribute, content, opacity, required, style } from '../frame-dom';
+import { all, attribute, opacity, required, style } from '../frame-dom';
 import { createOdometer } from '../odometer';
 import { PartName } from './part-name';
 import { nameLetters, riseName } from './rise-name';
@@ -61,6 +63,9 @@ const LANES = [
   GATES_Y[0] + ((pipelineGates.length - 1) * GATE_STEP + GATE_HEIGHT) / 2,
   GATES_Y[1] + ((frontendTestCounts.length - 1) * GATE_STEP + GATE_HEIGHT) / 2
 ] as const;
+/** When the two pushes come, and when the checks are over and it deploys: a press on their cards plays from there. */
+const PUSHED = K.ship0;
+const DEPLOYS = 6.92;
 const DEPLOY_HEIGHT = 228;
 const REPO_HEIGHT = 60;
 const gates = pipelineGates.map(([name, duration], i) => {
@@ -185,17 +190,6 @@ function Status() {
   );
 }
 
-function GithubLogo() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
-      />
-    </svg>
-  );
-}
-
 function statusNodes(root: ParentNode) {
   return {
     arc: required<SVGPathElement>(root, '.arc'),
@@ -232,6 +226,8 @@ function cacheShip(root: HTMLDivElement, tests: HTMLDivElement, behind: HTMLDivE
   return {
     lines,
     cards,
+    /** The pipeline was out of sight in the last frame. */
+    away: false,
     /** How far each card has come in this frame; a connection shows no more than its fainter end. */
     reveal: cards.map(() => 0),
     triggerCards,
@@ -289,6 +285,8 @@ function relink(from: number, since: readonly number[]) {
 export interface ShipHandle {
   /** Paints the pipeline; true while a connection is still catching up with the scroll. */
   paint(frame: HomeFrame, pile: Pile): boolean;
+  /** Measure the links ahead of time, while the page is idle. */
+  prepare(): void;
 }
 
 /** What waits is dark, what runs is grey, and what has passed is a white key, as a module is. */
@@ -315,12 +313,15 @@ interface ShipProps {
   readonly invalidate: () => void;
   /** What of it is behind the window (ShipBehind). */
   readonly behind: RefObject<HTMLDivElement | null>;
+  /** Something in it is to run again, from this moment of the build. */
+  readonly onAgain: (from: number) => void;
 }
 
-export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate, behind }, ref) {
+export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate, behind, onAgain }, ref) {
   const root = useRef<HTMLDivElement>(null);
   const tests = useRef<HTMLDivElement>(null);
   const dom = useRef<ReturnType<typeof cacheShip> | null>(null);
+  /** Points along each link, for its dot. */
   const curves = useRef<DOMPoint[][]>([]);
   const drawn = useRef(links.map(() => 0));
   /** When each check was broken. */
@@ -332,13 +333,13 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
   useLayoutEffect(() => {
     if (!root.current || !tests.current || !behind.current) return;
     dom.current = cacheShip(root.current, tests.current, behind.current);
-    curves.current = dom.current.paths.map(measureLink);
     return () => {
       dom.current = null;
       curves.current = [];
     };
   }, [behind]);
 
+  const curveOf = (path: SVGPathElement, link: number) => (curves.current[link] ??= measureLink(path));
   /** The card shakes its head. */
   const shake = (card: Element) =>
     card.animate(
@@ -368,6 +369,9 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
   useImperativeHandle(
     ref,
     () => ({
+      prepare() {
+        dom.current?.paths.forEach(curveOf);
+      },
       paint({ t, now, dt, reducedMotion }, pile) {
         const view = dom.current;
         if (!view) return false;
@@ -383,21 +387,25 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
         /** What stands after the checks waits for the one broken last. */
         const backSince = Math.min(...since.slice(0, gates.length));
         const frontSince = Math.min(...since.slice(gates.length));
-        view.cards.forEach((card, i) => {
-          const input = segmentProgress(t, 6.16 + i * 0.01, 6.26 + i * 0.01);
-          view.reveal[i] = input;
-          const waiting =
-            i === DEPLOY_CARD
-              ? WAITING * waitingFor(backSince)
-              : i === CLOUD_CARD
-                ? WAITING * waitingFor(frontSince)
-                : 0;
-          opacity(card, input * panel * (1 - waiting));
-          style(card, 'pointerEvents', input * panel > 0.6 ? 'auto' : 'none');
-          style(card, 'transform', 'translateY(' + ((1 - easeOutCubic(input)) * 12).toFixed(1) + 'px)');
-        });
-        for (const svg of view.lines) opacity(svg, easeInOutCubic(segmentProgress(t, ...K.shipIn)) * panel);
         const shown = t >= K.shipIn[0] && panel > 0;
+        // Out of sight they are written once, as a jump away skips their way out.
+        if (shown || !view.away) {
+          view.cards.forEach((card, i) => {
+            const input = segmentProgress(t, 6.16 + i * 0.01, 6.26 + i * 0.01);
+            view.reveal[i] = input;
+            const waiting =
+              i === DEPLOY_CARD
+                ? WAITING * waitingFor(backSince)
+                : i === CLOUD_CARD
+                  ? WAITING * waitingFor(frontSince)
+                  : 0;
+            opacity(card, input * panel * (1 - waiting));
+            style(card, 'pointerEvents', input * panel > 0.6 ? 'auto' : 'none');
+            style(card, 'transform', 'translateY(' + ((1 - easeOutCubic(input)) * 12).toFixed(1) + 'px)');
+          });
+          for (const svg of view.lines) opacity(svg, easeInOutCubic(segmentProgress(t, ...K.shipIn)) * panel);
+        }
+        view.away = !shown;
         // Out of sight the connections take their place at once; in sight they draw at most this fast.
         const step = shown && !reducedMotion ? dt / LINK_DRAW_SECONDS : 1;
         let drawing = false;
@@ -483,7 +491,7 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
           if (!moving) return;
           const position = progress * LINK_SAMPLES;
           const sample = Math.floor(position);
-          const [before, after] = [curves.current[i][sample], curves.current[i][sample + 1]];
+          const [before, after] = curveOf(view.paths[i], i).slice(sample, sample + 2);
           attribute(dot, 'cx', lerp(before.x, after.x, position - sample).toFixed(1));
           attribute(dot, 'cy', lerp(before.y, after.y, position - sample).toFixed(1));
         });
@@ -500,7 +508,7 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
   return (
     <>
       <div className="proc-ship" ref={root} role="group" aria-label="Pipeline checks" onKeyDown={moveStop}>
-        <div className="proc-report" role="status" />
+        <div className="proc-report cin-sr" role="status" />
         <div className="proc-tests" ref={tests} aria-hidden="true">
           <PartName>Ship</PartName>
           <span className="proc-tnum">0</span> <span className="proc-tlab">tests passed</span>
@@ -511,8 +519,10 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
             className="sc trig repo-trigger"
             key={kind}
             aria-hidden="true"
+            data-cursor="Push again"
+            onClick={() => onAgain(PUSHED)}
             style={{ left: 48, top: LANES[i] - REPO_HEIGHT / 2, width: 180, height: REPO_HEIGHT }}>
-            <GithubLogo />
+            <GithubMark />
             <b>findafew-{kind}</b>
             <span data-behind="private">
               <i>push to main</i>
@@ -538,6 +548,8 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
         <div
           className="sc dep"
           aria-hidden="true"
+          data-cursor="Deploy again"
+          onClick={() => onAgain(DEPLOYS)}
           style={{ left: 592, top: LANES[0] - DEPLOY_HEIGHT / 2, width: 250, height: DEPLOY_HEIGHT }}>
           <Status />
           <b>Deploy production</b>
@@ -570,6 +582,8 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
         <div
           className="sc trig cloud-deploy"
           aria-hidden="true"
+          data-cursor="Deploy again"
+          onClick={() => onAgain(DEPLOYS)}
           style={{ left: 592, top: LANES[1] - REPO_HEIGHT / 2, width: 250, height: REPO_HEIGHT }}>
           <svg
             width={16}

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { learnHint } from '@/lib/hints';
+import { reducedMotion } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
 import { driveRail } from './rail-throw';
@@ -32,14 +33,14 @@ export const ProjectSignalRail = ({
   });
 
   useEffect(() => {
-    if (!wrap.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!wrap.current || reducedMotion()) return;
     return driveRail(wrap.current, reverse, () => thrown());
   }, [reverse]);
 
   return (
     <div
       ref={wrap}
-      className="signal-rail-wrap tool-rail border-b border-rule-soft text-foreground"
+      className="tool-rail border-b border-rule-soft text-foreground"
       role="group"
       aria-label={`${label}: ${items.map((item) => item.label).join(', ')}`}
       tabIndex={0}
@@ -65,10 +66,7 @@ export const ProjectSignalRail = ({
         {[0, 1].map((copy) => (
           <span key={copy} className="flex shrink-0 items-center gap-7 pr-7">
             {items.map((item) => (
-              <span
-                key={`${copy}-${item.label}`}
-                className="tool-rail-item flex items-center gap-7"
-                data-lit={item.group === lit}>
+              <span key={`${copy}-${item.label}`} className="flex items-center gap-7" data-lit={item.group === lit}>
                 <span
                   className="tool-rail-name"
                   data-tool={item.label}

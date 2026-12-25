@@ -6,13 +6,15 @@ import { Link } from '@/components/common/link';
 import { RollText } from '@/components/motion/roll-text';
 import { ME } from '@/data/me';
 import { MotionContext } from '@/experience/experience-context';
+import { isPlainClick } from '@/lib/plain-click';
 import { cn } from '@/lib/utils';
 import { dipToBlack } from '@/lib/view-transition';
 
 const MENU = [
   ['Projects', '/#projects'],
   ['GitHub', ME.social.github],
-  ['Get in touch', `mailto:${ME.email}`]
+  // Where the address, the phone and the rest are: a link to the address alone does nothing without a mail program.
+  ['Get in touch', '/#contact']
 ] as const;
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
@@ -56,8 +58,7 @@ function BackLink() {
     <Link
       to="/#projects"
       onClick={(event) => {
-        const { button, metaKey, ctrlKey, shiftKey, altKey } = event;
-        if (!(window.history.state?.idx > 0) || button || metaKey || ctrlKey || shiftKey || altKey) return;
+        if (!(window.history.state?.idx > 0) || !isPlainClick(event)) return;
         event.preventDefault();
         if (!motion) {
           navigate(-1);
@@ -84,21 +85,21 @@ function BackLink() {
   );
 }
 
-/** The top of every page but home: the name, which leads home, and the menu, over one line in the page's columns. */
+/** The top of every page but home: the way back, or the name, which leads home; and the menu, over one line in the
+ * page's columns. */
 export function PageHeader({ back = false }: { back?: boolean }) {
   return (
-    <header
-      data-reach
-      className="page-header flex min-h-16 items-center justify-between gap-6 border-b border-rule md:min-h-20">
-      <div className="flex items-center gap-3 sm:gap-7 md:gap-9">
-        {back && <BackLink />}
+    <header data-reach className="flex min-h-16 items-center justify-between gap-6 border-b border-rule md:min-h-20">
+      {back ? (
+        <BackLink />
+      ) : (
         <Link
           to="/#hero"
           aria-label={`${ME.name}, home`}
           className="flex min-h-11 items-center whitespace-nowrap font-display text-xl uppercase leading-none tracking-[0.01em] md:text-[1.625rem]">
           <RollText text={ME.name} hover />
         </Link>
-      </div>
+      )}
       <SiteMenu />
     </header>
   );

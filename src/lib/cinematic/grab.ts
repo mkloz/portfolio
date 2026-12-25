@@ -77,21 +77,17 @@ export function onGrab<Held>({ take, move, drop, press, end }: Hands<Held>): () 
   const keep = (event: Event) => {
     if (held) event.preventDefault();
   };
-  window.addEventListener('pointerdown', onDown);
-  window.addEventListener('pointermove', onMove, { passive: true });
-  window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onStop);
-  window.addEventListener('blur', onStop);
-  window.addEventListener('mousedown', keep);
-  window.addEventListener('dragstart', keep);
+  const listening = new AbortController();
+  const { signal } = listening;
+  window.addEventListener('pointerdown', onDown, { signal });
+  window.addEventListener('pointermove', onMove, { passive: true, signal });
+  window.addEventListener('pointerup', onUp, { signal });
+  window.addEventListener('pointercancel', onStop, { signal });
+  window.addEventListener('blur', onStop, { signal });
+  window.addEventListener('mousedown', keep, { signal });
+  window.addEventListener('dragstart', keep, { signal });
   return () => {
     onStop();
-    window.removeEventListener('pointerdown', onDown);
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onUp);
-    window.removeEventListener('pointercancel', onStop);
-    window.removeEventListener('blur', onStop);
-    window.removeEventListener('mousedown', keep);
-    window.removeEventListener('dragstart', keep);
+    listening.abort();
   };
 }

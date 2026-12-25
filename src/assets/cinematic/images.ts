@@ -1,5 +1,4 @@
-type CinematicAssetRole =
-  'hero-portrait' | 'footer-portrait' | 'grain' | 'findafew-card' | 'reel-project' | 'findafew-loader';
+type CinematicAssetRole = 'hero-portrait' | 'footer-portrait' | 'grain' | 'findafew-card' | 'reel-project';
 
 export interface CinematicImageAsset {
   /** The file to load: the AVIF where the browser decodes AVIF, otherwise the fallback. */
@@ -41,8 +40,6 @@ const picture = ({ avif: avifSrc, fallback, ...asset }: PictureFiles): Cinematic
     return avifSrc && avif ? avifSrc : fallback;
   }
 });
-const reel = (avifSrc: string, fallback: string, width: number, height: number) =>
-  picture({ avif: avifSrc, fallback, width, height, role: 'reel-project', loading: 'lazy' });
 const card = (avifSrc: string, fallback: string, width: number) =>
   picture({ avif: avifSrc, fallback, width, height: 306, role: 'findafew-card', loading: 'lazy' });
 
@@ -79,14 +76,6 @@ export const cinematicImages = {
     role: 'grain',
     loading: 'eager'
   }),
-  findafewLoader: picture({
-    avif: new URL('./images/ff/findafew.avif', import.meta.url).href,
-    fallback: new URL('./images/ff/findafew.webp', import.meta.url).href,
-    width: 1440,
-    height: 810,
-    role: 'findafew-loader',
-    loading: 'lazy'
-  }),
   findafewCards: [
     card(
       new URL('./images/ff-card1.avif', import.meta.url).href,
@@ -120,67 +109,5 @@ export const cinematicImages = {
     new URL('./images/ff-next2.webp', import.meta.url).href,
     new URL('./images/ff-next3.webp', import.meta.url).href
   ],
-  findafewFaces: new URL('./images/ff-faces.webp', import.meta.url).href,
-  reel: [
-    reel(
-      new URL('./images/uevent-app.avif', import.meta.url).href,
-      new URL('./images/uevent-app.webp', import.meta.url).href,
-      960,
-      565
-    ),
-    reel(
-      new URL('./images/c-uevent.avif', import.meta.url).href,
-      new URL('./images/c-uevent.webp', import.meta.url).href,
-      960,
-      565
-    ),
-    reel(
-      new URL('./images/webster-app.avif', import.meta.url).href,
-      new URL('./images/webster-app.webp', import.meta.url).href,
-      960,
-      511
-    ),
-    reel(
-      new URL('./images/c-webster.avif', import.meta.url).href,
-      new URL('./images/c-webster.webp', import.meta.url).href,
-      960,
-      511
-    ),
-    reel(
-      new URL('./images/chronos-app.avif', import.meta.url).href,
-      new URL('./images/chronos-app.webp', import.meta.url).href,
-      960,
-      566
-    ),
-    reel(
-      new URL('./images/c-chronos.avif', import.meta.url).href,
-      new URL('./images/c-chronos.webp', import.meta.url).href,
-      960,
-      566
-    ),
-    reel(
-      new URL('./images/usof-app.avif', import.meta.url).href,
-      new URL('./images/usof-app.webp', import.meta.url).href,
-      960,
-      665
-    ),
-    reel(
-      new URL('./images/c-usof.avif', import.meta.url).href,
-      new URL('./images/c-usof.webp', import.meta.url).href,
-      960,
-      665
-    ),
-    reel(
-      new URL('./images/citywheels-app.avif', import.meta.url).href,
-      new URL('./images/citywheels-app.webp', import.meta.url).href,
-      680,
-      472
-    ),
-    reel(
-      new URL('./images/c-citywheels.avif', import.meta.url).href,
-      new URL('./images/c-citywheels.webp', import.meta.url).href,
-      680,
-      472
-    )
-  ]
+  findafewFaces: new URL('./images/ff-faces.webp', import.meta.url).href
 } as const satisfies Record<string, unknown>;

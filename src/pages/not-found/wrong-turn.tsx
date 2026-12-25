@@ -6,6 +6,7 @@ import { StepTitle } from '@/components/motion/step-title';
 import { whenOpen } from '@/components/motion/when-open';
 import { MotionContext } from '@/experience/experience-context';
 import { learnHint } from '@/lib/hints';
+import { reducedMotion } from '@/lib/media';
 import { findSecret } from '@/lib/secrets';
 
 import { type Ball, createBall } from './ball';
@@ -25,7 +26,7 @@ export function WrongTurn() {
 
   useLayoutEffect(() => {
     const [turn, home, node] = [word.current, place.current, stop.current];
-    if (!turn || !home || !node || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!turn || !home || !node || reducedMotion()) return;
     let driving = false;
     let clear = true;
     let gone = false;

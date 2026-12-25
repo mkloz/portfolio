@@ -1,7 +1,8 @@
+import { cutAlong } from '@/components/glass/cut';
 import { createGlass } from '@/components/glass/glass';
+import { clear } from '@/components/glass/glass-box';
 import { createLineRim } from '@/components/glass/line-rim';
-import { type Outline, POINTS, smoothLine } from '@/components/glass/outline';
-import { clear } from '@/components/motion/cursor';
+import { type Outline, POINTS } from '@/components/glass/outline';
 import type { Point } from '@/lib/cinematic/types';
 
 // The glass round the letters of the name that have been typed. It starts as a drop in the middle of the first one, flows
@@ -39,28 +40,6 @@ export function createTypedGlass(): TypedGlass {
   let held: Outline | null = null;
   let shown = 0;
   let resting = true;
-
-  const draw = () => {
-    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < points.length; i += 2) {
-      left = Math.min(left, points[i]);
-      right = Math.max(right, points[i]);
-      top = Math.min(top, points[i + 1]);
-      bottom = Math.max(bottom, points[i + 1]);
-    }
-    // Chrome shows a mirrored page in glass that begins outside the window.
-    const [cutX, cutY] = [left, top].map((edge) => Math.max(0, Math.ceil(-edge)));
-    const [x, y] = [left + cutX, top + cutY];
-    glass?.fit(Math.ceil(right - left), Math.ceil(bottom - top), cutX, cutY);
-    const path = smoothLine(points, -x, -y);
-    rim?.draw(path);
-    Object.assign(pane.style, {
-      translate: `${x.toFixed(1)}px ${y.toFixed(1)}px`,
-      width: `${(right - x).toFixed(1)}px`,
-      height: `${(bottom - y).toFixed(1)}px`,
-      clipPath: `path("${path}")`
-    });
-  };
 
   return {
     close(outline, middle) {
@@ -107,7 +86,7 @@ export function createTypedGlass(): TypedGlass {
       }
       pane.style.opacity = shown.toFixed(3);
       pane.style.visibility = shown ? 'visible' : 'hidden';
-      if (shown) draw();
+      if (shown) cutAlong(pane, points, glass, rim);
       resting = !moving;
       return moving;
     },

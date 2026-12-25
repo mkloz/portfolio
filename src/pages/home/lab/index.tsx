@@ -79,7 +79,7 @@ const Stage = ({ stage: { label, detail, tools, insight, board }, open, onToggle
             if (!event.currentTarget.closest('li')?.matches(':hover')) setLooked(false);
           }}
           onClick={onToggle}
-          className="flex w-full items-center gap-2.5 text-lg font-semibold leading-tight tracking-tight sm:text-xl xl:text-2xl">
+          className="relative flex w-full items-center gap-2.5 text-lg font-semibold leading-tight after:absolute after:inset-x-0 after:-inset-y-3 tracking-tight sm:text-xl xl:text-2xl">
           {label}
           <Plus aria-hidden className="ml-auto size-4 sm:size-5" />
         </button>
@@ -111,7 +111,7 @@ export const Lab = () => {
     <section
       id="lab"
       aria-labelledby="lab-title"
-      style={{ '--own': getProjectAccent('findafew').background } as CSSProperties}
+      style={{ '--own': getProjectAccent('findafew') } as CSSProperties}
       className="section-rule">
       <div className="content-shell px-5 py-14 md:px-8 md:py-24 lg:px-12">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">

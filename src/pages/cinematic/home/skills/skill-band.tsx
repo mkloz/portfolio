@@ -11,6 +11,7 @@ import {
 import { RollText } from '@/components/motion/roll-text';
 import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from '@/data/cinematic/home-skills';
 import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { reducedMotion } from '@/lib/media';
 import { getProjectAccent } from '@/lib/project-accent';
 
 import { attribute, setInert, style } from '../frame-dom';
@@ -36,7 +37,6 @@ export interface SkillBandHandle {
   paint(top: number, opacity: number, clip: string, interactive: boolean, keyboard: boolean): void;
   focusFirst(): void;
   clearUsage(): void;
-  contains(target: EventTarget | null): boolean;
   transitioning(now: number): boolean;
 }
 
@@ -89,6 +89,14 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
     if (current.current === skill) return;
     current.current = skill;
     setDetail({ skill, expanded: true });
+  }
+  /** The pointer has opened the list already, so a press has it show itself: what is in it hops, one after the other. */
+  function show(skill: Skill) {
+    expand(skill);
+    if (reducedMotion()) return;
+    [...(usageStrip.current?.querySelectorAll('.cin-skill-usage-label, a') ?? [])].forEach((item, i) =>
+      item.animate({ translate: ['0 0', '0 -6px', '0 0'] }, { duration: 420, delay: 55 * i, easing: 'ease-in-out' })
+    );
   }
   function collapse() {
     cancelLeave();
@@ -174,7 +182,6 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
     },
     focusFirst: () => first.current?.focus({ preventScroll: true }),
     clearUsage: collapse,
-    contains: (target) => target instanceof Node && !!panel.current?.contains(target),
     transitioning: (now) => {
       const state = transition.current;
       return state.value !== state.to && now < state.start + USAGE_TRANSITION_MS;
@@ -204,7 +211,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
                 aria-expanded={detail?.skill === skill && detail.expanded}
                 aria-label={skill}
                 data-apart={(pointed && !uses(pointed, skill)) || undefined}
-                onClick={() => expand(skill)}
+                onClick={() => show(skill)}
                 onPointerEnter={() => expand(skill)}
                 onPointerLeave={deferLeave}
                 onFocus={() => expand(skill)}
@@ -245,7 +252,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
                   rel="noreferrer"
                   aria-label={name + ' ↗'}
                   data-apart={(pointed && pointed !== project) || undefined}
-                  style={{ '--own': getProjectAccent(project).background } as CSSProperties}
+                  style={{ '--own': getProjectAccent(project) } as CSSProperties}
                   onPointerEnter={() => setPointed(project)}
                   onPointerLeave={() => setPointed(null)}
                   onFocus={(event) => {

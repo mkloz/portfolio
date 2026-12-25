@@ -9,12 +9,18 @@
   top: 0;
   width: 1440px;
   height: 900px;
-  opacity: 0;
+  content-visibility: hidden;
+  /* The stage under it keeps the pointer wherever the footer has nothing to press. */
   pointer-events: none;
 }
 
 [data-experience='cinematic'] .cin-foot > * {
   position: absolute;
+  pointer-events: auto;
+}
+
+[data-experience='cinematic'] .cin-foot > .cin-foot-shield {
+  inset: 0 calc(-1 * var(--bleed));
 }
 
 [data-experience='cinematic'] .cin-foot :is(a, button) {
@@ -46,7 +52,6 @@
   font:
     300 76px/1 'Cinematic DM Sans',
     sans-serif;
-  font-style: normal;
   vertical-align: top;
   opacity: 0.45;
   transform: translate(-8px, 14px);
@@ -164,6 +169,10 @@
   right: var(--side);
   top: 338px;
   text-align: right;
+  clip-path: inset(-10px -30px);
+  transition:
+    clip-path 0.5s cubic-bezier(0.76, 0, 0.24, 1),
+    visibility 0s;
 }
 
 [data-experience='cinematic'] .cin-foot-nav .cin-foot-value {
@@ -237,13 +246,6 @@
 
 /* The list of finds takes the menu's place: one line runs down the column, the menu above it is gone and the list is
    there. */
-[data-experience='cinematic'] .cin-foot-nav {
-  clip-path: inset(-10px -30px);
-  transition:
-    clip-path 0.5s cubic-bezier(0.76, 0, 0.24, 1),
-    visibility 0s;
-}
-
 [data-experience='cinematic'] .cin-foot:has(.secrets--film[data-open='true']) .cin-foot-nav {
   /* Over the film's own, which is written on the element. */
   visibility: hidden !important;
@@ -285,10 +287,4 @@
 
 [data-experience='cinematic'] .cin-foot-lines[data-wet='true'] .cin-foot-time {
   transform: translateY(-100%);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-experience='cinematic'] .cin-foot :is(a, i, span) {
-    transition: none;
-  }
 }

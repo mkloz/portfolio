@@ -29,7 +29,7 @@ describe('stage geometry', () => {
     });
   });
 
-  it('fits a narrower width and converts through a cached browser rect', () => {
+  it('fits a narrower width', () => {
     const stage = fitStage(createViewport(1423, 900));
     expect(stage).toMatchObject({
       scale: 1423 / 1440,
@@ -38,8 +38,6 @@ describe('stage geometry', () => {
       transform: 'translate(0.0px,5.3px) scale(0.9882)',
       viewport: { width: 1423 }
     });
-    const browserRect = { left: 20, top: 7, width: 1423.008, height: 889.38 };
-    expect(clientToStage(stage, { x: 375.752, y: 674.035 }, browserRect)).toEqual({ x: 360, y: 675 });
   });
 
   it('measures the room beside the stage and grows the build into it', () => {

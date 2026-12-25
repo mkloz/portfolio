@@ -48,8 +48,15 @@
     color 0.3s;
 }
 @media (hover: hover) and (pointer: fine) {
-  [data-links]:has(:is(a, button):hover) :is(a, button):not(:hover) {
+  /* Two selectors in ":has()", not one with ":is()": Safari does not see the pointer come or go inside that. */
+  [data-links]:has(a:hover, button:hover) :is(a, button):not(:hover) {
     opacity: 0.42;
     transition-delay: 0s;
+  }
+}
+/* Under a finger the link pressed dims at once, as anywhere else (style.css). */
+@media (hover: none) {
+  [data-links] :is(a, button):active {
+    transition: none;
   }
 }

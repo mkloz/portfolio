@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/assets/*",
+    "/editorial/*",
+    "/project-media/*",
+    "/social/*",
+    "/cinematic-licenses/*",
+    "/apple-touch-icon.png",
+    "/favicon.ico",
+    "/favicon.png",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/social-card.jpg"
+  ]
+}

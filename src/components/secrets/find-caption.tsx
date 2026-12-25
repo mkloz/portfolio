@@ -5,11 +5,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { RollText } from '@/components/motion/roll-text';
 import { stepIn, stepOut } from '@/lib/cinematic/letter-roll';
 import type { Point } from '@/lib/cinematic/types';
+import { hasKeyboard, reducedMotion } from '@/lib/media';
 import { foundSecrets, type SecretId, SECRETS, secretsFor } from '@/lib/secrets';
 
 import { pageBusy } from './page-busy';
 import { StepText } from './step-text';
-import { currentVersion, hasKeyboard, idling, reducedMotion } from './switches';
+import { currentVersion, idling } from './switches';
 
 /** What the visitor just did is seen first; its caption follows. */
 const AFTER_MS = 650;

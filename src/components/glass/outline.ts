@@ -1,4 +1,4 @@
-import { type GlassLook, keepMap, level } from './glass';
+import { type GlassLook, keepMap, paintMap } from './glass';
 
 // Glass in the shape of what is drawn and not of its box: a letter, a word, a figure cut out of a photo. The thing is
 // drawn small and white, and the glass is everything within some room of it, with its inner corners filled as a drop
@@ -22,8 +22,11 @@ export interface Outline {
   map(look: GlassLook): string;
 }
 
-/** The squares of the distances to the nearest cell where `zero` holds, along rows and then columns (Felzenszwalb). */
-function distances(zero: (cell: number) => boolean, wide: number, high: number): Float64Array {
+// What follows runs in the frame of the first hover, mostly before the browser has made it quick, so its inner loops make
+// no arrays.
+
+/** The distances to the nearest cell where `zero` holds, by their squares along rows and then columns (Felzenszwalb). */
+function distances(zero: (cell: number) => boolean, wide: number, high: number): Float32Array {
   const FAR = 1e12;
   const field = new Float64Array(wide * high);
   for (let i = 0; i < field.length; i++) field[i] = zero(i) ? 0 : FAR;
@@ -54,8 +57,13 @@ function distances(zero: (cell: number) => boolean, wide: number, high: number):
   };
   for (let x = 0; x < wide; x++) sweep(x, wide, high);
   for (let y = 0; y < high; y++) sweep(y * wide, 1, wide);
-  for (let i = 0; i < field.length; i++) field[i] = Math.sqrt(field[i]);
-  return field;
+  return Float32Array.from(field, Math.sqrt);
+}
+
+/** The same to what is drawn. The picture itself is not kept. */
+function distancesToInk(context: CanvasRenderingContext2D, wide: number, high: number) {
+  const { data } = context.getImageData(0, 0, wide, high);
+  return distances((cell) => data[cell * 4 + 3] > 110, wide, high);
 }
 
 /** Where the outline goes through a square of four cells, by which of them are inside: from one side to another, with
@@ -103,6 +111,7 @@ function trace(field: Float32Array, wide: number, high: number): number[] {
         (field[cell + 1] > 0 ? 2 : 0) |
         (field[cell + wide + 1] > 0 ? 4 : 0) |
         (field[cell + wide] > 0 ? 8 : 0);
+      if (inside === 0 || inside === 15) continue;
       for (const [from, to] of WAYS[inside]) next.set(side(x, y, from), side(x, y, to));
     }
   }
@@ -167,8 +176,14 @@ function soften(field: Float32Array, wide: number, high: number, reach: number) 
     let sum = 0;
     let count = 0;
     for (let i = -reach; i < length; i++) {
-      if (i + reach < length) [sum, count] = [sum + line[i + reach], count + 1];
-      if (i - reach - 1 >= 0) [sum, count] = [sum - line[i - reach - 1], count - 1];
+      if (i + reach < length) {
+        sum += line[i + reach];
+        count++;
+      }
+      if (i - reach - 1 >= 0) {
+        sum -= line[i - reach - 1];
+        count--;
+      }
       if (i >= 0) field[start + i * step] = sum / count;
     }
   };
@@ -216,8 +231,7 @@ function make(
   context.setTransform(scale, 0, 0, scale, pad * scale, pad * scale);
   context.fillStyle = '#fff';
   draw(context);
-  const { data } = context.getImageData(0, 0, wide, high);
-  const near = distances((cell) => data[cell * 4 + 3] > 110, wide, high);
+  const near = distancesToInk(context, wide, high);
   const reach = (room + fill) * scale;
   const deepIn = distances((cell) => near[cell] > reach, wide, high);
   // The cells are taken for in or out, so the line would step along anything that runs at a slant.
@@ -227,19 +241,11 @@ function make(
   const line = trace(field, wide, high);
   if (line.length < 24) return null;
   const points = spread(line, count);
-  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < points.length; i++) points[i] = (points[i] + 0.5) / scale - pad;
+  const box = boundsOf(points);
   for (let i = 0; i < points.length; i += 2) {
-    points[i] = (points[i] + 0.5) / scale - pad;
-    points[i + 1] = (points[i + 1] + 0.5) / scale - pad;
-    left = Math.min(left, points[i]);
-    right = Math.max(right, points[i]);
-    top = Math.min(top, points[i + 1]);
-    bottom = Math.max(bottom, points[i + 1]);
-  }
-  const box = { left, top, width: right - left, height: bottom - top };
-  for (let i = 0; i < points.length; i += 2) {
-    points[i] -= left + box.width / 2;
-    points[i + 1] -= top + box.height / 2;
+    points[i] -= box.left + box.width / 2;
+    points[i + 1] -= box.top + box.height / 2;
   }
 
   return {
@@ -256,33 +262,27 @@ function make(
             // Outside, it goes on as at the edge, so that nothing jumps there.
             const inward = 1 - deep[cell] / scale / depth;
             if (inward <= 0) continue;
-            const [dx, dy] = [near[cell + 1] - near[cell - 1], near[cell + wide] - near[cell - wide]];
-            const [ex, ey] = [deep[cell - 1] - deep[cell + 1], deep[cell - wide] - deep[cell + wide]];
-            const [ox, oy] = deep[cell] > 0 ? [ex, ey] : [dx, dy];
-            const slope = inward ** 2 / (Math.hypot(ox, oy) || 1);
+            const from = deep[cell] > 0 ? deep : near;
+            const sign = from === deep ? -1 : 1;
+            const ox = sign * (from[cell + 1] - from[cell - 1]);
+            const oy = sign * (from[cell + wide] - from[cell - wide]);
+            const slope = inward ** 2 / (Math.sqrt(ox * ox + oy * oy) || 1);
             across[cell] = ox * slope;
             down[cell] = oy * slope;
           }
         }
         const reach = Math.round(depth * scale * 0.3);
         for (const push of [across, down]) soften(push, wide, high, reach);
-        const sheet = document.createElement('canvas');
-        const w = (sheet.width = Math.max(2, Math.round(box.width * scale)));
-        const h = (sheet.height = Math.max(2, Math.round(box.height * scale)));
-        const paper = sheet.getContext('2d');
-        if (!paper) return '';
-        const picture = paper.createImageData(w, h);
         const [fromX, fromY] = [(box.left + pad) * scale, (box.top + pad) * scale];
-        for (let j = 0; j < h; j++) {
-          for (let i = 0; i < w; i++) {
-            const cell =
-              Math.min(high - 1, Math.max(0, Math.round(fromY + j))) * wide +
-              Math.min(wide - 1, Math.max(0, Math.round(fromX + i)));
-            picture.data.set([level(across[cell]), level(down[cell]), 128, 255], (j * w + i) * 4);
-          }
-        }
-        paper.putImageData(picture, 0, 0);
-        return sheet.toDataURL();
+        const [w, h] = [box.width, box.height].map((side) => Math.max(2, Math.round(side * scale)));
+        return paintMap(w, h, (i, j, to) => {
+          const cell =
+            Math.min(high - 1, Math.max(0, Math.round(fromY + j))) * wide +
+            Math.min(wide - 1, Math.max(0, Math.round(fromX + i)));
+          to.x = across[cell];
+          to.y = down[cell];
+          return true;
+        });
       });
     }
   };
@@ -309,6 +309,18 @@ export function roundPoints(width: number, height: number, radius: number, into 
     into[2 * k + 1] = b;
   }
   return into;
+}
+
+/** The box round points, across and down, one after another. */
+export function boundsOf(points: Float32Array) {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < points.length; i += 2) {
+    left = Math.min(left, points[i]);
+    right = Math.max(right, points[i]);
+    top = Math.min(top, points[i + 1]);
+    bottom = Math.max(bottom, points[i + 1]);
+  }
+  return { left, top, width: right - left, height: bottom - top };
 }
 
 /** Whether a point, from the middle of its box, is inside an outline. */

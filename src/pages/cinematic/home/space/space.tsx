@@ -4,9 +4,8 @@ import { createSpaceHost, type SpaceHost } from '@/components/space/host';
 import type { Pile } from '@/components/space/pile';
 import { printWords } from '@/components/space/print-words';
 import { reelHeading } from '@/data/cinematic/home-copy';
-import { segmentProgress } from '@/lib/cinematic/easing';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
-import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
+import { beatAt } from '@/lib/cinematic/score';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
 import { NAME_CELLS, printNames } from '../process/key-names';
@@ -24,7 +23,7 @@ interface SpaceProps {
 }
 
 /** The pictures round the app come once the build is on its way. */
-const PICTURES_FROM = 2;
+const PICTURES_FROM = beatAt('drop');
 
 export const Space = forwardRef<SpaceHandle, SpaceProps>(function Space({ pile, invalidate }, ref) {
   const element = useRef<HTMLDivElement>(null);
@@ -54,12 +53,12 @@ export const Space = forwardRef<SpaceHandle, SpaceProps>(function Space({ pile, 
   useImperativeHandle(
     ref,
     () => ({
-      paint({ t, scrollUnits, ...view }) {
-        if (!asked.current && t > PICTURES_FROM && t < K.toRow[1]) {
+      paint({ scrollUnits, ...view }) {
+        if (!asked.current && scrollUnits >= PICTURES_FROM) {
           asked.current = true;
           host.current?.load(FINDAFEW_PICTURES.map((name) => `/project-media/findafew/${name}-480.webp`));
         }
-        return host.current?.paint({ ...view, scrolled: scrollUnits, shown: segmentProgress(t, -0.1, 0) });
+        return host.current?.paint({ ...view, scrolled: scrollUnits, shown: 1 });
       }
     }),
     []

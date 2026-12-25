@@ -8,9 +8,7 @@ import { ProjectArrow } from '@/components/icons/project-arrow';
 import { developPrint } from '@/components/motion/develop-print';
 import { flyToProject } from '@/components/motion/project-flight';
 import { RollText } from '@/components/motion/roll-text';
-import { ME } from '@/data/me';
 import {
-  getProjectCover,
   getProjectPriorityRank,
   getResponsiveImageSrcSet,
   projectSummaries,
@@ -33,13 +31,10 @@ async function openProject(navigate: () => void, slug: string) {
   const root = document.documentElement;
   root.dataset.projectTransition = 'fade';
   try {
-    await runViewTransition(
-      async () => {
-        navigate();
-        await waitForProject(slug, PAGE_WAIT_MS);
-      },
-      { kind: 'route' }
-    );
+    await runViewTransition(async () => {
+      navigate();
+      await waitForProject(slug, PAGE_WAIT_MS);
+    });
   } finally {
     delete root.dataset.projectTransition;
   }
@@ -110,8 +105,8 @@ export function ProjectFooter({ project }: { project?: ProjectSummary }) {
             <div className="project-next-art">
               <img
                 ref={motion ? developPrint : undefined}
-                src={getProjectCover(project)}
-                srcSet={getResponsiveImageSrcSet(getProjectCover(project))}
+                src={project.image}
+                srcSet={getResponsiveImageSrcSet(project.image)}
                 sizes="(min-width: 768px) 65vw, 100vw"
                 alt=""
                 loading="lazy"
@@ -127,14 +122,14 @@ export function ProjectFooter({ project }: { project?: ProjectSummary }) {
             <ArrowLeft aria-hidden size={18} />
             <RollText text="All projects" hover />
           </Link>
-          <a className="project-contact" href={`mailto:${ME.email}`}>
+          <Link className="project-contact" to="/#contact">
             <RollText text="Get in touch" hover />
             <ArrowUpRight aria-hidden size={18} />
-          </a>
-          <a href="#hero">
+          </Link>
+          <Link to="#hero">
             <RollText text="Back to top" hover />
             <ArrowUp aria-hidden size={18} />
-          </a>
+          </Link>
         </nav>
       </div>
     </footer>

@@ -3,6 +3,7 @@ import { type CSSProperties, type Ref, useEffect, useRef } from 'react';
 import { StepTitle } from '@/components/motion/step-title';
 import type { Project } from '@/data/projects';
 import { learnHint } from '@/lib/hints';
+import { reducedMotion } from '@/lib/media';
 import { findSecret } from '@/lib/secrets';
 
 import { hasTrick, playName } from './name-tricks';
@@ -22,7 +23,7 @@ export function ProjectName({ project: { slug, title }, ref }: { project: Projec
     const press = async () => {
       // Not over a selection, over itself, or while the letters are still stepping in.
       const busy = [node, ...node.querySelectorAll('.roll-ch')].some((part) => part.getAnimations().length);
-      if (busy || !getSelection()?.isCollapsed || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (busy || !getSelection()?.isCollapsed || reducedMotion()) return;
       learnHint(HINT);
       node.dataset.playing = '';
       await playName(slug, node);
@@ -35,7 +36,12 @@ export function ProjectName({ project: { slug, title }, ref }: { project: Projec
   }, [slug, plays]);
 
   return (
-    <h1 ref={ref} tabIndex={-1} className="project-hero-type" style={{ '--letters': title.length } as CSSProperties}>
+    <h1
+      ref={ref}
+      tabIndex={-1}
+      className="project-hero-type"
+      translate="no"
+      style={{ '--letters': title.length } as CSSProperties}>
       <span ref={word} className="project-name" {...(plays && NAME)}>
         <StepTitle text={title} split />
       </span>

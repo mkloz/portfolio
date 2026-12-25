@@ -1,4 +1,5 @@
 import { clamp } from '@/lib/cinematic/easing';
+import { pull, rested, type Spring, spring } from '@/lib/cinematic/spring';
 
 /**
  * The name as a keyboard: typing its letters, or pressing them with the mouse, dips them like keys. This holds which
@@ -14,18 +15,16 @@ const SHORTEST_PRESS_MS = 85;
 // Down fast and without a bounce, back on a light spring.
 const DOWN = { rate: 62, damping: 1 };
 const UP = { rate: 27, damping: 0.42 };
-const STEP_SECONDS = 1 / 120;
 
 interface Key {
   readonly letter: string;
   held: boolean;
   /** When it may come up again. */
   until: number;
-  down: number;
-  speed: number;
+  readonly down: Spring;
 }
 
-export interface Run {
+interface Run {
   readonly from: number;
   readonly to: number;
 }
@@ -54,8 +53,7 @@ export function createNameKeys(name: string): NameKeys {
     letter,
     held: false,
     until: 0,
-    down: 0,
-    speed: 0
+    down: spring()
   }));
   const words = name.toUpperCase().split(' ');
   const starts = words.map((_, i) => words.slice(0, i).join(' ').length + (i ? 1 : 0));
@@ -124,25 +122,17 @@ export function createNameKeys(name: string): NameKeys {
       for (const key of keys) {
         const pressed = key.held || now < key.until;
         if (reducedMotion) {
-          key.down = key.speed = 0;
+          key.down.value = key.down.speed = 0;
           continue;
         }
         const target = pressed ? 1 : 0;
         const { rate, damping } = pressed ? DOWN : UP;
-        for (let left = dt; left > 0; left -= STEP_SECONDS) {
-          const time = Math.min(left, STEP_SECONDS);
-          key.speed += (rate * rate * (target - key.down) - 2 * damping * rate * key.speed) * time;
-          key.down += key.speed * time;
-        }
-        if (Math.abs(target - key.down) < 0.002 && Math.abs(key.speed) < 0.02) {
-          key.down = target;
-          key.speed = 0;
-        }
-        moving ||= now < key.until || key.down !== target;
+        pull(key.down, target, rate, damping, dt);
+        if (!rested(key.down, target, 0.002) || now < key.until) moving = true;
       }
       return moving;
     },
-    down: (index) => clamp(keys[index]?.down ?? 0, -1, 1),
+    down: (index) => clamp(keys[index]?.down.value ?? 0, -1, 1),
     learned: () => typed.length >= LEARNED_AFTER
   };
 }

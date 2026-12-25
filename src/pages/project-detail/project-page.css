@@ -6,7 +6,7 @@
  */
 .project-page ::selection {
   background: var(--project);
-  color: var(--project-ink);
+  color: #000;
 }
 html[data-version='motion'] .project-page a[aria-current] > .section-navigator-mark {
   background-color: var(--project);
@@ -81,10 +81,6 @@ html[data-version='motion'] .project-page a[aria-current] > .section-navigator-m
 }
 .tool-rail[data-held] {
   cursor: grabbing;
-}
-/* The rail slows for a pointer by itself (rail-throw.ts); the simple pause would stop it dead. */
-.tool-rail:is(:hover, :focus-visible, :focus-within) .signal-rail {
-  animation-play-state: running;
 }
 .tool-rail-name {
   color: #808080;

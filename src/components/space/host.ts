@@ -5,7 +5,7 @@ import { driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
 import { quickness } from '@/lib/cinematic/stir';
 import type { FrameTiming, HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
-import type { Pile } from './pile';
+import { PICTURE_SIDE, type Pile } from './pile';
 import type { Space } from './space-gl';
 
 /** The most pixels it is drawn with to a CSS one, from the best down: a slow machine steps down. */
@@ -107,6 +107,10 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
   let space: Space | null = null;
   let renews = 0;
   let bitmaps: (ImageBitmap | undefined)[] = [];
+  const letGo = () => {
+    for (const bitmap of bitmaps) bitmap?.close();
+    bitmaps = [];
+  };
   let loading = 0;
   let detail = 0;
   let slow = 0;
@@ -157,15 +161,18 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
   return {
     load(files) {
       const mine = ++loading;
-      bitmaps = [];
+      letGo();
       pile.pictures.length = 0;
       files.forEach((file, i) => {
         if (!file) return;
         void fetch(file)
           .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(response.statusText))))
-          .then((blob) => createImageBitmap(blob))
+          .then((blob) => createImageBitmap(blob, { resizeWidth: PICTURE_SIDE, resizeHeight: PICTURE_SIDE }))
           .then((bitmap) => {
-            if (!live || mine !== loading) return;
+            if (!live || mine !== loading) {
+              bitmap.close();
+              return;
+            }
             bitmaps[i] = bitmap;
             pile.lights[i] = lightOf(bitmap);
             space?.setPicture(i, bitmap);
@@ -208,9 +215,10 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
       const parting = pointer.on && !reducedMotion ? 1 : 0;
       parts += (parting - parts) * (reducedMotion ? 1 : dampingFactor(dt, 6));
 
-      // Frames that come one after the other tell how long one takes.
-      if (moving && moved) {
-        slow += now - at;
+      // Frames that come one after the other tell how long one takes. The first after a pause does not (it has no `dt`),
+      // and one long task tells little.
+      if (moving && moved && dt) {
+        slow += Math.min(now - at, 2 * SLOW_MS);
         if (++frames === SLOW_AFTER) {
           if (slow / SLOW_AFTER > SLOW_MS && detail < DENSITIES.length - 1) detail++;
           slow = frames = 0;
@@ -263,6 +271,7 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
       live = false;
       space?.dispose();
       space = null;
+      letGo();
       back.remove();
       front.remove();
     }

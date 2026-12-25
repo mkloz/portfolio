@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
-import {} from '@/components/motion/cursor';
 import { lookAgain } from '@/components/motion/look-again';
 import { schema } from '@/data/cinematic/home-schema';
 import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
@@ -9,10 +8,11 @@ import { createPulled } from '@/lib/cinematic/pulled';
 import { intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
+import { content } from '@/lib/content';
 import { learnHint } from '@/lib/hints';
 import { findSecret } from '@/lib/secrets';
 
-import { all, attribute, content, opacity, required, style } from '../frame-dom';
+import { all, attribute, opacity, required, style } from '../frame-dom';
 import {
   coreTables,
   inRect,
@@ -47,6 +47,8 @@ const HANGS_BACK = [9.5, 0.42] as const;
 const PULL_HINT = 'Pull it';
 /** Let go faster than this, in the window's pixels a second, or this far out, it is thrown out of the data. */
 const DROPPED = { speed: 1100, away: 300 } as const;
+/** One that is only pressed hops at this speed, in the schema's own units a second. */
+const HOP = { x: 110, y: -420 } as const;
 
 const nodes = schema.nodes.map(([name, , , , , fieldCount], index) => ({ name, fieldCount, rect: nodeRect(index) }));
 
@@ -177,6 +179,11 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
           learnHint(PULL_HINT);
           invalidate();
         },
+        // Only pressed, it hops off its place and swings back.
+        press({ index }) {
+          pulls.current[index].release({ x: HOP.x * (index % 2 ? 1 : -1), y: HOP.y });
+          invalidate();
+        },
         drop({ index }, by, speed) {
           const { size } = reach.current;
           held.current = -1;
@@ -207,8 +214,9 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
         const nearbyCore = pointedCore ?? shownCore;
         const lit = new Set<string>(nearbyCore ? [nearbyCore] : []);
         const gives = reducedMotion ? STILL : pointer.smoothed;
-        // They can be taken while they are read, and their relations follow them.
-        const live = t >= K.edges[0] && zoom === 0;
+        // They can be taken from the moment they are there until the view pulls back, and their relations follow them.
+        const live = t >= K.tables[0] && zoom === 0;
+        attribute(data.world, 'data-live', String(live));
         reach.current = { size: scale * geometry.scale * geometry.grow, live };
         if (!live && held.current >= 0) {
           pulls.current[held.current].release(STILL);

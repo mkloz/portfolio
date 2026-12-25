@@ -4,6 +4,92 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 25 Dec 2026 (evening): Every device, every browser, and what a visitor does not notice (branch `order`, not live)
+
+Asked for: "polish it across every device, every browser support, accessability, seo and other things which user normaly will not even notice unless it relates to him", and meanwhile on screenshots: "also work on the API layer animation", "those bg blocks teleports", "move bottom ones sepparate to the bottom on the screen", "there should not be elements which wraps but on click do nothing", "bg images should be grayscale(at least some of them here). data has too much tables in the bg", "polish those images position and transition animation … too many of them on the hero … make my image expandable … I dont like the text near it", "not cleaner transition to projects but rather from loading".
+
+| Decision | Reason | Source |
+|---|---|---|
+| The loader's row opens into the first screen. The six cards beside the photo are the six pictures of the hero from the start: each goes from its place in the row to its place round the name, the photo goes down to its own, and the name comes up meanwhile (`FloatingCards.open`, `use-loader-handoff.ts`). The page takes the cards over in one frame, so size, crop, colour and grain must match: the grain lies over the loader too. | All thirteen cards used to fold up behind the photo, the screen was empty for a second, and then other pictures came out of the middle. It takes two seconds less now. | User request |
+| Six pictures round the name, one of each project, in a ring with an empty middle, and in the loader in the same order from left to right. | "I think there is too many of them on the hero." Without the far ones none has to fly past the eye. | User request |
+| The photo opens large and goes back at a click, at Escape or at the wheel. There are no words beside it. | User request. | User message |
+| Pictures that hang behind something are black and white, in the build and on the projects' pages. | Colour is for what is in front. | User request |
+| Seven tables hang in the dark behind the ones that are read, at the edges. The other hundred come out of it on their way to the map. | "Data has too much tables in the bg." | User request |
+| Requests fall through the API as rods: each lights its routes, wakes its module and ends in that module's tables (`process/traffic.ts`). | The layer showed numbers and nothing moved between the layers. | User request |
+| The loose keys round the stack move with the scroll and with nothing else. | They were tied to the build's own time, which jumps when a layer is opened. | User report |
+| Whatever the glass wraps answers a press, or the glass does not wrap it. A word sends a wave out, a table hops, a repository is pushed again, a pair of people is matched, a skill makes its list hop. | User request. | User message |
+| The projects' pictures are never drawn with fewer pixels than an ordinary screen has (1.25 to a CSS pixel, as on most Windows laptops), one long frame does not count as a slow machine, and on a dense screen they are drawn once more for good when they lie still (`pictures/picture-stage.ts`). | "What is wrong with images quality." A few hitches while loading put them at the lowest step for the whole visit. | User report |
+| `:hover` inside `:is()` inside `:has()` is not used, what fades to nothing is also hidden, and a click without a pointer type counts as the keyboard. | Safari does not follow the first and can leave a transparent layer drawn; Firefox gives such clicks a `detail` of 1. | Found in the browsers |
+| Each page says of itself what it is, in its title, its data for search engines and its own 1200 by 630 picture for link previews, and holds its whole text for readers without scripts (`scripts/discovery/`). | The pictures were WebP, which LinkedIn does not show, and the text without scripts was a bare list. | Found in review |
+| Only the document has the structured data; the script takes it away on the way to another page. | A crawler reads the document of each address. In the bundle it was read by nobody. | Found in review |
+| A page that does not come loads the document again, once, and then asks. | After a release an open page asks for files that are gone. | Found in review |
+| Words that are drawn letter by letter, names and code stay out of a browser's translation. | It broke them into pieces. | Found in review |
+
+## 25 Dec 2026 (afternoon): The new order made ready to go live (branch `order`, not live)
+
+Asked for: "next i want to work on the microinteractions, easter eggs and everything that needs to before the production release", and on screenshots: "fix this thin line unser the MK letters", "I dont like how those two are next to each other. remove name from there. also get in touch button does nothing", "the drop idea is great but after that it can be better", and on the glass taking the shape of large pictures: "maybe it should be slower."
+
+| Decision | Reason | Source |
+|---|---|---|
+| The drop lands flat on something dark and sends out one wave (`bridge/wave.ts`). The wave uncovers the words and both strips from the middle outward, and everything it passes comes up, bobs and lies still. A droplet is thrown up behind it and comes down as the full stop of the sentence. It replaces the small pictures that flew out of the splash. | "The drop idea is great but after that it can be better." One cause and one direction read more calmly than fourteen pictures on fourteen paths, and nothing has to fly through the words. | User report, my design |
+| The glass takes its time over something large: from a diagonal of 300 px to one of 900 px it slows to about a third of its pace, and does not go past the shape. Small things keep their speed and their bounce. | "Not sure how I feel about taking the shape of the huge and big items - maybe it should be slower." | User report |
+| A page with Back has no name beside it. The name still leads home from pages without Back. | "I dont like how those two are next to each other." | User request |
+| "Get in touch" leads to the contacts (`/#contact`) from every page and in both versions. "Let's talk" opens the mail program and also copies the address, and says so. | A `mailto:` link does nothing visible on a computer without a mail program. | User report |
+| The footer's MK is on a layer of its own. | A line of old pixels could stay at the edge it is cut off by. Not reproduced here; the cause is my best reading of the picture. | User report |
+| The side menu opens the build into its four layers, and pressing one plays it. The slider over the build's progress is gone. | The build is one move now, and there is no long way to scrub through. | My design |
+| A find in the build plays the layer that it is in, and holds there until it has been tried. | Its place is no longer on the scroll's way. | My design |
+| The letters of "Skills" come up to the pointer and go down when they are pressed, and their full stop, pressed, runs over them and back (`bridge/word-run.ts`). | The word stood there and did nothing. | My design |
+| Only a key that scrolls pushes the reel. | "Projects" pressed with Enter from further down stopped at the fourth project, with the focus nowhere: the key was taken for a push by one row. | Found by a test |
+| The visual check names its places by the score's beats, not by the film's old time. | The scenes are in another order. | Found in review |
+
+## 25 Dec 2026: The build makes each move once (branch `order`, not live)
+
+Asked for: "when it comes to the build section - I dont like that we repeat the same actions twice -zoom out, focus, zoom out, focus, zoom out, fade."
+
+| Decision | Reason | Source |
+|---|---|---|
+| The app opens into its layers once, the camera goes in on the matching once, and does not come back out. | User direction. The second stack, the app being made and going live, and the layers sliding away are out of the scroll. | User message |
+| The group of six becomes the word: its six columns close up into six bars, go to the places of the six letters of "Skills", and the letters are cut out of them. "Run again", as white as they are, draws in to a ball and jumps to the end as the full stop (`process/group-word.ts`). | The next section grows out of the last picture of this one, without a fade and without a cut. | My design |
+| The app being made still plays when Interface is pressed. | It was stripped from the scroll, not from the site. | User message, 10:04 |
+
+## 25 Dec 2026: No standstill between the skills and the footer
+
+Asked for: "there is a small freeze when we switch from skills to footer(I think it is coused by the text of profile photo render".
+
+| Decision | Reason | Source |
+|---|---|---|
+| No rule goes from `:has()` down to something else (`.menu:has(…) .label`) in anything that is always on the page. The menu sets a value of its own (`--named`), and its labels read it. | Four such rules in the side menu had the browser style the whole page again for every piece of text that changed anywhere on it: 1,900 boxes, among others for the first tick of the footer's clock, while the letters flew. | Measured |
+| The footer is hidden with `content-visibility`, its layout is made ahead while the page is idle, and a shield over it takes the pointer until it has come to rest. | `visibility` and `pointer-events` are inherited, so each switch styled all of it again on the frame it came in. | Measured |
+| The portrait's canvases and photo are made and drawn once ahead, a piece for each idle moment, and again when the photo or the face arrives or the window changes. | They were made once, or not at all if the photo was late, and were first really drawn on the frame the letters set off. | Found in review |
+| The photo lies whole under what is left of the letters. | Two masks and a cutout did the same work for every frame. | My design |
+
+## 25 Dec 2026: The whole code read again, for speed and for order
+
+Asked for: "run an optimisation and codebase perfecting loop - to polish the code quality according to the best practices as well as optimise the animation and interactions as well as app in general". The look was to stay as it is, so every change was compared with the released site picture by picture, with the page's clock held.
+
+| Decision | Reason | Source |
+|---|---|---|
+| The space behind the film smooths its edges and keeps depth only in the scenes with solid blocks. | It took half of every frame, and in the scenes with pictures up to nine tenths, for edges those scenes do not have. | Measured |
+| The glass at rest is not drawn. Whatever its drawing depends on must be in `parts` in `cursor-glass.ts`, or it will not follow. | A pointer lying still made 420 changes to the page in 60 frames. Now it makes none. | Measured |
+| On a project's page a frame first reads, then moves things, then lets the glass follow, then draws. | Reading after writing made the browser lay the page out several times a frame. | Measured |
+| The rim along a line stays in the page, and the pointer's words are written into the text that is there. | A node added or removed restyles everything that a `:has()` rule can see. | Measured |
+| Sections out of sight are written once and then left alone. A section whose children have their own `visibility: visible` hides them itself before it stops drawing. | A jump draws once and skips their way out, so they went on taking clicks and Tab. | Found in review |
+| The canvases of the skills and of the matching have pixels only while they show. | An empty one as large as the window was one more layer over the whole film. | Found in review |
+| What moves by itself in the build, the calls between the layers included, stops 45 s after the visitor does. | It kept a computer busy for nobody. | My design |
+| The reel scrolls the page at the end of the frame, after all writes. | It forced a layout in the middle. | Found in review |
+| Reduced motion is switched off once, in `style.css`. Other blocks change only what is not motion. | The same switch stood in many files, and one of them had been dropped by the minifier. | Found in review |
+| The effects on the pictures of skills and tools are CSS, and the lens on a project's picture is a ring in the page. The WebGL library behind them is gone. | They used a canvas feature that Chrome has renamed, drew nothing, and hid the CSS that should have stood in for them. So the grid and the dots had disappeared without anybody noticing. | Found in review |
+| Both versions keep the place on the page themselves (`common/route-scroll.tsx`), by the router's key for each step in the history. Back, Forward and reload return to the exact spot. | The browser restores it before the page is there. | Found in review |
+| A page's own scripts are named in its HTML, and React starts once they are there. | On a slow phone the name can be read 0.3 s sooner on the home page and 0.7 s sooner on a project's. The intro begins 0.4 s later for it. | Measured |
+| Each picture has one address, under `project-media`. UEvent's cover stays in `editorial`, as it is another crop. | The same pictures were published two or three times. | Found in review |
+| Class names are joined, not merged, and four packages are gone with that and with the rest. | No call ever had two names to choose between. | Found in review |
+| Tailwind reads `src/` only. | It found class names in the documentation and added 160 rules to the site. | Found in review |
+| The film declares four faces, Latin only. A name with letters beyond Latin-1 would need the latin-ext files back. | Nothing in the film uses them. | Found in review |
+| The address field of the app in the film stays as it looks. The bar behind its percentage is gone. | Nobody ever saw it: it was drawn under the field. | Found in review |
+| The parity suite is retired, and the visual check holds the page's clock instead. It never takes a whole page in one picture. | Nothing answered the old suite any more. With the clock held, moving scenes can be compared exactly. A full-page picture wipes the canvases that redraw by the clock. | My design |
+| Listeners, timers and observers that are not cleaned up are lint errors. | They were warnings, and `--quiet` hides those. | My design |
+| `DESIGN.md` only points to the code and to this log. | It described a site from months ago. | My design |
+
 ## 24 Dec 2026 (nearly midnight): The portrait in letters, a CV on paper, thinner edges, Back
 
 Asked for, on screenshots: the portrait in letters, "improve the look"; "polish the print version to look like cv and on single page"; on the frames and keys of a project's page, "like the frame but not the lift off effect(it is too big)"; on its facts, "maybe se should remove titles and leave only the labels"; "bubble too tight in the bottom"; "there is no "go back button" on the project page"; "sometimes I can see even the noncinematic loader during navigation on the cinematic page"; and "when person types the name - wrap typed letters into the bubble".

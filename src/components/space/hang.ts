@@ -52,8 +52,6 @@ export function hangKey(pile: Pile, i: number, at: Place, turn: Turn, { shown, s
   });
 }
 
-/** How much of its colours a picture has, the farthest and the nearest. */
-const COLOURS = [0.6, 0.95] as const;
 /** Pictures are drawn no lighter than one that is this light on the whole. */
 const DARK = 0.3;
 interface HungPicture {
@@ -64,7 +62,7 @@ interface HungPicture {
   readonly picture: number;
   readonly lit?: number;
 }
-/** A picture on a sheet of paper that bends a little in the air. */
+/** A picture on a sheet of paper that bends a little in the air. It is black and white: colours are for what is in front. */
 export function hangPicture(
   pile: Pile,
   i: number,
@@ -92,7 +90,7 @@ export function hangPicture(
     alpha: shown * pile.arrived(picture),
     soft: lerp(14, 5, near),
     a: picture,
-    b: lerp(lerp(...COLOURS, near), 1, lit),
+    b: 0,
     c: pile.stir.value
   });
 }

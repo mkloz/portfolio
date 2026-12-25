@@ -5,8 +5,7 @@ import { clockWords } from '@/components/secrets/city-clock';
 import { RainButton } from '@/components/secrets/rain-button';
 import { raining } from '@/components/secrets/switches';
 import { footer } from '@/data/cinematic/home-copy';
-
-import { content } from '../frame-dom';
+import { content } from '@/lib/content';
 
 const CITY = 'Manchester';
 const clock = new Intl.DateTimeFormat('en-GB', {
@@ -50,7 +49,7 @@ export function FooterClock({ visible }: { readonly visible: RefObject<boolean> 
   useEffect(lookAgain, [wet]);
 
   return (
-    <RainButton city={footer.location} className="cin-foot-clock" data-hint={note || undefined} data-hint-key="clock">
+    <RainButton city={footer.location} data-hint={note || undefined} data-hint-key="clock">
       <span className="cin-foot-lines" data-wet={wet} data-glass="word" onTransitionEnd={lookAgain}>
         {/* The face has no figures of one width, so each stands in a place of its own and the line keeps still. */}
         <span className="cin-foot-time" aria-hidden="true">

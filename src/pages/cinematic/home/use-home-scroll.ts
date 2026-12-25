@@ -1,12 +1,7 @@
 import { useRef } from 'react';
 
-import {
-  advanceHomeScroll,
-  HOME_SCROLL_UNIT,
-  homeSceneToScroll,
-  type HomeScrollState,
-  homeScrollUnits
-} from '@/lib/cinematic/timeline';
+import { unitsAt } from '@/lib/cinematic/score';
+import { advanceHomeScroll, HOME_SCROLL_UNIT, type HomeScrollState, homeScrollUnits } from '@/lib/cinematic/timeline';
 
 const atRest = (): HomeScrollState => ({ units: homeScrollUnits(window.scrollY, 0), velocity: 0 });
 
@@ -31,19 +26,19 @@ export function useHomeScroll({ invalidate, draw }: HomeScrollOptions) {
       return { target, units: scroll.current.units };
     },
     /** Put the film on a scene at once, drawn, with the spring at rest. */
-    jump: (outerTime: number) => {
-      window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
+    jump: (time: number) => {
+      window.scrollTo({ top: unitsAt(time) * HOME_SCROLL_UNIT, behavior: 'instant' });
       scroll.current = atRest();
       draw();
     },
     /** Move the page to a scene that looks the same, unseen. */
-    slip: (outerTime: number) => {
-      window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
+    slip: (time: number) => {
+      window.scrollTo({ top: unitsAt(time) * HOME_SCROLL_UNIT, behavior: 'instant' });
       scroll.current = atRest();
     },
     /** Scroll the page to a scene; the spring follows. */
-    seek: (outerTime: number, behavior: ScrollBehavior) => {
-      window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior });
+    seek: (time: number, behavior: ScrollBehavior) => {
+      window.scrollTo({ top: unitsAt(time) * HOME_SCROLL_UNIT, behavior });
       invalidate();
     }
   };

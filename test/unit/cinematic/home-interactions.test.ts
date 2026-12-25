@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { homeExternalTime, homeSceneToScroll } from '@/lib/cinematic/timeline';
+import { unitsAt } from '@/lib/cinematic/score';
 import { createDetent, type Push, reelTimeAt } from '@/pages/cinematic/home/reel/detent';
 import { createRibbonMenu, openRibbonMenu, sheetTop, sheetUnrolled } from '@/pages/cinematic/home/skills/ribbon-menu';
 import { createRibbons, crossings, hitRibbon, wordAt } from '@/pages/cinematic/home/skills/ribbon-paths';
 
 describe('project reel', () => {
   const FRAME = 1 / 60;
-  const units = (row: number) => homeSceneToScroll(homeExternalTime(reelTimeAt(row)));
+  const units = (row: number) => unitsAt(reelTimeAt(row));
   /** Scroll to a place between the rows and wait there; returns where the reel stood, frame by frame. */
   const wait = (
     reel: ReturnType<typeof createDetent>,
@@ -83,7 +83,7 @@ describe('project reel', () => {
 
   it('lets the scroll go where a key takes it past the reel', () => {
     const reel = createDetent();
-    const after = homeSceneToScroll(homeExternalTime(12.4));
+    const after = unitsAt(12.4);
     const frames = Array.from({ length: 60 }, (_, i) =>
       reel.step('free', {
         t: reelTimeAt(0.3),

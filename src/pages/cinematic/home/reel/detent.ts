@@ -1,12 +1,13 @@
 import { projectRows } from '@/data/cinematic/home-reel';
 import { clamp, dampingFactor, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { timeAt } from '@/lib/cinematic/score';
 import { pull, rested, spring } from '@/lib/cinematic/spring';
-import { HOME_TIMELINE as K, homeLogicalTime, homeScrollToScene } from '@/lib/cinematic/timeline';
+import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
 const LAST = projectRows.length - 1;
 const [FROM, TO] = K.rows;
-/** When a project stands in the middle, and which project, or place between two, a time belongs to (logical time). */
+/** When a project stands in the middle, and which project, or place between two, a time belongs to. */
 export const reelTimeAt = (row: number) => lerp(FROM, TO, row / LAST);
 const placeAt = (t: number) => (LAST * (t - FROM)) / (TO - FROM);
 
@@ -96,7 +97,7 @@ export function createDetent() {
     // Before the reel is there it waits at its first project, and as it leaves it is at its last.
     const early = t < K.workIn[1];
     const late = t > K.reelExit[0];
-    const reached = placeAt(homeLogicalTime(homeScrollToScene(targetUnits)));
+    const reached = placeAt(timeAt(targetUnits));
     const place = clamp(reached, 0, LAST);
     // On its way to another part of the film, the scroll is not the reel's to keep.
     const passing = Math.abs(reached - place) > PASSES;
@@ -132,7 +133,7 @@ export function createDetent() {
     else pull(turn, goal, ...TURN, dt);
     const still = rested(turn, goal, SLACK);
     const held = early
-      ? 1 - segmentProgress(t, K.toRow[1], K.workIn[1])
+      ? 1 - segmentProgress(t, K.workIn[1] - 0.1, K.workIn[1])
       : segmentProgress(t, K.reelExit[0], K.reelExit[0] + 0.08);
     return {
       index: lerp(turn.value, row, held),

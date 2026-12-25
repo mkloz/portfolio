@@ -27,9 +27,7 @@ export const ProjectJourneySection = ({ project }: ProjectJourneySectionProps) =
             const panelId = `build-step-panel-${index}`;
 
             return (
-              <article
-                key={`${step.id}-${step.title}`}
-                className="reactive-stack-row simple:border-b simple:border-rule-soft">
+              <article key={step.title} className="reactive-stack-row simple:border-b simple:border-rule-soft">
                 <button
                   id={triggerId}
                   type="button"

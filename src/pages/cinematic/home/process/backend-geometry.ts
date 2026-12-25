@@ -54,6 +54,7 @@ export interface StackCamera {
   readonly x: number;
   readonly y: number;
   readonly scale: number;
+  /** How much wider than high it is drawn. */
   readonly pitch: number;
   readonly yaw: number;
   readonly roll: number;
@@ -68,8 +69,8 @@ export type StackHit =
 export interface ModuleFocus {
   readonly module: StackModule;
   readonly progress: number;
-  readonly hover?: boolean;
-  readonly api?: boolean;
+  /** Its routes were pointed at, and not its key. */
+  readonly api: boolean;
 }
 
 export const stackMatrix = (camera: StackCamera) =>
@@ -110,7 +111,7 @@ export function moduleHasApi(module: StackModule) {
   return module.routes > 0 || module.name === 'realtime';
 }
 
-function containsQuad(corners: ReadonlyArray<readonly [number, number]>, point: Point) {
+export function containsQuad(corners: ReadonlyArray<readonly [number, number]>, point: Point) {
   let side = 0;
   for (let i = 0; i < corners.length; i++) {
     const [ax, ay] = corners[i];
@@ -129,7 +130,7 @@ export function quadCorners(project: ProjectStack, x: number, y: number, width: 
     project(x + width, y, depth),
     project(x + width, y + height, depth),
     project(x, y + height, depth)
-  ];
+  ] as const;
 }
 
 export function findStackHit(

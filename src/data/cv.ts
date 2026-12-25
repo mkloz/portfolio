@@ -5,7 +5,6 @@ export const cv = {
   projects: [
     {
       slug: 'findafew',
-      kind: 'Small groups for things to do',
       points: [
         'Wrote matching that scores every pair of people on personality and interests, then searches for the best group.',
         'Built an API of 28 NestJS modules on 127 PostgreSQL tables, with chat and online status over Socket.IO.',
@@ -14,7 +13,6 @@ export const cv = {
     },
     {
       slug: 'uevent',
-      kind: 'Event marketplace',
       points: [
         'Connected Stripe so that ticket money goes straight to the organiser, who gets it in their own account.',
         'Built search by text, date, price and distance, with events as a grid, a list or pins on Google Maps.',
@@ -23,7 +21,6 @@ export const cv = {
     },
     {
       slug: 'webster',
-      kind: 'Design editor',
       points: [
         'Built a canvas editor on Konva with a pen, shapes, text and images, undo and a key for every tool.',
         'Added export to PNG, JPG and PDF, and designs that are saved to an account and open as they were left.',
@@ -32,7 +29,6 @@ export const cv = {
     },
     {
       slug: 'chronos',
-      kind: 'Shared calendar',
       points: [
         'Built week, month and year views from scratch, with events that can be dragged, resized and repeated.',
         'Added shared calendars with roles, invitations by email and the public holidays of 115 countries.',
@@ -41,7 +37,6 @@ export const cv = {
     },
     {
       slug: 'usof',
-      kind: 'Forum',
       points: [
         'Built the API on plain Express, with twelve MySQL triggers that keep every rating equal to its votes.',
         'Added feeds that load as you scroll, nested comments, and scheduled jobs for archiving and backups.'
@@ -49,7 +44,6 @@ export const cv = {
     },
     {
       slug: 'citywheels',
-      kind: 'Online shop',
       points: [
         'Built a Next.js storefront rendered on the server, with a catalogue, a cart, orders and reviews.',
         'Set up GitHub Actions to run lint, a build and tests against MySQL before anything is deployed.'

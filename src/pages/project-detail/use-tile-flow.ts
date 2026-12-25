@@ -1,5 +1,7 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react';
 
+import { reducedMotion } from '@/lib/media';
+
 const FLOW_MS = 300;
 const LEAVE_MS = 160;
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
@@ -32,7 +34,7 @@ export function useTileFlow(grid: RefObject<HTMLElement | null>, choice: string)
   };
 
   const measure = () => {
-    if (!grid.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!grid.current || reducedMotion()) return;
     const spots = new Map<HTMLElement, Spot>();
     for (const tile of grid.current.children as HTMLCollectionOf<HTMLElement>) {
       if (!tile.offsetWidth) continue;

@@ -36,7 +36,8 @@ const BOTTOM: readonly Picture[] = [
   ['usof', 'dark-mode', 227],
   ['webster', 'import-image', 228],
   ['citywheels', 'hero', 268],
-  ['findafew', 'showcase-your-group', 270],
+  // The app as the build has it, which comes forward out of the strip.
+  ['findafew', 'app-window', 277],
   ['uevent', 'map', 226],
   ['chronos', 'dashboard', 228],
   ['usof', 'usof-dark', 333],
@@ -60,6 +61,10 @@ function strip(pictures: readonly Picture[]) {
   return { frames, width: end };
 }
 export const STRIPS = [strip(TOP), strip(BOTTOM)] as const;
+/** The picture that comes forward out of the strips: the strip, and which of its pictures. */
+export const LEAVES = [1, 6] as const;
+/** It has cleared from its dots by this share of its way, when the app itself takes its place. */
+export const GIVES_WAY = 0.14;
 /** Where a strip's left end starts and ends, in stage units, so that it spans the screen as it slides. */
 export function stripPath(width: number, left: number, right: number) {
   const slack = width - (right - left);

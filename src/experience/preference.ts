@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { readStored, writeStored } from '@/lib/storage';
+
 export type Experience = 'classic' | 'cinematic';
 
 const MOUSE = '(hover: hover) and (pointer: fine)';
@@ -19,13 +21,18 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 const EXPERIENCE_STORAGE_KEY = 'mk-experience';
 
 const readPreference = (): Experience | undefined => {
-  try {
-    const value = window.localStorage.getItem(EXPERIENCE_STORAGE_KEY);
-    if (value === 'classic' || value === 'cinematic') return value;
-  } catch {
-    // A browser that blocks storage can still keep the preference in this app session.
-  }
+  const value = readStored('local', EXPERIENCE_STORAGE_KEY);
+  return value === 'classic' || value === 'cinematic' ? value : undefined;
 };
+
+const preferredBy = (choice: Experience | undefined, reducedMotion: boolean): Experience =>
+  choice ?? (reducedMotion ? 'classic' : 'cinematic');
+
+/** Whether the address and the visitor's choice lead to the film. */
+export const opensOnFilm = () =>
+  window.location.pathname === '/' &&
+  fitsTheFilm(window.matchMedia(CINEMATIC_CAPABILITY)) &&
+  preferredBy(readPreference(), window.matchMedia(REDUCED_MOTION).matches) === 'cinematic';
 
 export const useExperiencePreference = (enabled: boolean) => {
   const [choice, setChoice] = useState(() => (enabled ? readPreference() : undefined));
@@ -67,13 +74,9 @@ export const useExperiencePreference = (enabled: boolean) => {
 
   const choose = (next: Experience) => {
     setChoice(next);
-    try {
-      window.localStorage.setItem(EXPERIENCE_STORAGE_KEY, next);
-    } catch {
-      // The in-memory choice applies even if writing to storage fails.
-    }
+    writeStored('local', EXPERIENCE_STORAGE_KEY, next);
   };
 
-  const preferred = choice ?? (reducedMotion ? 'classic' : 'cinematic');
+  const preferred = preferredBy(choice, reducedMotion);
   return { eligible, physicalMatch, preferred, reducedMotion, choose };
 };

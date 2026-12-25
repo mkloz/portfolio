@@ -1,14 +1,10 @@
-import { technologies } from '../technologies';
-import { type Project, summaryOf } from './project';
+import { technologies } from '../technologies.ts';
+import { type Project, summaryOf } from './project.ts';
 
 export const findafewProject: Project = {
   ...summaryOf('findafew'),
   status: 'In progress',
   website: 'https://findafew.today',
-  image: {
-    light: '/project-media/findafew/findafew-light.webp',
-    dark: '/project-media/findafew/findafew-dark.webp'
-  },
 
   highlights: [
     {
@@ -106,7 +102,6 @@ export const findafewProject: Project = {
 
   developmentJourney: [
     {
-      id: 'planning',
       title: 'The idea',
       duration: 'Sep 2025 to Feb 2026',
       technologies: ['Product research', 'Psychometrics', 'Domain modelling'],
@@ -132,7 +127,6 @@ export const findafewProject: Project = {
       ]
     },
     {
-      id: 'database',
       title: 'The data',
       duration: 'Apr 2026 to now',
       technologies: ['PostgreSQL', 'Prisma', 'Redis', 'OCI Object Storage'],
@@ -157,7 +151,6 @@ export const findafewProject: Project = {
       ]
     },
     {
-      id: 'backend',
       title: 'The API',
       duration: 'Apr 2026 to now',
       technologies: ['NestJS', 'Socket.IO', 'OpenAI API', 'OpenTelemetry', 'Sentry', 'Pact'],
@@ -181,7 +174,6 @@ export const findafewProject: Project = {
       ]
     },
     {
-      id: 'frontend',
       title: 'The interface',
       duration: 'Feb 2026 to now',
       technologies: ['React 19', 'TanStack Router', 'TanStack Query', 'Zustand', 'Tailwind CSS', 'Playwright'],
@@ -203,7 +195,6 @@ export const findafewProject: Project = {
       ]
     },
     {
-      id: 'deployment',
       title: 'Going live',
       duration: 'Jun 2026 to now',
       technologies: ['GitHub Actions', 'Cloudflare Pages', 'Oracle Cloud', 'Nginx', 'Docker'],

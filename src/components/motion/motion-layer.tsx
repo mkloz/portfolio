@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'react';
 
 import { createPageSpace } from '@/components/space/page-space';
 import { dampingFactor } from '@/lib/cinematic/easing';
-import type { Point } from '@/lib/cinematic/types';
+import { browserDriver, createAnimationScheduler, type FrameDemand } from '@/lib/cinematic/scheduler';
+import type { FrameTiming } from '@/lib/cinematic/types';
 
 import { createCursor } from './cursor';
 import { createDepth } from './depth';
@@ -28,6 +29,7 @@ export default function MotionLayer() {
   const behind = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!home.current || !behind.current) return;
     const root = document.documentElement;
     // Made here and not by React, as they move into a dialog and back.
     const [dot, ring] = ['dot', 'ring'].map((name) => {
@@ -52,14 +54,10 @@ export default function MotionLayer() {
     cursor.invert(true);
     root.dataset.pointer = 'film';
 
-    let frame = 0;
-    let timer = 0;
     let rest = 0;
-    /** Something besides the dust moves. */
-    let awake = false;
-    let previous = 0;
     let scrollY = window.scrollY;
     let speed = 0;
+    let rail: Element | null = null;
 
     const runRail = (dt: number) => {
       const next = window.scrollY;
@@ -67,44 +65,34 @@ export default function MotionLayer() {
       scrollY = next;
       speed += (rate - speed) * dampingFactor(dt, rate > speed ? 12 : 3.5);
       if (speed < 0.01) speed = 0;
-      const rail = document.querySelector('.signal-rail');
+      if (!rail?.isConnected) rail = document.querySelector('.signal-rail');
       const box = rail?.getBoundingClientRect();
       // Held or thrown, the rail runs by its own hand (rail-throw.ts).
       if (!rail || rail.hasAttribute('data-thrown') || !box || box.bottom < 0 || box.top > window.innerHeight) return;
+      // In steps, as each change makes the browser start it anew.
+      const pace = Math.round(Math.min(RAIL_MOST, 1 + speed * RAIL_GAIN) * 10) / 10;
       for (const animation of rail.getAnimations()) {
-        animation.playbackRate = Math.min(RAIL_MOST, 1 + speed * RAIL_GAIN);
+        if (animation.playbackRate !== pace) animation.playbackRate = pace;
       }
     };
-    const tick = (now: number) => {
-      frame = 0;
-      const dt = previous ? Math.min(0.05, (now - previous) / 1000) : 0;
-      previous = now;
-      let busy = false;
-      if (awake) {
-        awake = false;
-        const scrolling = window.scrollY !== scrollY;
-        // Reads come before the frame's writes, so the browser lays the page out once.
-        cursor.scan(window.scrollY, now, scrolling);
-        if (scrolling || speed) runRail(dt);
-        const tilting = tilt.step(dt);
-        // The glass lies on the card and turns with it.
-        if (tilting) lookAgain();
-        busy = cursor.step(dt, false) || tilting || scrolling || speed > 0;
-      }
-      const demand = space?.paint(now, dt);
-      if (busy) wake();
-      else if (demand === 'active') draw();
-      else if (demand) timer = window.setTimeout(draw, Math.max(0, demand - performance.now()));
-      else previous = 0;
+    const draw = ({ now, dt }: FrameTiming): FrameDemand => {
+      // What is read from the page is read before anything is written, so the browser lays it out once.
+      space.read();
+      const scrolling = window.scrollY !== scrollY;
+      cursor.scan(window.scrollY, now, scrolling);
+      if (scrolling || speed) runRail(dt);
+      const tilting = tilt.step(dt);
+      if (tilting) lookAgain();
+      const deep = depth.look(space.look(dt));
+      // What the glass may lie on has moved: it goes along, and this is the frame's one read after a write.
+      if (tilting || deep) cursor.follow();
+      const moving = cursor.step(dt, false);
+      const demand = space.paint(now, dt);
+      return moving || tilting || scrolling || speed ? 'active' : demand;
     };
-    const draw = () => {
-      window.clearTimeout(timer);
-      if (!frame && !document.hidden) frame = requestAnimationFrame(tick);
-    };
-    const wake = () => {
-      awake = true;
-      draw();
-    };
+    const loop = createAnimationScheduler(browserDriver, { visible: !document.hidden });
+    const { invalidate: wake } = loop.register(draw);
+    const onVisibility = () => loop.setVisible(!document.hidden);
     /** A dialog, or what fills the screen, is over everything outside it, so the pointer goes in there. */
     const stand = () => {
       const full = document.fullscreenElement;
@@ -117,22 +105,19 @@ export default function MotionLayer() {
     const dialogs = new MutationObserver(stand);
     dialogs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
     document.addEventListener('fullscreenchange', stand);
-    const onLook = (at: Point) => {
-      if (depth.look(at)) cursor.follow();
-    };
-    const space = behind.current && createPageSpace(behind.current, { invalidate: draw, onLook });
+    const space = createPageSpace(behind.current, { invalidate: wake });
 
     const onMove = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       // Its dialog may have been taken off the page without being closed.
       if (!ring.isConnected) stand();
+      tilt.aim(event.target instanceof Element ? event.target : null, event.clientX, event.clientY);
       cursor.move(event);
       window.clearTimeout(rest);
       if (event.target instanceof Element && event.target.closest('[data-rests]')) {
         rest = window.setTimeout(onLeave, REST_MS);
       }
-      tilt.aim(event.target instanceof Element ? event.target : null, event.clientX, event.clientY);
-      space?.aim({ x: event.clientX, y: event.clientY });
+      space.aim({ x: event.clientX, y: event.clientY });
       wake();
     };
     const onDown = (event: PointerEvent) => {
@@ -147,7 +132,7 @@ export default function MotionLayer() {
     const onLeave = () => {
       cursor.hide();
       tilt.aim(null, 0, 0);
-      space?.aim(null);
+      space.aim(null);
       wake();
     };
     const passive = { passive: true } as const;
@@ -157,19 +142,17 @@ export default function MotionLayer() {
     window.addEventListener('pointercancel', onUp, passive);
     window.addEventListener('scroll', wake, passive);
     window.addEventListener('blur', onLeave);
-    document.addEventListener('visibilitychange', wake);
+    document.addEventListener('visibilitychange', onVisibility);
     root.addEventListener('pointerleave', onLeave);
-    wake();
 
     return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
+      loop.dispose();
       window.clearTimeout(rest);
       dialogs.disconnect();
       forgetLooks();
       document.removeEventListener('fullscreenchange', stand);
-      document.removeEventListener('visibilitychange', wake);
-      space?.dispose();
+      document.removeEventListener('visibilitychange', onVisibility);
+      space.dispose();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);

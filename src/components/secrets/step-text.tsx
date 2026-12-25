@@ -5,9 +5,8 @@ import { useLayoutEffect, useRef } from 'react';
 import { lookAgain } from '@/components/motion/look-again';
 import { RollText } from '@/components/motion/roll-text';
 import { stepIn, stepOut } from '@/lib/cinematic/letter-roll';
+import { reducedMotion } from '@/lib/media';
 import { cn } from '@/lib/utils';
-
-import { reducedMotion } from './switches';
 
 const STAGGER_MS = 14;
 const STEP_MS = 520;

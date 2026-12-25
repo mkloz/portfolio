@@ -1,5 +1,4 @@
 import { SectionNavigator } from '@/components/common/section-navigator';
-import { useRouteScroll } from '@/hooks/use-route-scroll';
 
 import { Contact } from './contact';
 import { Hero } from './hero';
@@ -7,9 +6,15 @@ import { Lab } from './lab';
 import { Projects } from './projects';
 import { Skills } from './skills';
 
-export const HomePage = () => {
-  useRouteScroll('home');
+const SECTIONS = [
+  { id: 'hero', label: 'Mykhailo Kloz' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'lab', label: 'The build' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'contact', label: "Let's talk" }
+];
 
+export const HomePage = () => {
   return (
     <>
       <a
@@ -24,15 +29,7 @@ export const HomePage = () => {
         <Skills />
         <Contact />
       </main>
-      <SectionNavigator
-        items={[
-          { id: 'hero', label: 'Mykhailo Kloz', color: '#f2f2f2' },
-          { id: 'projects', label: 'Projects', color: '#f2f2f2' },
-          { id: 'lab', label: 'The build', color: '#f2f2f2' },
-          { id: 'skills', label: 'Skills', color: '#f2f2f2' },
-          { id: 'contact', label: "Let's talk", color: '#f2f2f2' }
-        ]}
-      />
+      <SectionNavigator items={SECTIONS} />
     </>
   );
 };

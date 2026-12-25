@@ -37,7 +37,6 @@ export function RollFigures({ text, after = 0 }: { text: string; after?: number 
       {Array.from(text, (character, i) =>
         DIGITS.includes(character) ? (
           // The line is one text that never changes order.
-          // eslint-disable-next-line @eslint-react/no-array-index-key
           <span key={i} className="figure" aria-hidden="true">
             <span data-piece={character} />
             <span className="figure-wheel" style={{ '--to': Number(character), '--i': i } as CSSProperties}>
@@ -47,7 +46,6 @@ export function RollFigures({ text, after = 0 }: { text: string; after?: number 
             </span>
           </span>
         ) : (
-          // eslint-disable-next-line @eslint-react/no-array-index-key
           <span key={i} data-piece={character} aria-hidden="true" />
         )
       )}

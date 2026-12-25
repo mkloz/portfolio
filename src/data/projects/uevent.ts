@@ -1,14 +1,11 @@
-import { technologies } from '../technologies';
-import { type Project, summaryOf } from './project';
+import { technologies } from '../technologies.ts';
+import { type Project, summaryOf } from './project.ts';
 
 export const ueventProject: Project = {
   ...summaryOf('uevent'),
   status: 'Completed',
   website: 'https://uevent.mkloz.com',
-  image: {
-    dark: '/project-media/uevent/uevent-dark.webp',
-    light: '/project-media/uevent/uevent-light.webp'
-  },
+  image: '/project-media/uevent/uevent-dark.webp',
 
   highlights: [
     {
@@ -77,7 +74,6 @@ export const ueventProject: Project = {
 
   developmentJourney: [
     {
-      id: 'planning',
       title: 'The plan',
       duration: 'Week 1',
       technologies: ['System design', 'Database design', 'API design'],
@@ -98,7 +94,6 @@ export const ueventProject: Project = {
       ]
     },
     {
-      id: 'database',
       title: 'Data and payments',
       duration: 'Weeks 1 to 2',
       technologies: ['PostgreSQL', 'Prisma', 'Redis', 'AWS S3', 'Stripe'],
@@ -124,7 +119,6 @@ export const ueventProject: Project = {
       ]
     },
     {
-      id: 'backend',
       title: 'The API',
       duration: 'Weeks 1 to 4',
       technologies: ['NestJS', 'Prisma', 'JWT', 'Google OAuth', 'React Email', 'Swagger'],
@@ -145,7 +139,6 @@ export const ueventProject: Project = {
       ]
     },
     {
-      id: 'frontend',
       title: 'The interface',
       duration: 'Weeks 1 to 4',
       technologies: ['React', 'TanStack Query', 'Zustand', 'React Hook Form', 'shadcn/ui', 'Google Maps API'],
@@ -163,7 +156,6 @@ export const ueventProject: Project = {
       ]
     },
     {
-      id: 'deployment',
       title: 'Going live',
       duration: 'Week 5',
       technologies: ['Docker', 'Nginx', 'Vercel'],

@@ -1,37 +1,11 @@
-export type SystemEffectVariant = 'grid' | 'particles' | 'decrypt';
+/** The pattern that comes on round the pointer over the picture of each group of technologies. */
+export const SYSTEM_EFFECTS = {
+  Frontend: 'grid',
+  Backend: 'particles',
+  Database: 'decrypt',
+  DevOps: 'particles',
+  Tools: 'decrypt',
+  'Full-Stack': 'grid'
+} as const;
 
-export const SYSTEM_EFFECT_META = {
-  Frontend: {
-    effect: 'grid',
-    color: '#f2f2f2',
-    canvasTint: [0.95, 0.95, 0.95] as [number, number, number]
-  },
-  Backend: {
-    effect: 'particles',
-    color: '#f2f2f2',
-    canvasTint: [0.95, 0.95, 0.95] as [number, number, number]
-  },
-  Database: {
-    effect: 'decrypt',
-    color: '#f2f2f2',
-    canvasTint: [0.95, 0.95, 0.95] as [number, number, number]
-  },
-  DevOps: {
-    effect: 'particles',
-    color: '#f2f2f2',
-    canvasTint: [0.95, 0.95, 0.95] as [number, number, number]
-  },
-  Tools: {
-    effect: 'decrypt',
-    color: '#f2f2f2',
-    canvasTint: [0.95, 0.95, 0.95] as [number, number, number]
-  },
-  'Full-Stack': {
-    effect: 'grid',
-    color: '#f2f2f2',
-    canvasTint: [0.95, 0.95, 0.95] as [number, number, number]
-  }
-} as const satisfies Record<
-  string,
-  { effect: SystemEffectVariant; color: string; canvasTint: [number, number, number] }
->;
+export type SystemEffect = (typeof SYSTEM_EFFECTS)[keyof typeof SYSTEM_EFFECTS];

@@ -47,6 +47,77 @@
   pointer-events: none;
   transition: opacity 0.25s;
 }
+/* It is a button: it plays what is behind the layer. */
+[data-experience='cinematic'] .cin-process .lay {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+[data-experience='cinematic'] .cin-process .lay-play {
+  position: absolute;
+  right: calc(100% + 14px);
+  top: 9px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding-left: 2px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity 0.25s,
+    scale 0.35s cubic-bezier(0.2, 1.4, 0.4, 1),
+    background-color 0.2s,
+    color 0.2s;
+}
+[data-experience='cinematic'] .cin-process [data-plays='true'] .lay-play {
+  opacity: 1;
+  scale: 1;
+}
+[data-experience='cinematic'] .cin-process .lay:is(:hover, :focus-visible) .lay-play {
+  background: #fff;
+  color: #000;
+  scale: 1.12;
+}
+[data-experience='cinematic'] .cin-process .lay-play svg {
+  position: static;
+}
+/* While a layer plays. */
+[data-experience='cinematic'] .cin-process .proc-back {
+  /* In the middle by its margins: its translation is the pointer's, which it leans to. */
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  top: 846px;
+  z-index: 22;
+  width: max-content;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  /* It fills up as the layer plays. */
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.16) calc(100% * var(--played, 0)), transparent 0)
+    rgb(255 255 255 / 0.1);
+  color: #fff;
+  font: 500 14px/1.2 var(--process-text);
+  opacity: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  transition:
+    opacity 0.3s,
+    background-color 0.2s;
+}
+[data-experience='cinematic'] .cin-process .proc-back:hover {
+  background-color: rgb(255 255 255 / 0.2);
+}
+[data-experience='cinematic'] .cin-process .proc-back span {
+  position: static;
+}
 [data-experience='cinematic'] .cin-process .proc-name {
   position: relative;
   display: flex;
@@ -95,6 +166,10 @@
     filter 0.3s,
     background-color 0.2s,
     color 0.2s;
+}
+/* Once the view pulls back they are part of the map, which answers by itself. */
+[data-experience='cinematic'] .cin-process .world[data-live='false'] .tb {
+  pointer-events: none;
 }
 [data-experience='cinematic'] .cin-process .tb .th {
   left: 0;
@@ -225,4 +300,8 @@
     stroke 0.3s,
     stroke-width 0.3s,
     fill 0.3s;
+}
+/* The pointer still rests where a layer was pressed: what comes there does not answer it. */
+[data-experience='cinematic'] .cin-process[data-rests='true'] :is(.tb, .lay, .proc-pUI) {
+  pointer-events: none !important;
 }

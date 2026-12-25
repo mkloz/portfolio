@@ -107,9 +107,6 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .project-links > a {
-    transition: color 200ms;
-  }
   .project-links svg:last-child {
     transition: rotate 300ms cubic-bezier(0.16, 1, 0.3, 1);
   }

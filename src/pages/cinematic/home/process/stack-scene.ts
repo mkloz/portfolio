@@ -3,14 +3,15 @@ import { schema } from '@/data/cinematic/home-schema';
 import { clamp, easeInOutCubic, lerp, segmentProgress, smoothstep } from '@/lib/cinematic/easing';
 import type { Point } from '@/lib/cinematic/types';
 
-import { moduleHasApi, modules, routePins, type StackModule, TILE_HEIGHT, TILE_WIDTH } from './backend-geometry';
+import { moduleHasApi, modules, TILE_HEIGHT, TILE_WIDTH } from './backend-geometry';
 import { WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH, zoomedNodeRect } from './geometry';
 import { COUNTS_FROM } from './key-names';
+import { pins, type Traffic } from './traffic';
 
 /**
  * The build as things: four boards that float one over the other, thin sheets of paper on the lowest, a key for every
  * module on the next, a dot for every route on the third, and the app itself on the top one. Nothing holds them together
- * but a request on its way: it is the one line there is, and the one thing that is dashed.
+ * but the requests on their way (traffic.ts).
  */
 
 /** A board: how thick it is, how far it reaches past the window it is as large as, and its corners. */
@@ -38,9 +39,12 @@ const CORNER = 2.4;
 export const PAPER = [3, 16] as const;
 /** A route is a stud: this wide and this tall, more when it is asked for, and how light. */
 const STUD = { wide: [6.4, 7.6], tall: [3.4, 9], tones: [0.62, 1] } as const;
-/** Where in a module's tile a request goes through the boards, from the middle of the tile. */
-const WAY = [36, 15] as const;
+/** A request is a thin rod: this wide, and longer where it is quicker; and it comes from this far over the routes. */
+const ROD = { wide: 6, tone: 1.7, long: [46, 78], from: 560 } as const;
 const PANEL = { tall: 3, tone: 0.24, lit: 0.42 } as const;
+
+/** The tables that are seen in the dark behind the ones that are read: enough to tell that there are more. */
+const AFAR: readonly number[] = [30, 43, 45, 68, 94, 114, 119];
 
 const tables = schema.nodes.map(([, , , rows, isCore], i) => {
   const [x, y, width, height] = zoomedNodeRect(i);
@@ -67,30 +71,16 @@ const tables = schema.nodes.map(([, , , rows, isCore], i) => {
       slow: lerp(0.09, 0.19, e),
       from: a * 40
     },
+    /** Only a few are seen there; the rest come out of the dark on their way to the map. */
+    seen: AFAR.includes(i),
     late: clamp(Math.hypot(x + width / 2 - WINDOW_CX, (y + height / 2 - WINDOW_CY) * 1.4) / 560) * 0.45
   };
 });
 /** The farthest is drawn first, so that the nearer ones lie over it. */
 const order = tables.map((_, i) => i).sort((a, b) => tables[a].far.z - tables[b].far.z);
-const dots = modules.map(({ routes, centerX, centerY }) =>
-  routePins(routes).map(({ x, y }) => ({ x: centerX + x, y: centerY + y }))
-);
-
 /** A key is there at once, high over its place, and falls. */
 const comes = (there: number) => segmentProgress(there, 0, 0.3);
 const lands = (there: number) => segmentProgress(there, 0.05, 1) ** 2.2;
-
-export interface Request {
-  readonly module: StackModule;
-  /** Where on the interface it sets off, if it does. */
-  readonly from?: readonly [number, number];
-  /** How far along it is: at the routes, on the way to the module, on the way down, and at its tables, 0 to 1 each. */
-  readonly routes: number;
-  readonly plug: number;
-  readonly toKey: number;
-  readonly toData: number;
-  readonly alpha: number;
-}
 
 export interface StackScene {
   readonly time: number;
@@ -122,7 +112,9 @@ export interface StackScene {
   readonly pointer: (Point & { readonly wide: number }) | null;
   /** The tables that are read are drawn by the page until the map lies on its board. */
   readonly core: number;
-  readonly request: Request | null;
+  /** What goes through the stack, and how much of it is shown. */
+  readonly traffic: Pick<Traffic, 'rise' | 'glow' | 'panels' | 'rods'>;
+  readonly flows: number;
 }
 
 /** How near a thing is to the pointer as it is seen, 1 under it and 0 out of its reach. */
@@ -134,7 +126,7 @@ function nearness(view: Matrix, x: number, y: number, z: number, pointer: Point 
 }
 
 export function layStack(pile: Pile, scene: StackScene) {
-  const { time, depths, shown, boards, standing, there, tones, lifts, routes, entered, apiReveal, lit, request } =
+  const { time, depths, shown, boards, standing, there, tones, lifts, routes, entered, apiReveal, lit, traffic } =
     scene;
   const [DATA, MODULES, API, INTERFACE] = [0, 1, 2, 3] as const;
 
@@ -180,66 +172,69 @@ export function layStack(pile: Pile, scene: StackScene) {
     });
 
   // The tables: paper on their board, or hanging far behind until the map calls them in.
-  board(DATA, shown[DATA] * boards);
-  const flying = scene.mapped < 1;
-  order.forEach((i) => {
-    const table = tables[i];
-    const own = table.isCore ? 1 : easeInOutCubic(clamp((scene.mapped - table.late) / (1 - 0.45)));
-    const { far } = table;
-    const away = 1 - own;
-    const size = lerp(1, far.size, away);
-    const sway = time * far.slow + far.from;
-    const over = depths[DATA] + lerp(0, PAPER[0], boards) + PAPER[1] * boards * lit[i];
-    const [x, y] = [
-      lerp(table.x, far.x + 26 * Math.sin(sway), away),
-      lerp(table.y, far.y + 20 * Math.cos(sway * 1.3), away)
-    ];
-    const z = lerp(over, far.z, away);
-    const near = away && scene.pointer ? away * nearness(pile.view, x, y, z, scene.pointer) : 0;
-    const turned = away * (1 - 0.8 * near);
-    if (boards > 0 && own === 1)
+  if (shown[DATA] > 0) {
+    board(DATA, shown[DATA] * boards);
+    const flying = scene.mapped < 1;
+    order.forEach((i) => {
+      const table = tables[i];
+      const own = table.isCore ? 1 : easeInOutCubic(clamp((scene.mapped - table.late) / (1 - 0.45)));
+      const { far } = table;
+      const away = 1 - own;
+      const size = lerp(1, far.size, away);
+      const sway = time * far.slow + far.from;
+      const over = depths[DATA] + lerp(0, PAPER[0], boards) + PAPER[1] * boards * lit[i];
+      const [x, y] = [
+        lerp(table.x, far.x + 26 * Math.sin(sway), away),
+        lerp(table.y, far.y + 20 * Math.cos(sway * 1.3), away)
+      ];
+      const z = lerp(over, far.z, away);
+      const near = away && scene.pointer ? away * nearness(pile.view, x, y, z, scene.pointer) : 0;
+      const turned = away * (1 - 0.8 * near);
+      if (boards > 0 && own === 1)
+        pile.sheet({
+          x: table.x,
+          y: table.y + 2,
+          z: depths[DATA] + 0.5,
+          width: table.width,
+          height: table.height,
+          corner: CORNER,
+          kind: SHADOW,
+          soft: 5 + 9 * lit[i],
+          tone: 0,
+          alpha: 0.75 * shown[DATA] * boards
+        });
       pile.sheet({
-        x: table.x,
-        y: table.y + 2,
-        z: depths[DATA] + 0.5,
-        width: table.width,
-        height: table.height,
-        corner: CORNER,
-        kind: SHADOW,
-        soft: 5 + 9 * lit[i],
-        tone: 0,
-        alpha: 0.75 * shown[DATA] * boards
+        x,
+        y,
+        z,
+        width: table.width * size,
+        height: table.height * size,
+        corner: CORNER * size,
+        pitch: turned * (far.turn[0] + 0.12 * Math.sin(sway * 1.1)),
+        yaw: turned * (far.turn[1] + 0.16 * Math.cos(sway * 0.9)),
+        roll: turned * (far.turn[2] + 0.05 * Math.sin(sway)),
+        curl: flying ? 14 * away * Math.sin(sway * 1.7) + 26 * Math.sin(Math.PI * own) : 0,
+        kind: TABLE,
+        tone: lerp(
+          lerp(TABLE_TONES.map, TABLE_TONES.board, boards),
+          lerp(...TABLE_TONES.far, far.depth) + TORCH.light * near,
+          away
+        ),
+        alpha:
+          shown[DATA] * (table.isCore ? scene.core : lerp(1, table.seen ? scene.hanging : 0, clamp(2.5 * away - 1.5))),
+        soft: turned * lerp(0.8, 5, far.depth),
+        lit: lit[i],
+        a: i,
+        b: table.rows,
+        c: size
       });
-    pile.sheet({
-      x,
-      y,
-      z,
-      width: table.width * size,
-      height: table.height * size,
-      corner: CORNER * size,
-      pitch: turned * (far.turn[0] + 0.12 * Math.sin(sway * 1.1)),
-      yaw: turned * (far.turn[1] + 0.16 * Math.cos(sway * 0.9)),
-      roll: turned * (far.turn[2] + 0.05 * Math.sin(sway)),
-      curl: flying ? 14 * away * Math.sin(sway * 1.7) + 26 * Math.sin(Math.PI * own) : 0,
-      kind: TABLE,
-      tone: lerp(
-        lerp(TABLE_TONES.map, TABLE_TONES.board, boards),
-        lerp(...TABLE_TONES.far, far.depth) + TORCH.light * near,
-        away
-      ),
-      alpha: shown[DATA] * (table.isCore ? scene.core : lerp(1, scene.hanging, away)),
-      soft: turned * lerp(0.8, 5, far.depth),
-      lit: lit[i],
-      a: i,
-      b: table.rows,
-      c: size
     });
-  });
+  }
 
   shade(DATA, PAPER[0] + 1, Math.min(shown[DATA], shown[MODULES]) * scene.around);
 
   // The modules: keys on a board, set down one after the other.
-  if (shown[MODULES] > 0) {
+  if (shown[MODULES] > 0 && (scene.around > 0 || entered.solid > 0)) {
     const around = shown[MODULES];
     board(MODULES, around * scene.around);
     modules.forEach(({ centerX, centerY }, i) => {
@@ -294,6 +289,7 @@ export function layStack(pile: Pile, scene: StackScene) {
     modules.forEach((module, i) => {
       if (!moduleHasApi(module)) return;
       const there = come(module.centerX);
+      const busy = Math.max(routes[i], traffic.panels[i]);
       solid(
         {
           x: module.centerX,
@@ -304,59 +300,73 @@ export function layStack(pile: Pile, scene: StackScene) {
           corner: KEY.corner,
           tall: PANEL.tall,
           bevel: 1,
-          tone: lerp(PANEL.tone, PANEL.lit, routes[i]),
+          tone: lerp(PANEL.tone, PANEL.lit, busy),
           label: COUNTS_FROM + i,
           ink: 1,
-          print: lerp(0.62, 1, routes[i])
+          print: lerp(0.62, 1, busy)
         },
         shown[API] * there
       );
     });
-    dots.forEach((own, i) =>
-      own.forEach(({ x, y }, k) => {
-        // Asked for, they come up one after the other.
-        const late = smoothstep(clamp(routes[i] * 1.8 - (k / own.length) * 0.8));
-        const there = come(x);
-        const wide = lerp(...STUD.wide, late);
-        solid(
-          {
-            x,
-            y,
-            z: depths[API] + PANEL.tall + 60 * (1 - there),
-            width: wide,
-            height: wide,
-            corner: wide / 2,
-            tall: lerp(...STUD.tall, late),
-            bevel: 1,
-            tone: lerp(...STUD.tones, late)
-          },
-          shown[API] * there
-        );
-      })
-    );
+    pins.forEach(({ i, k, x, y }, pin) => {
+      const { routes: own } = modules[i];
+      // Asked for, they come up one after the other.
+      const late = smoothstep(clamp(routes[i] * 1.8 - (k / own) * 0.8));
+      const light = Math.max(late, traffic.glow[pin]);
+      const there = come(x);
+      const wide = lerp(...STUD.wide, light);
+      solid(
+        {
+          x,
+          y,
+          z: depths[API] + PANEL.tall + 60 * (1 - there),
+          width: wide,
+          height: wide,
+          corner: wide / 2,
+          tall: Math.max(0.8, lerp(...STUD.tall, late + traffic.rise[pin])),
+          bevel: 1,
+          tone: lerp(...STUD.tones, light)
+        },
+        shown[API] * there
+      );
+    });
     shade(API, PANEL.tall + STUD.tall[0] + 1, Math.min(shown[API], shown[INTERFACE]));
   }
 
   if (shown[INTERFACE] > 0) board(INTERFACE, shown[INTERFACE] * boards);
 
-  if (request && request.alpha > 0) {
-    const { module, from, alpha, plug, toKey, toData } = request;
-    // It runs through the empty corner of the key, clear of the name.
-    const [x, y] = [module.centerX + WAY[0], module.centerY + WAY[1]];
-    const i = modules.indexOf(module);
-    const run = -time * 46;
-    const api = [x, y, depths[API] + PANEL.tall] as const;
-    const key = [x, y, depths[MODULES] + standing * (KEY.tall + LIFTS * lifts[i])] as const;
-    const foot = [x, y, depths[MODULES] - BOARD.thick] as const;
-    const data = [x, y, depths[DATA] + 4] as const;
-    const line = { width: 2.4, alpha, run };
-    if (from) pile.line({ ...line, from: [from[0], from[1], depths[INTERFACE] - BOARD.thick], to: api, drawn: plug });
-    if (moduleHasApi(module)) pile.line({ ...line, from: [x, y, depths[API] - BOARD.thick], to: key, drawn: toKey });
-    // A module without tables of its own is as far as it goes.
-    if (!module.tables.length) return;
-    pile.line({ ...line, from: foot, to: data, drawn: toData });
-    const landed = segmentProgress(toData, 0.9, 1);
-    if (landed > 0)
-      pile.sheet({ x, y, z: data[2], width: 13, height: 13, corner: 6.5, tone: 1, alpha: alpha * landed });
+  // The requests: each only in the gap that it goes through, so that it comes out of one board and sinks into the next.
+  for (const { x, y, gap, share, down, i } of traffic.rods) {
+    const under = shown[INTERFACE] > 0;
+    const from = [
+      under ? depths[INTERFACE] - BOARD.thick : depths[API] + ROD.from,
+      depths[API] - BOARD.thick,
+      depths[MODULES] - BOARD.thick
+    ][gap];
+    const to = [
+      depths[API] + PANEL.tall,
+      depths[MODULES] + standing * (KEY.tall + LIFTS * lifts[i]),
+      depths[DATA] + PAPER[0]
+    ][gap];
+    const long = lerp(...ROD.long, gap === 0 ? share : 0.5);
+    const head = lerp(from, to, share);
+    const [foot, top] = down ? [head, Math.min(from, head + long)] : [Math.max(to, head - long), head];
+    // Over the routes there is nothing it could come out of but the dark.
+    const seen = gap === 0 && !under ? smoothstep(clamp(share * 2.2)) : 1;
+    if (top - foot < 1) continue;
+    solid(
+      {
+        x,
+        y,
+        z: foot,
+        width: ROD.wide,
+        height: ROD.wide,
+        corner: ROD.wide / 2,
+        tall: top - foot,
+        bevel: 1,
+        tone: ROD.tone
+      },
+      scene.flows * seen
+    );
   }
 }

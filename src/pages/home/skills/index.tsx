@@ -6,14 +6,15 @@ import { SystemArtwork } from '@/components/common/system-artwork';
 import { RollText } from '@/components/motion/roll-text';
 import { projectTechnologyKeys, technologyKeyByName } from '@/data/cinematic/home-skills';
 import { projectSummaries } from '@/data/project-summaries';
-import { SYSTEM_EFFECT_META } from '@/data/system-effects';
+import { SYSTEM_EFFECTS } from '@/data/system-effects';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
+import { arrowStep } from '@/lib/arrow-step';
 import { getProjectAccent } from '@/lib/project-accent';
 
 const CATEGORIES = [
   {
     name: 'Frontend',
-    ...SYSTEM_EFFECT_META.Frontend,
+    effect: SYSTEM_EFFECTS.Frontend,
     icon: Code2,
     image: '/editorial/system-frontend-960.webp',
     technologies: [
@@ -39,7 +40,7 @@ const CATEGORIES = [
   },
   {
     name: 'Backend',
-    ...SYSTEM_EFFECT_META.Backend,
+    effect: SYSTEM_EFFECTS.Backend,
     icon: ServerCog,
     image: '/editorial/system-backend.webp',
     technologies: [
@@ -63,14 +64,14 @@ const CATEGORIES = [
   },
   {
     name: 'Database',
-    ...SYSTEM_EFFECT_META.Database,
+    effect: SYSTEM_EFFECTS.Database,
     icon: Database,
     image: '/editorial/system-database.webp',
     technologies: ['PostgreSQL', 'Redis', 'MongoDB', 'MySQL']
   },
   {
     name: 'DevOps',
-    ...SYSTEM_EFFECT_META.DevOps,
+    effect: SYSTEM_EFFECTS.DevOps,
     icon: CloudCog,
     image: '/editorial/system-devops.webp',
     technologies: [
@@ -93,7 +94,7 @@ const CATEGORIES = [
   },
   {
     name: 'Tools',
-    ...SYSTEM_EFFECT_META.Tools,
+    effect: SYSTEM_EFFECTS.Tools,
     icon: Wrench,
     image: '/editorial/system-tools.webp',
     technologies: [
@@ -147,11 +148,8 @@ export const Skills = () => {
   };
   // The pointer crosses other tabs on its way to one, and a slide does not change for each of them.
   const { schedule: previewCategory, cancel: cancelCategoryPreview } = useHoverIntent(selectCategory, 110);
-  const projects = projectSummaries;
   const active = CATEGORIES.find((category) => category.name === activeCategory) ?? CATEGORIES[0];
-  const evidenceProjects = projects.filter((project) =>
-    selected ? used(project.slug, selected) : project.evidenceCategories.includes(activeCategory)
-  );
+  const evidenceProjects = selected ? projectSummaries.filter(({ slug }) => used(slug, selected)) : projectSummaries;
 
   const activeIndex = CATEGORIES.findIndex((category) => category.name === activeCategory);
   const selectAdjacentCategory = (direction: number) => {
@@ -197,7 +195,6 @@ export const Skills = () => {
                 key={category.name}
                 data-skill-index={CATEGORIES.indexOf(category)}
                 data-signal
-                data-signal-color={category.color}
                 role="tab"
                 aria-selected={activeCategory === category.name}
                 tabIndex={activeCategory === category.name ? 0 : -1}
@@ -207,14 +204,8 @@ export const Skills = () => {
                 onPointerDown={cancelCategoryPreview}
                 onClick={() => selectCategory(category.name)}
                 onKeyDown={(event) => {
-                  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-                    event.preventDefault();
-                    selectAdjacentCategory(1);
-                  }
-                  if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    selectAdjacentCategory(-1);
-                  }
+                  const step = arrowStep(event);
+                  if (step) selectAdjacentCategory(step);
                 }}
                 data-on={activeCategory === category.name}
                 className="key group flex min-h-14 items-center justify-center px-2 md:font-display md:text-2xl md:uppercase md:leading-none lg:min-h-20 lg:w-full lg:justify-between lg:border-b lg:border-rule-soft lg:px-5 lg:text-left lg:text-4xl lg:last:border-b-0 lg:[--bar:3rem] xl:min-h-24 xl:text-5xl">
@@ -298,10 +289,10 @@ export const Skills = () => {
                       to={`/projects/${project.slug}`}
                       data-cursor={`View ${project.title}`}
                       data-signal
-                      data-signal-color={getProjectAccent(project.slug).background}
+                      data-signal-color={getProjectAccent(project.slug)}
                       data-lit={lit || undefined}
                       data-apart={(technology && !lit) || undefined}
-                      style={{ '--own': getProjectAccent(project.slug).background } as CSSProperties}
+                      style={{ '--own': getProjectAccent(project.slug) } as CSSProperties}
                       {...point({ project: project.slug })}
                       className="own-link relation group flex min-h-11 items-center gap-1.5 font-semibold">
                       <RollText text={project.title} hover />

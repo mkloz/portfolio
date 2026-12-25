@@ -1,7 +1,17 @@
 [data-experience='cinematic'] .cin-reel {
   --reel-disp: 'Cinematic Anton', Impact, sans-serif;
   --reel-text: 'Cinematic DM Sans', sans-serif;
+  /* The picture's box, and its growth into the room of a wide window: the same as reelGrowth in geometry.ts. */
+  --reel-grow: calc(1 + 1.25 * (var(--grow) - 1));
+  --reel-width: calc(560px * var(--reel-grow));
+  --reel-height: calc(330px * var(--reel-grow));
   position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  perspective: 1000px;
+  perspective-origin: 720px 450px;
   color: #f2f2f2;
   pointer-events: none;
 }
@@ -14,31 +24,12 @@
 }
 [data-experience='cinematic'] .cin-reel :is(.wt, .wimg) {
   pointer-events: auto;
+  /* Seen only where the system's pointer stays (home.css). */
+  cursor: pointer;
 }
 [data-experience='cinematic'] .cin-reel :focus-visible {
   outline: 2px solid white;
   outline-offset: 3px;
-}
-[data-experience='cinematic'] .cin-reel {
-  left: 0;
-  top: 0;
-  width: 1440px;
-  height: 900px;
-  perspective: 1000px;
-  perspective-origin: 720px 450px;
-  /* The picture's box, and its growth into the room of a wide window: the same as fitReel in geometry.ts. */
-  --reel-grow: calc(1 + 1.25 * (var(--grow) - 1));
-  --reel-width: calc(560px * var(--reel-grow));
-  --reel-height: calc(330px * var(--reel-grow));
-}
-.reel-wave {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-[data-experience='cinematic'] .cin-process .proc-scene.is-bent {
-  clip-path: none !important;
 }
 [data-experience='cinematic'] .cin-reel .reel-band {
   left: calc(40px - var(--bleed));
@@ -111,8 +102,6 @@
   top: calc(450px - var(--reel-height) / 2);
   width: var(--reel-width);
   height: var(--reel-height);
-  overflow: hidden;
-  background: #111;
 }
 [data-experience='cinematic'] .cin-reel .wimg img {
   left: 0;
@@ -121,6 +110,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 0;
+  border-radius: calc(var(--reel-width) * 11 / 280);
 }
 [data-experience='cinematic'] .cin-reel .wt {
   left: calc(1050px + 0.4 * var(--bleed));
@@ -141,12 +131,12 @@
   text-transform: uppercase;
   letter-spacing: 0.015em;
   color: #fff;
+  transition: filter 0.25s;
 }
 [data-experience='cinematic'] .cin-reel .wt em {
   position: relative;
   display: block;
   font: 500 14px/1 var(--reel-text);
-  font-style: normal;
   color: #fff;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -195,20 +185,6 @@
 [data-experience='cinematic'] .cin-reel .wview:focus-visible svg {
   transform: translateX(4px);
 }
-/* The first project opens into a page of its own, beyond the build just shown: its arrow leans that way once, as the
-   link appears. */
-[data-experience='cinematic'] .cin-reel .wview.is-inviting svg {
-  animation: reel-nudge 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.25s;
-}
-@keyframes reel-nudge {
-  0%,
-  100% {
-    transform: none;
-  }
-  40% {
-    transform: translateX(5px);
-  }
-}
 [data-experience='cinematic'] .cin-reel .wicons {
   position: relative;
   display: flex;
@@ -225,7 +201,6 @@
   border: 0;
   background: rgba(255, 255, 255, 0.09);
   color: #fff;
-  cursor: pointer;
   text-decoration: none;
   transition:
     background 0.25s,
@@ -324,55 +299,11 @@
 [data-experience='cinematic'] .cin-reel .wmenu a:focus-visible {
   background: #222;
 }
-[data-experience='cinematic'] .cin-reel .wt b {
-  cursor: pointer;
-}
-[data-experience='cinematic'] .cin-reel .wt,
-[data-experience='cinematic'] .cin-reel .wimg {
-  cursor: pointer;
-}
 /* A neighbour's name comes up under the pointer: a click turns the reel to it. */
-[data-experience='cinematic'] .cin-reel .wt b {
-  transition: filter 0.25s;
-}
 [data-experience='cinematic'] .cin-reel .wt:hover b {
   filter: brightness(1.8);
-}
-/* Pointing anywhere on the first project's text is pointing at its link. */
-[data-experience='cinematic'] .cin-reel .wt.chov .wview svg {
-  transform: translateX(4px);
 }
 
 [data-experience='cinematic'] .cin-reel [data-row] {
   display: contents;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-experience='cinematic'] .cin-reel :where(*, *::before, *::after) {
-    transition: none !important;
-    animation: none !important;
-  }
-}
-
-[data-experience='cinematic'] .cin-reel .reel-dim {
-  inset: 0;
-  background: #000;
-  pointer-events: none;
-}
-
-[data-experience='cinematic'] .cin-reel .reel-layer {
-  inset: 0;
-}
-[data-experience='cinematic'] .cin-reel .reel-layer-1 {
-  filter: blur(4.5px);
-  opacity: 0;
-}
-[data-experience='cinematic'] .cin-reel .reel-layer-2 {
-  filter: blur(9px);
-  opacity: 0;
-}
-/* The dimming and the two blurred copies change opacity every frame as the reel turns. On layers of their own they
-   fade without the pictures under them, and the blur, being painted again. */
-[data-experience='cinematic'] .cin-reel :is(.reel-layer-1, .reel-layer-2, .reel-dim) {
-  will-change: opacity;
 }

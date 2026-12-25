@@ -3,7 +3,7 @@ import './hero.css';
 import { forwardRef, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
-import { type GlassBox, outlineShape } from '@/components/motion/cursor';
+import { type GlassBox, outlineShape } from '@/components/glass/glass-box';
 import { CAPITAL, outlineLetter, outlineRun } from '@/components/motion/letter-outline';
 import { RollText } from '@/components/motion/roll-text';
 import { RainButton } from '@/components/secrets/rain-button';
@@ -15,20 +15,22 @@ import {
   easeInOutCubic,
   easeOutCubic,
   easeSegment,
-  lerp,
   segmentProgress,
   smoothstep
 } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 import { hintWanted, learnHint } from '@/lib/hints';
+import { reducedMotion } from '@/lib/media';
+import { isKeyboardClick, isPlainClick } from '@/lib/plain-click';
 import { findSecret } from '@/lib/secrets';
 
-import { style } from '../frame-dom';
-import { WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from '../process/geometry';
+import type { Chapter } from '../chapters';
+import { opacity, setInert, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 import { NAME_BOX, NAME_SIZE, type NameLetter } from './name-box';
 import { createNameKeys, letterTyped, PAUSE_MS } from './name-keys';
+import { PhotoViewer } from './photo-viewer';
 import { createTypedGlass, type TypedGlass } from './typed-glass';
 
 export interface HeroIntro {
@@ -46,8 +48,6 @@ export interface HeroHandle {
   measure(): { portrait: DOMRect; mark: DOMRect } | null;
   /** The letter of the name under the pointer, for its glass. */
   outline(): GlassBox | null;
-  /** Unprojected stage coordinates of the portrait window for adjacent scene rendering. */
-  cardSnapshot(): { x: number; y: number; width: number; height: number; opacity: number };
 }
 
 interface HeroElements {
@@ -56,22 +56,10 @@ interface HeroElements {
   /** The name whole and unseen over its letters, for selecting; it shows only while the letters are at rest. */
   readonly copy: HTMLElement | null;
   readonly bits: readonly HTMLElement[];
-  readonly photo: HTMLElement;
   readonly figure: HTMLImageElement;
   readonly shade: HTMLElement;
-  readonly photoClip: HTMLElement;
-  readonly grid: HTMLElement;
-  readonly edges: readonly HTMLElement[];
 }
 
-const CARD_START = { x: 672, y: 758, width: 96, height: 118 };
-/** The build's window, which the card opens into, as large as the stage draws it. */
-const cardEnd = (grow: number) => ({
-  x: 720 - (720 - WINDOW_LEFT) * grow,
-  y: 450 - (450 - WINDOW_TOP) * grow,
-  width: WINDOW_WIDTH * grow,
-  height: WINDOW_HEIGHT * grow
-});
 const NAME = hero.name.toUpperCase();
 /** Where a capital of the name begins in its line, as a share of the size of the type, and the room between it and the
  * glass round it. */
@@ -84,56 +72,56 @@ const NAME_FACE = "'Cinematic Anton'";
 const KEY_DIP = 11;
 /** How quickly the letters let the pointer go when a card comes between, and take it up again, per second. */
 const COVER_RATE = 12;
-/** The keys play up to this logical time, while the name is still whole. */
+/** The keys play up to this time, while the name is still whole. */
 const KEYS_UNTIL = 0.12;
 /** A press that moves this far is a selection, and lets the letter go. */
 const PRESS_SLIP = 6;
 /** Seconds the name stands still before its letters show that they are keys, and the time from one to the next. */
 const NOD_AFTER = 3;
 const NOD_MS = 65;
-const WINDOW_EDGES = ['top', 'bottom', 'left', 'right'] as const;
 // Where the figure sits in the photo, in the photo's pixels.
 const FIGURE = { x: 492, y: 252 };
-/** Where the photo sits in the card when the card crops it top to bottom: 0 keeps the top, 1 the foot. */
-const PHOTO_ANCHOR_Y = 0.9;
 /** The card's centre at rest, and how near the pointer must come for the wall to fall into shadow. */
-const CARD_CENTER = { x: 720, y: 817 };
+const CARD_CENTER = { x: 720, y: 805 };
 const LIGHT_NEAR = 130;
 const LIGHT_FAR = 330;
 /** How dark the wall goes, and how quickly the light follows, per second. */
 const SHADE = 0.62;
 const LIGHT_RATE = 5;
 
-// Match the browser's layout precision before snapping the untransformed image paint box.
-const layoutCoordinate = (value: number) => Math.floor(value * 64) / 64;
-
 function nameLetters(letters: readonly HTMLElement[]): NameLetter[] {
   return letters.map((letter, i) => ({ letter: NAME[i], left: letter.offsetLeft, width: letter.offsetWidth }));
 }
 
 interface HeroProps {
-  onProjects: (keyboard: boolean) => void;
+  /** Goes to a section; `keyboard` when the link was pressed from there, so focus can follow into it. */
+  onJump: (chapter: Chapter, keyboard: boolean) => void;
   /** Whether something lies over the letters at a point of the window. */
   covered: (x: number, y: number, target: Element | null) => boolean;
   /** The first or the last name was spelled on the letters. */
   onSpelled: () => void;
+  /** A dialog is over the page, or none is any more: what draws the pointer goes there. */
+  onStand: (host: HTMLElement | null) => void;
   invalidate: () => void;
 }
 
 export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
-  { onProjects, covered: coveredAt, onSpelled, invalidate },
+  { onJump, covered: coveredAt, onSpelled, onStand, invalidate },
   ref
 ) {
   const root = useRef<HTMLElement>(null);
-  const card = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLButtonElement>(null);
+  const [viewing, setViewing] = useState(false);
   const mark = useRef<HTMLSpanElement>(null);
   const elements = useRef<HeroElements | null>(null);
-  const snapshot = useRef({ ...CARD_START, opacity: 1 });
   const layered = useRef(false);
-  const light = useRef({ value: 0, at: 0 });
+  /** How far the wall behind him has fallen into shadow. */
+  const light = useRef(0);
   const [keys] = useState(() => createNameKeys(NAME));
   /** Whether the letters are in place and answer as keys. */
   const playable = useRef(false);
+  /** The name has gone, nothing here moves any more, and all of it is written as it then is. */
+  const gone = useRef(false);
   /** The same list until the name is laid out differently. */
   const places = useRef<readonly NameLetter[]>([]);
   const outline = useRef<ReturnType<HeroHandle['outline']>>(null);
@@ -145,17 +133,13 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
     const el = root.current;
     if (!el) return;
     const heading = el.querySelector<HTMLElement>('.cin-hero-name');
-    const photo = el.querySelector<HTMLElement>('.cin-hero-photo');
     const figure = el.querySelector<HTMLImageElement>('.cin-hero-figure');
     const shade = el.querySelector<HTMLElement>('.cin-hero-shade');
-    const photoClip = el.querySelector<HTMLElement>('.cin-hero-photo-clip');
-    const grid = el.querySelector<HTMLElement>('.cin-hero-grid');
-    if (!heading || !photo || !figure || !shade || !photoClip || !grid) return;
+    if (!heading || !figure || !shade) return;
     const letters = Array.from(heading.querySelectorAll<HTMLElement>('.cin-hero-letter'));
     const copy = heading.querySelector<HTMLElement>('.selection-copy');
     const bits = Array.from(el.querySelectorAll<HTMLElement>('[data-hero-bit]'));
-    const edges = Array.from(el.querySelectorAll<HTMLElement>('.cin-hero-edge'));
-    elements.current = { name: heading, letters, copy, bits, photo, figure, shade, photoClip, grid, edges };
+    elements.current = { name: heading, letters, copy, bits, figure, shade };
     places.current = nameLetters(letters);
     // The figure lies exactly over the photo; the wall can only darken once it has arrived.
     let live = true;
@@ -179,17 +163,18 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
       measure() {
         if (!root.current || !elements.current || !card.current || !mark.current) return null;
         places.current = nameLetters(elements.current.letters);
+        gone.current = false;
         return { portrait: card.current.getBoundingClientRect(), mark: mark.current.getBoundingClientRect() };
       },
       outline: () => outline.current,
-      cardSnapshot() {
-        return snapshot.current;
-      },
       paint(frame, intro, covered = false) {
         const nodes = elements.current;
         const portrait = card.current;
         if (!nodes || !portrait) return false;
         const { t, now, pointer, reducedMotion, geometry } = frame;
+        const over = t > HOME_TIMELINE.nameUp[1];
+        if (over && gone.current) return false;
+        const played = playable.current;
         const nameScale = 1 + (2 * geometry.bleed) / NAME_BOX.width;
         const enter = (delay: number, duration: number) => {
           if (reducedMotion || (intro.startedAt !== null && intro.startedAt < 0)) return 1;
@@ -204,8 +189,8 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
         uncovered.current += (free - uncovered.current) * dampingFactor(frame.dt, COVER_RATE);
         if (Math.abs(free - uncovered.current) < 0.004) uncovered.current = free;
         outline.current = null;
-        const run = playable.current ? keys.run(now) : null;
-        const answers = playable.current && !run && !reducedMotion && pointer.on && uncovered.current > 0.5;
+        const run = played ? keys.run(now) : null;
+        const answers = played && !run && !reducedMotion && pointer.on && uncovered.current > 0.5;
         nodes.letters.forEach((letter, i) => {
           const place = places.current[i];
           const center = 720 + (NAME_BOX.left + place.left + place.width / 2 - 720) * nameScale;
@@ -264,90 +249,37 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
           const progress = own ? handed : enter(420 + index * 110, 760);
           const px = isMark ? -pointer.smoothed.x * 9 * hover : 0;
           const py = -16 * (1 - bio) + (isMark ? -pointer.smoothed.y * 5 * hover : 0) + (own ? 0 : (1 - progress) * 22);
-          const opacity = Math.round(bio * progress * 1000) / 1000;
-          style(bit, 'opacity', String(opacity));
+          const shown = bio * progress;
+          // Hidden outright at the end too: a transparent layer that stops changing can stay drawn in Safari.
+          opacity(bit, shown);
           style(bit, 'transform', `translate(${px.toFixed(2)}px,${py.toFixed(2)}px)`);
           if (index === 0) {
-            const inert = opacity <= 0.002;
-            if (bit.inert !== inert) bit.inert = inert;
+            setInert(bit, shown <= 0.002);
           }
         });
 
-        const morph = smoothstep(segmentProgress(t, ...HOME_TIMELINE.morph));
-        // Match the source layout's tenth-pixel card rounding before applying the intro. The card stays still under
-        // the pointer; only the name and the mark answer it.
-        const end = cardEnd(geometry.grow);
-        const width = Number(lerp(CARD_START.width, end.width, morph).toFixed(1));
-        const height = Number(lerp(CARD_START.height, end.height, morph).toFixed(1));
-        const x = Number(lerp(CARD_START.x, end.x, morph).toFixed(1));
-        const y = Number(lerp(CARD_START.y, end.y, morph).toFixed(1));
         const entry = intro.handedAt === undefined ? enter(560, 900) : 1;
-        const opacity =
-          (1 - smoothstep(segmentProgress(t, ...HOME_TIMELINE.portraitOut))) *
-          (intro.handedAt === undefined ? entry : handed);
-        snapshot.current = { x, y, width, height, opacity };
         style(
           portrait,
           'transform',
-          `translate(${x + width / 2}px,${y + height / 2 + Number(((1 - entry) * 34).toFixed(1))}px) scale(${(0.9 + 0.1 * entry).toFixed(3)}) translate(${-width / 2}px,${-height / 2}px) scale(${width / CARD_START.width},${height / CARD_START.height})`
+          `translateY(${((1 - entry) * 34).toFixed(1)}px) scale(${(0.9 + 0.1 * entry).toFixed(3)})`
         );
-        style(portrait, 'opacity', String(Math.round(opacity * 1000) / 1000));
-
-        // Fit the intrinsic photo inside the border, then snap its painted box the
-        // way the prototype's object-fit image does before the stage is scaled.
-        const snap = morph > 0;
-        const clipX = (snap ? layoutCoordinate(x) : x) + 1;
-        const clipY = (snap ? layoutCoordinate(y) : y) + 1;
-        const iw = (snap ? layoutCoordinate(width) : width) - 2;
-        const ih = (snap ? layoutCoordinate(height) : height) - 2;
-        const asset = cinematicImages.heroPortrait;
-        const cover = Math.max(iw / asset.width, ih / asset.height);
-        const paintedX = clipX + (iw - asset.width * cover) / 2;
-        // Anchored low: he sits near the photo's foot, so the open card trims the sky, not his feet.
-        const paintedY = clipY + (ih - asset.height * cover) * PHOTO_ANCHOR_Y;
-        const left = snap ? Math.round(paintedX) : paintedX;
-        const top = snap ? Math.round(paintedY) : paintedY;
-        const right = snap ? Math.round(paintedX + asset.width * cover) : paintedX + asset.width * cover;
-        const bottom = snap ? Math.round(paintedY + asset.height * cover) : paintedY + asset.height * cover;
-        style(
-          nodes.photoClip,
-          'transform',
-          `translate(${((clipX - x) * CARD_START.width) / width}px,${((clipY - y) * CARD_START.height) / height}px) scale(${iw / width},${ih / height})`
-        );
-        const px = ((left - clipX) * CARD_START.width) / iw;
-        const py = ((top - clipY) * CARD_START.height) / ih;
-        const sx = ((right - left) * CARD_START.width) / (asset.width * iw);
-        const sy = ((bottom - top) * CARD_START.height) / (asset.height * ih);
-        style(nodes.photo, 'transform', `translate(${px}px,${py}px) scale(${sx},${sy})`);
-        const photoShown = Math.round((1 - easeSegment(t, HOME_TIMELINE.photoOut)) * 1000) / 1000;
-        style(nodes.photo, 'opacity', String(photoShown));
+        const shown = bio * (intro.handedAt === undefined ? entry : handed);
+        opacity(portrait, shown);
+        setInert(portrait, shown <= 0.5);
         // Near the pointer the wall behind him falls into shadow while he stays lit, as if a stage light found him;
         // away from it, the room comes back. It answers how near the pointer is, not where it moves.
         const fromCard = Math.hypot(pointer.stage.x - CARD_CENTER.x, pointer.stage.y - CARD_CENTER.y);
         const wanted =
-          layered.current && !reducedMotion && pointer.on && photoShown > 0
+          layered.current && !reducedMotion && pointer.on && shown > 0
             ? hover * enter(600, 900) * (1 - smoothstep(clamp((fromCard - LIGHT_NEAR) / (LIGHT_FAR - LIGHT_NEAR))))
             : 0;
-        const shade = light.current;
-        const seconds = shade.at ? Math.min(0.05, Math.max(0, (now - shade.at) / 1000)) : 0;
-        shade.at = now;
-        shade.value += (wanted - shade.value) * (1 - Math.exp(-seconds * LIGHT_RATE));
-        if (Math.abs(wanted - shade.value) < 0.002) shade.value = wanted;
-        style(nodes.shade, 'opacity', (shade.value * SHADE).toFixed(3));
-        const edgeOpacity = (0.11 * segmentProgress(t, 0.5, 0.9)).toFixed(3);
-        nodes.edges.forEach((edge, i) => {
-          style(edge, 'opacity', edgeOpacity);
-          if (edgeOpacity !== '0.000') {
-            style(
-              edge,
-              'transform',
-              i < 2 ? `scaleY(${CARD_START.height / height})` : `scaleX(${CARD_START.width / width})`
-            );
-          }
-        });
-        // Counter-scale the grid so its 24px pitch remains steady while the window grows.
-        style(nodes.grid, 'transform', `scale(${CARD_START.width / width},${CARD_START.height / height})`);
-        return shade.value !== wanted || uncovered.current !== free || keysMoving || glassMoving;
+        light.current += (wanted - light.current) * dampingFactor(frame.dt, LIGHT_RATE);
+        if (Math.abs(wanted - light.current) < 0.002) light.current = wanted;
+        style(nodes.shade, 'opacity', (light.current * SHADE).toFixed(3));
+        const moving = light.current !== wanted || uncovered.current !== free || keysMoving || glassMoving;
+        gone.current = over && !moving && !played;
+        return moving;
       }
     }),
     [keys]
@@ -421,8 +353,9 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
       resting = playable.current && !document.hidden ? resting + 1 : 0;
       if (resting < NOD_AFTER) return;
       window.clearInterval(watch);
-      if (!hintWanted('name') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (!hintWanted('name') || reducedMotion()) return;
       nods = Array.from(NAME, (_, i) =>
+        // eslint-disable-next-line @eslint-react/web-api-no-leaked-timeout -- the cleanup clears every one in the list
         window.setTimeout(() => {
           if (!playable.current) return;
           keys.nod(i, performance.now());
@@ -430,26 +363,22 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
         }, i * NOD_MS)
       );
     }, 1000);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
-    window.addEventListener('pointercancel', onPointerUp, { passive: true });
-    window.addEventListener('blur', onBlur);
+    const listening = new AbortController();
+    const listens = { passive: true, signal: listening.signal };
+    window.addEventListener('keydown', onKeyDown, listens);
+    window.addEventListener('keyup', onKeyUp, listens);
+    window.addEventListener('pointerdown', onPointerDown, listens);
+    window.addEventListener('pointermove', onPointerMove, listens);
+    window.addEventListener('pointerup', onPointerUp, listens);
+    window.addEventListener('pointercancel', onPointerUp, listens);
+    window.addEventListener('blur', onBlur, listens);
     return () => {
       window.clearInterval(watch);
       window.clearTimeout(forgets);
       typedGlass.current?.dispose();
       typedGlass.current = null;
       nods.forEach(window.clearTimeout);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      window.removeEventListener('blur', onBlur);
+      listening.abort();
     };
   }, [invalidate, keys]);
 
@@ -457,6 +386,7 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
     <section id={READING_IDS.hero} className="cin-hero" ref={root} aria-label="Introduction">
       <h1
         className="cin-hero-name"
+        translate="no"
         aria-label={hero.name}
         data-hover
         data-hint="Type my name"
@@ -481,15 +411,15 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
               <a
                 key={label}
                 aria-label={label + ' ↗'}
-                href={scene ? '#projects' : href}
+                href={href}
                 target={opensNewTab ? '_blank' : undefined}
                 rel={opensNewTab ? 'noopener' : undefined}
                 onClick={
                   scene
                     ? (event) => {
-                        if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                        if (!isPlainClick(event)) return;
                         event.preventDefault();
-                        onProjects(event.detail === 0);
+                        onJump(scene, isKeyboardClick(event));
                       }
                     : undefined
                 }>
@@ -500,44 +430,44 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
           <ExperienceSwitch className="cin-switch" />
         </nav>
       </div>
-      <div className="cin-hero-mark" data-hero-bit aria-hidden="true">
+      <div className="cin-hero-mark" data-hero-bit aria-hidden="true" translate="no">
         <span ref={mark}>MK</span>
       </div>
-      <div className="cin-hero-side cin-hero-left" data-hero-bit>
-        <span>{hero.introduction[0]}</span>
-        <b>{hero.introduction[1]}</b>
-      </div>
-      <div className="cin-hero-side cin-hero-right" data-hero-bit>
-        <span>{hero.introduction[2]}</span>
-        <b>{hero.introduction[3]}</b>
-      </div>
-      <div className="cin-hero-card" ref={card} aria-hidden="true">
-        <div className="cin-hero-grid" />
-        <div className="cin-hero-photo-clip">
-          <div className="cin-hero-photo">
-            <img
-              className="cin-hero-flat"
-              src={cinematicImages.heroPortrait.src}
-              width={cinematicImages.heroPortrait.width}
-              height={cinematicImages.heroPortrait.height}
-              alt=""
-            />
-            <div className="cin-hero-shade" />
-            <img
-              className="cin-hero-figure"
-              src={cinematicImages.heroFigure.src}
-              width={cinematicImages.heroFigure.width}
-              height={cinematicImages.heroFigure.height}
-              style={{ left: FIGURE.x, top: FIGURE.y }}
-              decoding="async"
-              alt=""
-            />
-          </div>
-        </div>
-        {WINDOW_EDGES.map((edge) => (
-          <div key={edge} className="cin-hero-edge" data-edge={edge} />
-        ))}
-      </div>
+      <button
+        type="button"
+        className="cin-hero-card"
+        ref={card}
+        aria-label="See the photo large"
+        aria-haspopup="dialog"
+        data-cursor="Open"
+        data-open={viewing || undefined}
+        onClick={() => setViewing(true)}>
+        <span className="cin-hero-photo">
+          <img
+            src={cinematicImages.heroPortrait.src}
+            width={cinematicImages.heroPortrait.width}
+            height={cinematicImages.heroPortrait.height}
+            alt=""
+          />
+          <span className="cin-hero-shade" />
+          <img
+            className="cin-hero-figure"
+            src={cinematicImages.heroFigure.src}
+            width={cinematicImages.heroFigure.width}
+            height={cinematicImages.heroFigure.height}
+            style={{ left: FIGURE.x, top: FIGURE.y }}
+            decoding="async"
+            alt=""
+          />
+        </span>
+      </button>
+      {viewing && (
+        <PhotoViewer
+          from={() => card.current?.getBoundingClientRect()}
+          onStand={onStand}
+          onClose={() => setViewing(false)}
+        />
+      )}
     </section>
   );
 });

@@ -6,8 +6,8 @@ import type { Point } from '@/lib/cinematic/types';
 import { WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
 
 // Pair matrix origin and cell side, in the 1040×600 window.
-const GRID_X = 64;
-const GRID_Y = 50;
+export const GRID_X = 64;
+export const GRID_Y = 50;
 const PAIR_CELL = 9.2;
 /** The whole matrix's place in the window, for the layer that takes the keyboard. */
 export const GRID_FRAME = { left: GRID_X, top: GRID_Y, width: MATCH_PARTICIPANT_COUNT * PAIR_CELL } as const;
@@ -17,11 +17,22 @@ const STEP_BACK = 0.7;
 const SCORE_GAP = 26;
 const SCORE_LIMIT = 590;
 /** A cell of the finished group's own grid, which opens to about the size the whole matrix had. */
-const GROUP_CELL = 76;
+export const GROUP_CELL = 76;
 /** The black between two squares, and a square's corners: both open up with the group. */
 const opened = (cell: number) => (cell - PAIR_CELL) / (GROUP_CELL - PAIR_CELL);
 const gapOf = (cell: number) => lerp(1.4, 7, opened(cell));
 const cornerOf = (cell: number) => lerp(1.6, 13, opened(cell));
+export const SQUARE = { gap: gapOf(GROUP_CELL), corner: cornerOf(GROUP_CELL) } as const;
+export const SCORE_FONT = "400 27px 'Cinematic Anton', sans-serif";
+/** Two and a half thousand cells are drawn in a frame, each in one of these. */
+export const GREYS = Array.from({ length: 256 }, (_, tone) => `rgb(${tone},${tone},${tone})`);
+/** How light a pair of the finished group is: the better the score, the lighter. */
+const quality = (score: number) => clamp((score - 38) / 55);
+const paired = (score: number) => 165 + quality(score) * 90;
+const ONESELF = 24;
+export function groupShade({ matchedGroup, participantCount, scores }: MatchSimulation, row: number, column: number) {
+  return row === column ? ONESELF : paired(scores[matchedGroup[row] * participantCount + matchedGroup[column]]);
+}
 export interface PairHit {
   readonly row: number;
   readonly column: number;
@@ -135,48 +146,42 @@ export function drawMatchGrid(
   if (moving >= 0) chosen.set(moving, stepProgress);
   /** The row and the column of the one being picked light up as they slide; yours are a little lighter throughout. */
   const sliding = moving >= 0 ? clamp(4 * Math.min(stepProgress, 1 - stepProgress)) : 0;
-  const cell = (row: number, column: number, cs: number) => {
-    const x = GRID_X + positions[column] * cs,
-      y = GRID_Y + positions[row] * cs;
-    let shade;
-    if (row === column) shade = 24;
-    else {
-      const pairRank = pairRanks[row * count + column];
-      if (pairRank >= shown) shade = 27;
-      else {
-        const score = scores[row * count + column],
-          q = clamp((score - 38) / 55);
-        shade = 38 + q * q * 200;
-        const age = shown - pairRank;
-        if (age < 70 && fillProgress < 1) shade = lerp(255, shade, age / 70);
-        shade = lerp(shade, 255, row === anchor || column === anchor ? 0.2 * (1 - beamProgress) : 0);
-        shade = lerp(shade, 255, row === moving || column === moving ? 0.55 * sliding : 0);
-        shade = lerp(shade, 165 + q * 90, Math.min(chosen.get(row) ?? 0, chosen.get(column) ?? 0));
-      }
-    }
-    return [x, y, shade];
+  const shadeOf = (row: number, column: number) => {
+    if (row === column) return ONESELF;
+    const pairRank = pairRanks[row * count + column];
+    if (pairRank >= shown) return 27;
+    const score = scores[row * count + column];
+    const q = quality(score);
+    let shade = 38 + q * q * 200;
+    const age = shown - pairRank;
+    if (age < 70 && fillProgress < 1) shade = lerp(255, shade, age / 70);
+    shade = lerp(shade, 255, row === anchor || column === anchor ? 0.2 * (1 - beamProgress) : 0);
+    shade = lerp(shade, 255, row === moving || column === moving ? 0.55 * sliding : 0);
+    return lerp(shade, paired(score), Math.min(chosen.get(row) ?? 0, chosen.get(column) ?? 0));
   };
   const gap = gapOf(PAIR_CELL);
-  for (let row = 0; row < count; row++)
+  for (let row = 0; row < count; row++) {
+    const y = GRID_Y + positions[row] * PAIR_CELL;
     for (let column = 0; column < count; column++) {
       if (inFinalGroup(row) && inFinalGroup(column)) continue;
-      const [x, y, value] = cell(row, column, PAIR_CELL);
-      const shade = Math.round(lit(row, column, value) * (1 - finalProgress));
+      const shade = Math.round(lit(row, column, shadeOf(row, column)) * (1 - finalProgress));
       if (shade < 2) continue;
-      context.fillStyle = `rgb(${shade},${shade},${shade})`;
+      const x = GRID_X + positions[column] * PAIR_CELL;
+      context.fillStyle = GREYS[shade];
       context.fillRect(x + gap / 2, y + gap / 2, PAIR_CELL - gap, PAIR_CELL - gap);
     }
+  }
   // the group: a corner block that grows by one person per step, then opens up to show every score inside it
   if (finalProgress > 0) {
     const room = gapOf(groupCell);
-    context.font = "400 27px 'Cinematic Anton', sans-serif";
+    context.font = SCORE_FONT;
     context.textAlign = 'center';
     for (const row of matchedGroup)
       for (const column of matchedGroup) {
-        const [x, y, value] = cell(row, column, groupCell);
-        const shade = Math.round(lit(row, column, value));
+        const [x, y] = [GRID_X + positions[column] * groupCell, GRID_Y + positions[row] * groupCell];
+        const shade = Math.round(lit(row, column, shadeOf(row, column)));
         const aside = hover && row !== hover.row && column !== hover.column ? 1 - STEP_BACK * focus : 1;
-        context.fillStyle = `rgb(${shade},${shade},${shade})`;
+        context.fillStyle = GREYS[shade];
         context.beginPath();
         context.roundRect(x + room / 2, y + room / 2, groupCell - room, groupCell - room, cornerOf(groupCell));
         context.fill();

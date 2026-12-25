@@ -34,6 +34,12 @@
   box-shadow:
     0 var(--tall) 0 var(--side),
     0 calc(var(--tall) * 3) 18px rgb(0 0 0 / 0.8);
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s,
+    translate 0.12s,
+    color 0.25s;
+  pointer-events: auto;
 }
 [data-experience='cinematic'] .cin-process .sc.is-running {
   --ink: #fff;
@@ -95,14 +101,10 @@
   right: 14px;
   top: 11px;
   font: 600 14.5px/1.4 var(--process-text);
-  font-style: normal;
   font-variant-numeric: tabular-nums;
 }
 [data-experience='cinematic'] .cin-process .sc.dep > svg:first-child {
   top: 14px;
-}
-[data-experience='cinematic'] .cin-process .sc.dep b {
-  top: 11px;
 }
 [data-experience='cinematic'] .cin-process .sc .hr {
   left: 12px;
@@ -124,7 +126,6 @@
   left: 26px;
   top: 0;
   font: 400 13px/20px var(--process-text);
-  font-style: normal;
   white-space: nowrap;
 }
 
@@ -165,20 +166,6 @@
 }
 [data-experience='cinematic'] .cin-process .proc-report {
   visibility: visible;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-[data-experience='cinematic'] .cin-process .sc {
-  transition:
-    background-color 0.25s,
-    box-shadow 0.25s,
-    translate 0.12s,
-    color 0.25s;
-  pointer-events: auto;
 }
 
 /* Pointed at, a card comes up, and one line of it turns over to what is behind it: the command a check runs, the file

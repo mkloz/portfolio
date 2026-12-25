@@ -1,18 +1,16 @@
 import './idle.css';
 
-import { createGlass } from '@/components/glass/glass';
-import { createLineRim } from '@/components/glass/line-rim';
-import { smoothLine, traceOutline } from '@/components/glass/outline';
 import { clamp, easeInOutCubic, lerp, segmentProgress, smoothstep } from '@/lib/cinematic/easing';
 import { pull, spring } from '@/lib/cinematic/spring';
 import type { Point } from '@/lib/cinematic/types';
+import { reducedMotion } from '@/lib/media';
 import { findSecret } from '@/lib/secrets';
 
 import { aimAtCorner, type Drift, nextLeg, type Room } from './bounce';
-import { traceInk } from './letter-ink';
-import { pageBusy } from './page-busy';
+import { type Box, DIM, findHome, makeMark } from './idle-mark';
+import { awaited, pageBusy } from './page-busy';
 import { IDLE_MS, onAnything } from './stillness';
-import { idling, reducedMotion } from './switches';
+import { idling } from './switches';
 
 // Do nothing in the film for a while and the lights go down, and the MK comes loose and drifts about as clear glass, as
 // the old players' logo did: inside its letters the page is lit, and bends at their rim. It gives as it meets an edge,
@@ -22,22 +20,6 @@ import { idling, reducedMotion } from './switches';
 const DIM_MS = 1500;
 const LOOSE_MS = 1900;
 const HOME_MS = 620;
-/** How dark the page gets, and how much lighter it is again in the glass: a little under what it was. */
-const DIM = 0.64;
-const LIT = 0.96 / (1 - DIM);
-/** The mark is drawn at this share of the window's width, within these sizes, and stretched as the film's is. */
-const MARK_SHARE = 0.25;
-const MARK_LEAST = 200;
-const MARK_MOST = 480;
-const STRETCH = 1.32;
-const FACE = "400 100px 'Cinematic Archivo Black', 'Cinematic Anton', sans-serif";
-/** The glass is this far out from the letters, and this round in their corners, as shares of its height; and it has
- * more points than the pointer's, as it keeps its shape. */
-const ROOM = 0.02;
-const FILL = 0.035;
-const LINE_POINTS = 420;
-/** The letters stand this much closer than the type has them, in its hundredths, so that one glass goes round both. */
-const CLOSER = 9;
 /** Against an edge it is pressed flat this quickly, in its own widths a second, and grows along it; and how it springs
  * back. */
 const GIVES = [2.1, 1.1] as const;
@@ -48,99 +30,11 @@ const RINGS = 3;
 const RING_MS = 1500;
 const RING_GAP_MS = 170;
 
-const HOMES = '.cin-foot-mark span, .cin-hero-mark span';
-
 /** `?idle=2` waits two seconds instead, while developing. */
 const patience = () => {
   const asked = import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get('idle')) : 0;
   return asked > 0 ? asked * 1000 : IDLE_MS;
 };
-
-interface Box extends Point {
-  readonly width: number;
-  readonly height: number;
-}
-
-/** The ink of a mark on the page, where one is in sight. */
-function findHome(): { element: HTMLElement; box: Box } | null {
-  for (const element of document.querySelectorAll<HTMLElement>(HOMES)) {
-    if (!element.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })) continue;
-    const ink = traceInk(element, element.textContent ?? '');
-    const rect = element.getBoundingClientRect();
-    if (!ink || rect.bottom < 0 || rect.top > innerHeight) continue;
-    const across = rect.width / ink.width;
-    const down = rect.height / ink.height;
-    return {
-      element,
-      box: {
-        x: rect.left + ink.left * across,
-        y: rect.top + ink.upper * down,
-        width: (ink.right - ink.left) * across,
-        height: (ink.lower - ink.upper) * down
-      }
-    };
-  }
-  return null;
-}
-
-/** The mark in letters and, over them, in glass. */
-function makeMark(mark: HTMLElement) {
-  const [letters, pane] = Array.from(mark.children) as [HTMLElement, HTMLElement];
-  const glass = createGlass(pane);
-  const rim = createLineRim(pane);
-  const bends = pane.style.getPropertyValue('backdrop-filter');
-  pane.style.setProperty('backdrop-filter', `${bends} brightness(${LIT.toFixed(2)})`.trim());
-  rim?.show(true);
-  return {
-    letters,
-    pane,
-    /** So wide; returns the size it then has, glass and all. */
-    fit(wide: number) {
-      const context = document.createElement('canvas').getContext('2d');
-      if (!context) return null;
-      context.font = FACE;
-      context.fontKerning = 'none';
-      const ink = context.measureText('MK');
-      const second = context.measureText('M').width - CLOSER;
-      const across = wide / (ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight - CLOSER);
-      const down = across / STRETCH;
-      const high = (ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent) * down;
-      const draw = (on: CanvasRenderingContext2D) => {
-        on.font = FACE;
-        on.fontKerning = 'none';
-        on.scale(across, down);
-        on.fillText('M', ink.actualBoundingBoxLeft, ink.actualBoundingBoxAscent);
-        on.fillText('K', ink.actualBoundingBoxLeft + second, ink.actualBoundingBoxAscent);
-      };
-      const line = traceOutline(`MK ${wide.toFixed(0)}`, [wide, high], high * ROOM, high * FILL, draw, {
-        count: LINE_POINTS
-      });
-      if (!line) return null;
-      const size = { width: line.width, height: line.height };
-      const path = smoothLine(line.points, size.width / 2, size.height / 2);
-      const depth = size.height * 0.2;
-      pane.style.clipPath = `path("${path}")`;
-      rim?.draw(path);
-      glass?.outline(line, { depth, bend: depth * 0.62, soft: 0.3 });
-      glass?.fit(Math.ceil(size.width), Math.ceil(size.height));
-      const sheet = document.createElement('canvas');
-      const density = Math.min(2, devicePixelRatio);
-      sheet.width = Math.ceil(size.width * density);
-      sheet.height = Math.ceil(size.height * density);
-      const paper = sheet.getContext('2d');
-      if (paper) {
-        paper.setTransform(density, 0, 0, density, -line.left * density, -line.top * density);
-        paper.fillStyle = '#fff';
-        draw(paper);
-      }
-      letters.replaceChildren(sheet);
-      mark.style.width = `${size.width}px`;
-      mark.style.height = `${size.height}px`;
-      return size;
-    },
-    dispose: () => glass?.dispose()
-  };
-}
 
 /** Take the mark for a drift. Returns what ends it. */
 function drift() {
@@ -156,7 +50,7 @@ function drift() {
   let size = { width: 1, height: 1 };
   let room: Room = { width: 0, height: 0 };
   const fit = () => {
-    size = fitMark(Math.min(MARK_MOST, Math.max(MARK_LEAST, innerWidth * MARK_SHARE))) ?? size;
+    size = fitMark() ?? size;
     room = { width: innerWidth - size.width, height: innerHeight - size.height };
   };
   fit();
@@ -329,7 +223,7 @@ export function watchIdle() {
       return;
     }
     const inFilm = document.documentElement.dataset.experience === 'cinematic';
-    if (document.hidden || !inFilm || pageBusy() || reducedMotion()) {
+    if (document.hidden || !inFilm || pageBusy() || awaited() || reducedMotion()) {
       last = performance.now();
       timer = window.setTimeout(check, wait);
       return;

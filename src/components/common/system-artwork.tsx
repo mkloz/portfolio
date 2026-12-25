@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 
-import type { SystemEffectVariant } from '@/data/system-effects';
+import type { SystemEffect } from '@/data/system-effects';
+import { useMedia } from '@/hooks/use-media';
 import { cn } from '@/lib/utils';
-
-import { SystemCanvasEffect } from './canvas-effects';
 
 interface Artwork {
   image: string;
-  effect: SystemEffectVariant;
-  canvasTint: [number, number, number];
-  color: string;
+  effect: SystemEffect;
 }
+
+/** Where a pattern answers the pointer. Elsewhere the picture is all there is. */
+const POINTED = '(min-width: 64rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+
+const followPointer = ({ currentTarget, clientX, clientY }: PointerEvent<HTMLElement>) => {
+  const { left, top } = currentTarget.getBoundingClientRect();
+  currentTarget.style.setProperty('--effect-x', `${clientX - left}px`);
+  currentTarget.style.setProperty('--effect-y', `${clientY - top}px`);
+};
 
 function source(image: string) {
   const small = image.replace(/(?:-960)?\.webp$/, '-640.webp');
@@ -24,6 +30,7 @@ function source(image: string) {
 
 export function SystemArtwork({ items, active }: { items: readonly Artwork[]; active: Artwork }) {
   const selectedRef = useRef<HTMLImageElement>(null);
+  const pointed = useMedia(POINTED);
   // A mouse opens a tab in passing, so its picture is there already. A finger waits for one picture, not for five.
   const [warm] = useState(() => window.matchMedia('(hover: hover)').matches);
   // The slide in the projector, and the one it took the place of.
@@ -80,15 +87,16 @@ export function SystemArtwork({ items, active }: { items: readonly Artwork[]; ac
           />
         );
       })}
-      {active.image === visible && (
-        <SystemCanvasEffect
+      {pointed && active.image === visible && (
+        <div
           key={active.image}
-          variant={active.effect}
-          tint={active.canvasTint}
-          color={active.color}
-          className={cn('absolute inset-0 size-full', previous && 'slide-settled')}>
+          data-canvas-fallback={active.effect}
+          className={cn('canvas-system-fallback absolute inset-0 size-full', previous && 'slide-settled')}
+          onPointerEnter={followPointer}
+          onPointerMove={followPointer}>
           <img {...source(active.image)} alt="" className="size-full object-cover" />
-        </SystemCanvasEffect>
+          <span className="canvas-system-fallback-field" aria-hidden="true" />
+        </div>
       )}
     </>
   );

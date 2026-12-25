@@ -1,14 +1,10 @@
-import { technologies } from '../technologies';
-import { type Project, summaryOf } from './project';
+import { technologies } from '../technologies.ts';
+import { type Project, summaryOf } from './project.ts';
 
 export const chronosProject: Project = {
   ...summaryOf('chronos'),
   status: 'Completed',
   website: 'https://chronos.mkloz.com',
-  image: {
-    light: '/project-media/chronos/chronos-light.webp',
-    dark: '/project-media/chronos/chronos-dark.webp'
-  },
 
   highlights: [
     {
@@ -78,7 +74,6 @@ export const chronosProject: Project = {
 
   developmentJourney: [
     {
-      id: 'planning',
       title: 'The plan',
       duration: 'Week 1',
       technologies: ['System design', 'Database design', 'API design'],
@@ -95,7 +90,6 @@ export const chronosProject: Project = {
       achievements: ['The schema for calendars, events, repeats, invitations and roles']
     },
     {
-      id: 'database',
       title: 'The data',
       duration: 'Week 1',
       technologies: ['PostgreSQL', 'Prisma', 'Redis', 'AWS S3'],
@@ -113,7 +107,6 @@ export const chronosProject: Project = {
       achievements: ['Invitations that are pending, accepted or declined', 'Avatars in S3']
     },
     {
-      id: 'backend',
       title: 'The API',
       duration: 'Weeks 1 to 4',
       technologies: ['NestJS', 'Prisma', 'JWT', 'React Email', 'Pino', 'Swagger'],
@@ -131,7 +124,6 @@ export const chronosProject: Project = {
       ]
     },
     {
-      id: 'frontend',
       title: 'The interface',
       duration: 'Weeks 1 to 4',
       technologies: ['React', 'TanStack Query', 'Zustand', 'shadcn/ui', 'Recharts'],
@@ -149,7 +141,6 @@ export const chronosProject: Project = {
       ]
     },
     {
-      id: 'deployment',
       title: 'Going live',
       duration: 'Week 4',
       technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel'],

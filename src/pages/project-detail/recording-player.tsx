@@ -2,6 +2,7 @@ import { Maximize2, Minimize2, Pause, Play, RefreshCw, Volume2, VolumeX, X } fro
 import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Demo } from '@/data/projects';
+import { reducedMotion } from '@/lib/media';
 
 import { type DemoMediaStatus, formatPlaybackTime, parseDemoLength } from './playback';
 import { RecordingSeek, type SeekHandle } from './recording-seek';
@@ -11,7 +12,7 @@ const SKIP_S = 5;
 
 /** A control answers its key as it would the pointer: lit for a moment. */
 function answer(control: HTMLElement | null) {
-  if (!control || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!control || reducedMotion()) return;
   for (const animation of control.getAnimations()) if (animation.id === 'answer') animation.cancel();
   const lit = { backgroundColor: '#fff', color: '#000' };
   control.animate([lit, { ...lit, offset: 0.4 }, { offset: 1 }], { id: 'answer', duration: 420, easing: 'ease-out' });
@@ -49,10 +50,8 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current!;
-    const previous = document.body.style.overflow;
     const update = () => setFullscreen(document.fullscreenElement === frameRef.current);
     document.addEventListener('fullscreenchange', update);
-    document.body.style.overflow = 'hidden';
     dialog.showModal();
     // The picture takes the keys first, so Space plays and pauses straight away.
     surfaceRef.current?.focus({ preventScroll: true });
@@ -60,7 +59,6 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
       window.clearTimeout(clickRef.current);
       document.removeEventListener('fullscreenchange', update);
       dialog.close();
-      document.body.style.overflow = previous;
     };
   }, []);
 

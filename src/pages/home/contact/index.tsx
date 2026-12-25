@@ -1,5 +1,6 @@
 import { ArrowUpRight, Check, Copy } from 'lucide-react';
 
+import { Link } from '@/components/common/link';
 import { RollText } from '@/components/motion/roll-text';
 import { NegativeSwitch } from '@/components/secrets/negative-switch';
 import { RainButton } from '@/components/secrets/rain-button';
@@ -49,7 +50,7 @@ export const Contact = () => {
                 <li className="min-w-0 border-r border-rule-soft pr-4 sm:border-0 sm:pr-0">
                   <a
                     href={footer.phoneHref}
-                    className="reactive-link flex min-h-14 items-center whitespace-nowrap max-[23rem]:text-sm sm:inline-flex sm:min-h-11">
+                    className="flex min-h-14 items-center whitespace-nowrap max-[23rem]:text-sm sm:inline-flex sm:min-h-11">
                     <RollText text={footer.phone} hover />
                   </a>
                 </li>
@@ -79,7 +80,7 @@ export const Contact = () => {
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="reactive-link flex min-h-14 items-center justify-between gap-2 text-foreground/80 transition-colors hover:text-foreground focus-visible:text-foreground sm:inline-flex sm:min-h-11 sm:justify-start sm:gap-[0.3em]">
+                        className="flex min-h-14 items-center justify-between gap-2 text-foreground/80 hover:text-foreground focus-visible:text-foreground sm:inline-flex sm:min-h-11 sm:justify-start sm:gap-[0.3em]">
                         <RollText text={name} hover />
                         <span aria-hidden="true">↗</span>
                       </a>
@@ -139,15 +140,15 @@ export const Contact = () => {
             className="order-3 inline-flex min-h-11 items-center justify-self-start whitespace-nowrap text-foreground/80 hover:text-foreground sm:order-none sm:justify-self-center lg:justify-self-start"
           />
           <ExperienceSwitch className="order-2 hidden min-h-11 items-center justify-self-end whitespace-nowrap text-foreground/80 hover:text-foreground sm:inline-flex lg:order-none lg:justify-self-start" />
-          <a
-            href="#hero"
+          <Link
+            to="#hero"
             className="group order-2 col-end-[-1] inline-flex min-h-11 items-center gap-2 justify-self-end text-foreground/80 hover:text-foreground sm:order-3 lg:order-none">
             <RollText text="Back to the top" hover />
             <ArrowUpRight
               className="size-4 -rotate-45 transition-transform duration-200 group-hover:-translate-y-1 group-focus-visible:-translate-y-1 motion-reduce:transition-none"
               aria-hidden="true"
             />
-          </a>
+          </Link>
         </div>
       </footer>
     </section>

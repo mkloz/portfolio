@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { readStoredJson, writeStored } from './storage';
+
 /**
  * Things to find. Any part of the site calls `findSecret` when the visitor comes across one; the footer counts them
  * and says how to find each of the rest.
@@ -66,13 +68,8 @@ const NONE: readonly SecretId[] = [];
 const isSecret = (id: unknown): id is SecretId => SECRETS.some((secret) => secret.id === id);
 
 const read = (): readonly SecretId[] => {
-  try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]');
-    if (Array.isArray(value)) return value.filter(isSecret);
-  } catch {
-    // Without storage they are counted for as long as the page is open.
-  }
-  return NONE;
+  const value = readStoredJson('local', STORAGE_KEY);
+  return Array.isArray(value) ? value.filter(isSecret) : NONE;
 };
 
 let found: readonly SecretId[] | undefined;
@@ -85,11 +82,7 @@ export const foundSecrets = () => (found ??= read());
 export const findSecret = (id: SecretId) => {
   if (foundSecrets().includes(id)) return false;
   found = [...foundSecrets(), id];
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(found));
-  } catch {
-    // As above.
-  }
+  writeStored('local', STORAGE_KEY, JSON.stringify(found));
   for (const listener of listeners) listener();
   for (const newcomer of newcomers) newcomer(id);
   return true;

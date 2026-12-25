@@ -10,7 +10,7 @@ export interface Viewport {
 }
 
 /** A cached stage border box in client pixels. */
-export interface StageClientRect {
+interface StageClientRect {
   readonly left: number;
   readonly top: number;
   readonly width: number;
@@ -43,9 +43,7 @@ export interface FrameTiming {
 export interface HomeFrame extends FrameTiming {
   readonly targetUnits: number;
   readonly scrollUnits: number;
-  /** Outer scene time. Focus holds and reduced-motion keys use this clock. */
-  readonly T: number;
-  /** Warped time. Most home keyframes use this clock. */
+  /** The film's own time (timeline.ts). */
   readonly t: number;
   readonly geometry: StageGeometry;
   readonly pointer: {

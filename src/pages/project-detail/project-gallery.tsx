@@ -10,14 +10,17 @@ import { getResponsiveImageSrcSet } from '@/data/project-summaries';
 import type { GalleryItem } from '@/data/projects';
 import { MotionContext } from '@/experience/experience-context';
 
-import { galleryTitle, isDiagram, type ShowImage } from './gallery-items';
+import { GalleryDialog } from './gallery-dialog';
+import { galleryTitle, isDiagram } from './gallery-items';
+import { useProjectViewer } from './use-project-viewer';
 import { useTileFlow } from './use-tile-flow';
 
 /** The sheets lie at different depths, so they move past each other as the pointer goes by. */
 const DEPTHS = [5, 11, 3, 8, 13, 4, 9, 6, 12, 2, 7, 10] as const;
 const filters = ['All', 'Screens', 'Diagrams'] as const;
 
-export function ProjectGallery({ gallery, show }: { gallery: GalleryItem[]; show: ShowImage }) {
+export function ProjectGallery({ gallery }: { gallery: GalleryItem[] }) {
+  const { show, dialog } = useProjectViewer(gallery);
   const motion = useContext(MotionContext);
   const grid = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<(typeof filters)[number]>('All');
@@ -89,6 +92,7 @@ export function ProjectGallery({ gallery, show }: { gallery: GalleryItem[]; show
           ))}
         </div>
       </div>
+      {dialog && <GalleryDialog {...dialog} />}
     </section>
   );
 }

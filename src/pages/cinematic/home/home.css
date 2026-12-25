@@ -48,11 +48,6 @@ html[data-experience='cinematic'] body {
     opacity: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .cin-home[data-entrance] .cin-home-pin {
-    animation: none;
-  }
-}
 
 /* On a window wider than the stage, --bleed is the room on each side, in stage pixels (--room is its plain number, to
    scale by), and what belongs at the edges moves out by it. The stage is as high as such a window, so the window crops
@@ -73,33 +68,24 @@ html[data-experience='cinematic'] body {
   overflow: visible;
 }
 
-.cin-guides {
-  position: absolute;
-  width: 1440px;
-  height: 900px;
-  transform-origin: 0 0;
-  pointer-events: none;
-}
-
-.cin-guides > svg {
-  position: absolute;
-  top: -180px;
-  left: 0;
-  visibility: hidden;
-}
-
 @media (forced-colors: active), (prefers-contrast: more) {
-  .cin-guides,
   .cin-cards,
   .cin-home-grain {
     display: none;
   }
 }
 
+/* The grain is on the loader too, so that nothing on it changes as the page takes it over. */
+.cin-home-film {
+  position: fixed;
+  inset: 0;
+  z-index: 310;
+  overflow: clip;
+  pointer-events: none;
+}
 .cin-home-grain {
   position: absolute;
   inset: -128px;
-  z-index: 20;
   opacity: 0.037;
   pointer-events: none;
   transform: translate(64px, 64px);
@@ -173,11 +159,6 @@ html[data-experience='cinematic'] body {
   white-space: pre;
   transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-experience='cinematic'] .odo .odo-w {
-    transition: none;
-  }
-}
 
 .cin-sr {
   position: absolute;
@@ -188,14 +169,8 @@ html[data-experience='cinematic'] body {
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cin-home-grain {
-    animation: none;
-  }
-}
-
 /* The hero covers the stage; only its navigation takes the pointer. */
-[data-experience='cinematic'] :is(.cin-hero, .cin-hero-card) {
+[data-experience='cinematic'] .cin-hero {
   pointer-events: none;
 }
 

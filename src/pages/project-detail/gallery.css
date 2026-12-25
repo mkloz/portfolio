@@ -450,7 +450,7 @@ html:not([data-version='motion']) {
       opacity 340ms 90ms,
       transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  .gallery-grid:has(.gallery-tile:is(:hover, :focus-visible)) .gallery-print img {
+  .gallery-grid:has(.gallery-tile:hover, .gallery-tile:focus-visible) .gallery-print img {
     transition-delay: 0s;
   }
   .gallery-expand,

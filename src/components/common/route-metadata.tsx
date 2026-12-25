@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { getDiscoveryRoute, getDiscoveryStructuredData, imageAlt, SITE_NAME, SITE_URL } from '@/data/discovery';
+import { getDiscoveryRoute, imageAlt, robotsFor, SITE_NAME, SITE_URL } from '@/data/discovery';
 
 const setMeta = (attribute: 'name' | 'property', key: string, content: string) => {
   let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
@@ -49,12 +49,11 @@ export const RouteMetadata = () => {
     const route = getDiscoveryRoute(pathname);
     const canonicalPath = route.kind === 'not-found' ? pathname : route.path;
     const canonicalUrl = new URL(canonicalPath, SITE_URL).href;
-    const robots = route.indexable ? 'index, follow' : 'noindex, nofollow, noarchive';
 
     document.title = route.title;
     document.documentElement.lang = 'en-GB';
     setMeta('name', 'description', route.description);
-    setMeta('name', 'robots', robots);
+    setMeta('name', 'robots', robotsFor(route));
     setMeta('name', 'author', SITE_NAME);
     setMeta('property', 'og:type', route.kind === 'project' ? 'article' : 'website');
     setMeta('property', 'og:site_name', SITE_NAME);
@@ -78,14 +77,9 @@ export const RouteMetadata = () => {
     }
     canonical.href = canonicalUrl;
 
-    let structuredData = document.head.querySelector<HTMLScriptElement>('#portfolio-structured-data');
-    if (!structuredData) {
-      structuredData = document.createElement('script');
-      structuredData.id = 'portfolio-structured-data';
-      structuredData.type = 'application/ld+json';
-      document.head.append(structuredData);
-    }
-    structuredData.textContent = JSON.stringify(getDiscoveryStructuredData(route));
+    // What the document says of its own page to search engines (scripts/discovery) is not true of the next one.
+    const structured = document.getElementById('portfolio-structured-data');
+    if (structured?.dataset.page !== route.path) structured?.remove();
   }, [pathname]);
 
   return null;

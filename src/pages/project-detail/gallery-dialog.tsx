@@ -3,6 +3,7 @@ import { type CSSProperties, type KeyboardEvent, type RefObject, useLayoutEffect
 
 import { getSmallImageSrc } from '@/data/project-summaries';
 import type { GalleryItem } from '@/data/projects';
+import { reducedMotion } from '@/lib/media';
 
 import { useGalleryStage } from './use-gallery-stage';
 
@@ -82,9 +83,7 @@ export function GalleryDialog({
 
   useLayoutEffect(() => {
     const element = dialog.current!;
-    const previous = document.body.style.overflow;
     const trigger = source.current;
-    document.body.style.overflow = 'hidden';
     const syncFullscreen = () => setFullscreen(document.fullscreenElement === layout.current);
     document.addEventListener('fullscreenchange', syncFullscreen);
     element.showModal();
@@ -92,7 +91,6 @@ export function GalleryDialog({
     return () => {
       document.removeEventListener('fullscreenchange', syncFullscreen);
       element.close();
-      document.body.style.overflow = previous;
       // Hash navigation can move focus back to the document after the dialog closes.
       requestAnimationFrame(() => {
         if (trigger?.isConnected && document.activeElement === document.body) trigger.focus({ preventScroll: true });
@@ -110,7 +108,7 @@ export function GalleryDialog({
     // the next picture waits beside it.
     strip.current?.scrollBy({
       left: thumbnail.left + thumbnail.width / 2 - (row.left + row.width / 2),
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+      behavior: reducedMotion() ? 'instant' : 'smooth'
     });
   }, [index, showStrip]);
 
@@ -122,14 +120,7 @@ export function GalleryDialog({
   /** Between the picture's own tile on the page and its place here; null when that tile is not in sight. */
   function flight() {
     const photo = image.current;
-    if (
-      !photo ||
-      !stage.current ||
-      fullscreen ||
-      zoom.scale !== 1 ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return null;
+    if (!photo || !stage.current || fullscreen || zoom.scale !== 1 || reducedMotion()) return null;
     const tile = Array.from(document.querySelectorAll('.gallery-tile:not([hidden]) img')).find(
       (picture) => picture.getAttribute('src') === item.image
     );
@@ -154,7 +145,7 @@ export function GalleryDialog({
     const element = dialog.current;
     if (closing.current || !element) return;
     closing.current = true;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion()) {
       onClose();
       return;
     }

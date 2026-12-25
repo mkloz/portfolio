@@ -2,7 +2,7 @@ import './interface.css';
 
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
-import { projectDetails } from '@/data/cinematic/findafew';
+import { projectRows } from '@/data/cinematic/home-reel';
 import {
   clamp,
   easeInOutCubic,
@@ -12,28 +12,33 @@ import {
   segmentProgress,
   smoothstep
 } from '@/lib/cinematic/easing';
-import { buildProgress, HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
+import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
+import { content } from '@/lib/content';
+import { isPlainClick } from '@/lib/plain-click';
 
-import { all, attribute, content, opacity, required, setInert, style } from '../frame-dom';
+import { all, attribute, opacity, required, setInert, style } from '../frame-dom';
 import type { StackPaint } from './backend';
 import { FRONT_EDGE, measureTint, paintTint } from './color-front';
-import { REEL_CROP, WINDOW_HEIGHT, WINDOW_WIDTH } from './geometry';
 import { Icon } from './icons';
 import { InterfaceArtwork } from './interface-art';
 import { ARTFIELD_HEIGHT, chipPositions } from './interface-layout';
 
-const URL_HOST = projectDetails.findafew.live.slice('https://'.length);
+const URL_HOST = projectRows[0].site.slice('https://'.length);
 /** The Live dot's middle in the window: colour spreads from it. */
 const LIVE_DOT: Point = { x: 988, y: 18 };
-/** The interface is drawn 960 wide and shown at the window's width, under its bar. */
+/** The interface is drawn 960 wide and shown at the window's width, under its bar (interface.css). */
 const ART_SCALE = 1.0833;
 const BAR_HEIGHT = 36;
 const ART_SOURCE: Point = { x: LIVE_DOT.x / ART_SCALE, y: (LIVE_DOT.y - BAR_HEIGHT) / ART_SCALE };
 /** Far enough for the front's soft edge to have left the far corner. */
 const FRONT_REACH = Math.hypot(ART_SOURCE.x, ARTFIELD_HEIGHT - ART_SOURCE.y) + FRONT_EDGE;
-/** The part of the film in which the app is whole and at its own size, so its buttons can be pressed. */
-const inHand = (t: number) => (t >= K.btn[1] && t < K.shipIn[0]) || (t >= K.shipOut[1] && t < K.toRow[0]);
+/** The bar says how much of the app there is from here on. */
+const BUILD_FROM = 1;
+/** Nothing in it changes any more. */
+const FINISHED = K.live + 0.3;
+/** The app is whole and at its own size, so its buttons can be pressed. */
+const inHand = (t: number) => (t >= K.btn[1] && t < K.shipIn[0]) || t >= K.shipOut[1];
 
 function cacheInterface(root: HTMLDivElement) {
   const art = required<HTMLDivElement>(root, '.proc-ui');
@@ -41,7 +46,6 @@ function cacheInterface(root: HTMLDivElement) {
     art,
     bar: required<HTMLDivElement>(root, '.proc-bar'),
     url: required<HTMLSpanElement>(root, '.proc-url span'),
-    loaded: required<HTMLElement>(root, '.proc-url i'),
     lock: required<SVGSVGElement>(root, '.proc-url svg'),
     live: required<HTMLDivElement>(root, '.proc-live'),
     dot: required<HTMLElement>(root, '.proc-live .c'),
@@ -114,15 +118,11 @@ function measureTextRelationships(dom: ReturnType<typeof cacheInterface>) {
 
 interface InterfacePaint {
   readonly stack: StackPaint;
-  readonly rowProgress: number;
-  /** How much of its colour the app keeps once it is live: all of it, until its row in the reel moves on. */
-  readonly color: number;
-  readonly selectable: boolean;
-  readonly centred: boolean;
+  /** It is finished, and opens its project. */
+  readonly opens: boolean;
 }
 
 export interface InterfaceHandle {
-  element(): HTMLDivElement | null;
   measure(): void;
   paint(frame: HomeFrame, inputs: InterfacePaint): void;
 }
@@ -132,6 +132,8 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
   const canSelect = useRef(false);
   /** Once the visitor has pressed a button, the film's own pointer does not come to press it for them. */
   const pressed = useRef(false);
+  /** Whether it has been written as it is once it is finished. */
+  const settled = useRef(false);
   const dom = useRef<ReturnType<typeof cacheInterface> | null>(null);
   const layout = useRef<ReturnType<typeof measureTextRelationships> | null>(null);
 
@@ -148,31 +150,37 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
   useImperativeHandle(
     ref,
     () => ({
-      element: () => root.current,
       measure() {
         if (dom.current) layout.current = measureTextRelationships(dom.current);
+        settled.current = false;
       },
-      paint({ t, reducedMotion }, { stack, rowProgress, color, selectable, centred }) {
+      paint({ t, reducedMotion }, { stack, opens }) {
         const plane = root.current;
         const view = dom.current;
         const measured = layout.current;
         if (!plane || !view || !measured) return;
         opacity(plane, stack.interfaceOpacity);
-        canSelect.current = selectable;
-        if (selectable) {
-          const label = centred ? 'Open' : 'View';
-          if (plane.dataset.cursor !== label) plane.dataset.cursor = label;
-        } else if (plane.hasAttribute('data-cursor')) plane.removeAttribute('data-cursor');
-        style(
-          plane,
-          'pointerEvents',
-          stack.interfaceOpacity > 0.6 && stack.flattened === 1 && (rowProgress < 1 || selectable) ? 'auto' : 'none'
-        );
+        canSelect.current = opens;
+        if (opens && !plane.dataset.cursor) plane.dataset.cursor = 'Open';
+        else if (!opens && plane.dataset.cursor) delete plane.dataset.cursor;
+        style(plane, 'pointerEvents', stack.interfaceOpacity > 0.6 && stack.flattened === 1 ? 'auto' : 'none');
+        // Before the way out below: a jump away from the live app must take its buttons out of Tab's way too.
+        const alive = inHand(t);
+        for (const { container } of view.buttons) setInert(container, !alive);
         if (stack.interfaceOpacity <= 0.002) return;
         style(plane, 'transform', 'translateZ(' + stack.interfaceDepth.toFixed(1) + 'px)');
-        style(plane, 'borderRadius', lerp(lerp(14, 2, stack.tilted), 0, rowProgress).toFixed(1) + 'px');
-        opacity(view.bar, easeSegment(t, K.bar) * (1 - easeSegment(t, [8.06, 8.26])));
-        style(view.art, 'transform', 'translateY(' + (-30 * rowProgress).toFixed(1) + 'px) scale(' + ART_SCALE + ')');
+        style(plane, 'borderRadius', lerp(14, 2, stack.tilted).toFixed(1) + 'px');
+        // Live turns the colour on: it starts at the dot and crosses the app as a front.
+        const front = reducedMotion ? Number(t >= K.live) : segmentProgress(t, ...K.sweep);
+        const reach = FRONT_REACH * smoothstep(front);
+        measured.tints.forEach((tint) => paintTint(tint, reach));
+        opacity(view.dot, segmentProgress(front, 0, 0.12));
+
+        // Finished, the rest of it is written once and then stays as it is.
+        const finished = t >= FINISHED;
+        if (finished && settled.current) return;
+        settled.current = finished;
+        opacity(view.bar, easeSegment(t, K.bar));
         const wire = segmentProgress(t, ...K.wires);
         const wireExit = 1 - segmentProgress(t, 5.7, 5.92);
         // Until its words and pictures come, the screen is made of blank ones: they come down the page one after the other.
@@ -210,10 +218,8 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
         const button = segmentProgress(t, ...K.btn);
         const click = segmentProgress(t, ...K.click);
         const press = pressed.current ? 0 : Math.sin(Math.PI * clamp(click * 3));
-        const alive = inHand(t);
         view.art.classList.toggle('is-alive', alive);
         view.buttons.forEach(({ container, fills: layers, title }, i) => {
-          setInert(container, !alive);
           opacity(container, segmentProgress(wire, 0.6, 1));
           style(container, 'transform', 'scale(' + (1 - 0.08 * (i === 0 ? press : 0)).toFixed(3) + ')');
           layers.forEach((fill) => style(fill, 'transform', 'scaleX(' + easeInOutCubic(button).toFixed(3) + ')'));
@@ -252,18 +258,13 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
         style(view.ripple, 'transform', 'scale(' + (1 + click * 0.9).toFixed(3) + ')');
         const typed = Math.round(URL_HOST.length * segmentProgress(t, ...K.url));
         // Until it has an address, the bar says how much of the app there is.
-        const built = buildProgress(t);
-        content(view.url, typed ? URL_HOST.slice(0, typed) : `${Math.round(100 * built)}%`);
-        style(view.loaded, 'transform', `scaleX(${built.toFixed(3)})`);
-        opacity(view.loaded, 1 - segmentProgress(t, ...K.url));
+        content(
+          view.url,
+          typed ? URL_HOST.slice(0, typed) : `${Math.round(100 * segmentProgress(t, BUILD_FROM, K.live))}%`
+        );
         opacity(view.lock, typed ? 1 : 0);
         style(view.lock, 'display', typed ? 'inline' : 'none');
         opacity(view.live, segmentProgress(t, K.live, K.live + 0.05));
-        // Live turns the colour on: it starts at the dot and crosses the app as a front.
-        const front = reducedMotion ? Number(t >= K.live) : segmentProgress(t, ...K.sweep);
-        const reach = FRONT_REACH * smoothstep(front);
-        measured.tints.forEach((tint) => paintTint(tint, reach, color));
-        opacity(view.dot, segmentProgress(front, 0, 0.12) * color);
       }
     }),
     []
@@ -272,23 +273,12 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
   return (
     <div
       className="plane proc-pUI"
-      data-testid="cinematic-reel-image-0"
       ref={root}
       onClick={(event) => {
-        if (
-          canSelect.current &&
-          event.button === 0 &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.altKey &&
-          !event.shiftKey
-        ) {
-          onSelect?.();
-        }
+        if (canSelect.current && isPlainClick(event)) onSelect?.();
       }}>
       <div className="proc-bar" aria-hidden="true">
         <div className="proc-url">
-          <i />
           <Icon name="lock" size={10} color="#9a9a9a" weight={2.4} />
           <span />
         </div>
@@ -306,18 +296,6 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
           }}
         />
       </div>
-      {/* What the reel shows of it: in the middle and still, it gives the pointer's glass its shape. */}
-      <i
-        data-crop
-        style={{
-          position: 'absolute',
-          pointerEvents: 'none',
-          left: REEL_CROP,
-          top: 0,
-          width: WINDOW_WIDTH - 2 * REEL_CROP,
-          height: WINDOW_HEIGHT
-        }}
-      />
     </div>
   );
 });

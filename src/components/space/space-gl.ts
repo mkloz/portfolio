@@ -1,7 +1,7 @@
 /**
- * What stands in the dark: the space behind the film's sections, drawn with WebGL. It draws five kinds of things, all of
+ * What stands in the dark: the space behind the film's sections, drawn with WebGL. It draws four kinds of things, all of
  * them in the same light: dust, sheets of paper (a table, a picture, a dot, a shadow), blocks with round corners (the
- * boards and the keys of the build), one kind of line, which is a request on its way, and a ring of words.
+ * boards and the keys of the build, and the requests that go through them), and a ring of words.
  */
 
 import { createProgram, type Program } from '@/lib/cinematic/gl';
@@ -10,9 +10,10 @@ import {
   type Batch,
   BLOCKS_MOST,
   type Light,
-  LINES_MOST,
   type Matrix,
   PICTURE,
+  PICTURE_SIDE,
+  PICTURES_MOST,
   type Pile,
   type PileKind,
   SHADOW,
@@ -121,7 +122,7 @@ void main() {
     colour = textureLod(uPictures, vec3(at, vMore.y), level).rgb;
     // Going by quickly, its red runs ahead and its blue comes after.
     if (vMore.w > 0.0) {
-      float apart = vMore.w * 0.055;
+      float apart = vMore.w * 0.024;
       colour.r = textureLod(uPictures, vec3(at.x, at.y - apart, vMore.y), level).r;
       colour.b = textureLod(uPictures, vec3(at.x, at.y + apart, vMore.y), level).b;
     }
@@ -185,52 +186,6 @@ void main() {
     tone = mix(tone, vLook.w, print * vMore.x);
   }
   outColor = vec4(vec3(tone) * vLook.y, vLook.y);
-}`;
-
-const LINE_VERTEX = `
-layout(location = 0) in vec3 iFrom;
-layout(location = 1) in vec3 iTo;
-layout(location = 2) in vec4 iLook;
-layout(location = 3) in vec2 iRun;
-uniform mat4 uView;
-uniform vec2 uHalf;
-out vec3 vAlong;
-flat out float vAlpha;
-flat out vec2 vRun;
-void main() {
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vec4 a = uView * vec4(iFrom, 1.0);
-  vec4 b = uView * vec4(iTo, 1.0);
-  vec2 way = (b.xy / b.w - a.xy / a.w) * uHalf;
-  float length_ = length(way);
-  vec2 side = length_ > 0.001 ? vec2(-way.y, way.x) / length_ : vec2(0.0);
-  vec4 place = mix(a, b, corner.x * iLook.z);
-  // As far along it on the screen as it is there, whatever its depth.
-  float along = length((place.xy / place.w - a.xy / a.w) * uHalf);
-  float half_ = iLook.x * 0.5 + 1.0;
-  place.xy += side * (corner.y * 2.0 - 1.0) * half_ / uHalf * place.w;
-  vAlong = vec3(along * place.w, (corner.y * 2.0 - 1.0) * half_ * place.w, place.w);
-  vAlpha = iLook.y;
-  vRun = vec2(iLook.x, iLook.w);
-  gl_Position = place;
-}`;
-
-const LINE_FRAGMENT = `
-in vec3 vAlong;
-flat in float vAlpha;
-flat in vec2 vRun;
-uniform float uPixel;
-out vec4 outColor;
-void main() {
-  vec2 at = vAlong.xy / vAlong.z;
-  float dash = 9.0 * uPixel;
-  float gap = 7.0 * uPixel;
-  float place = mod(at.x - vRun.y * uPixel, dash + gap);
-  // Each dash is round at its ends.
-  float past = max(abs(place - dash * 0.5) - dash * 0.5 + vRun.x * 0.5, 0.0);
-  float far = length(vec2(past, at.y)) - vRun.x * 0.5;
-  float alpha = (1.0 - smoothstep(-0.6, 0.6, far)) * vAlpha;
-  outColor = vec4(alpha);
 }`;
 
 const DUST_COUNT = 190;
@@ -377,12 +332,66 @@ interface Dust {
   readonly pointer: readonly [number, number, number];
   readonly shown: number;
 }
+
+/** Frames without a block, after which the room to draw them in is given back. */
+const IDLE_FRAMES = 240;
+
+/**
+ * Blocks are solid: they hide what is behind them, and their edges have to be smoothed. That takes a depth and four
+ * samples for each pixel of the window, over 100 MB on a dense screen, and most frames have no block. Everything else
+ * is soft at its edges by itself. So a frame that has blocks is drawn in a room of its own and copied to the canvas.
+ */
+function createSolidRoom(gl: WebGL2RenderingContext) {
+  const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  let room: { frame: WebGLFramebuffer; colour: WebGLRenderbuffer; depth: WebGLRenderbuffer } | null = null;
+  let size = '';
+  let idle = 0;
+  const parts = [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT];
+  return {
+    /** From here on it is drawn in there. */
+    enter(width: number, height: number) {
+      idle = 0;
+      if (!room) {
+        room = { frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() };
+        size = '';
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, room.frame);
+      if (size === `${width} ${height}`) return;
+      size = `${width} ${height}`;
+      for (const [buffer, format, part] of [
+        [room.colour, gl.RGBA8, gl.COLOR_ATTACHMENT0],
+        [room.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]
+      ] as const) {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, part, gl.RENDERBUFFER, buffer);
+      }
+    },
+    /** What was drawn in there goes to the canvas. */
+    leave(width: number, height: number) {
+      if (!room) return;
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, parts);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    },
+    /** A frame went by without it. */
+    skip() {
+      if (!room || ++idle < IDLE_FRAMES) return;
+      gl.deleteFramebuffer(room.frame);
+      gl.deleteRenderbuffer(room.colour);
+      gl.deleteRenderbuffer(room.depth);
+      room = null;
+    }
+  };
+}
+
 interface Scene {
   readonly width: number;
   readonly height: number;
   /** The canvas's pixels to one of the stage's units. */
   readonly pixel: number;
-  readonly dust: Dust | null;
+  readonly dust: Dust;
   /** The things of the scene, and how they are seen. */
   readonly pile: Pile;
 }
@@ -396,28 +405,25 @@ export interface Space {
   /** The names printed on the blocks, in a grid of so many cells. */
   setNames(names: HTMLCanvasElement, cells: readonly [number, number]): void;
   setWords(words: HTMLCanvasElement): void;
+  /** A picture of that size. */
   setPicture(index: number, picture: ImageBitmap): void;
   draw(scene: Scene): void;
   dispose(): void;
 }
 
-/** Pictures are kept at this size, whatever their shape. */
-const PICTURE_SIDE = 512;
-const PICTURES_MOST = 12;
-
 export function createSpace(onLost: () => void): Space | null {
   const canvas = document.createElement('canvas');
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const context = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' });
   if (!context) return null;
   const gl = context;
   const sharper = gl.getExtension('EXT_texture_filter_anisotropic');
   const programs = {
     sheets: createProgram(gl, SHEET_VERTEX, SHEET_FRAGMENT),
     blocks: createProgram(gl, BLOCK_VERTEX, BLOCK_FRAGMENT),
-    lines: createProgram(gl, LINE_VERTEX, LINE_FRAGMENT),
     dust: createProgram(gl, DUST_VERTEX, DUST_FRAGMENT),
     ring: createProgram(gl, RING_VERTEX, RING_FRAGMENT)
   };
+  const solid = createSolidRoom(gl);
   let broken = false;
   const lost = (event: Event) => {
     event.preventDefault();
@@ -429,25 +435,23 @@ export function createSpace(onLost: () => void): Space | null {
   const nothing = gl.createVertexArray();
   /** A mesh, drawn once for each instance of a batch whose numbers go to the attributes after the mesh's own. */
   const model = (
-    mesh: { vertices: Float32Array; indices: Uint16Array } | null,
+    mesh: { vertices: Float32Array; indices: Uint16Array },
     own: readonly number[],
     each: readonly number[],
     most: number
   ) => {
     const array = gl.createVertexArray();
     gl.bindVertexArray(array);
-    if (mesh) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
-      const stride = own.reduce((sum, size) => sum + size, 0) * 4;
-      own.reduce((offset, size, i) => {
-        gl.enableVertexAttribArray(i);
-        gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
-        return offset + size * 4;
-      }, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
-    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
+    const stride = own.reduce((sum, size) => sum + size, 0) * 4;
+    own.reduce((offset, size, i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
+      return offset + size * 4;
+    }, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
     const buffer = gl.createBuffer();
     const size = each.reduce((sum, part) => sum + part, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -471,15 +475,13 @@ export function createSpace(onLost: () => void): Space | null {
           },
           from * size * 4
         );
-        if (mesh) gl.drawElementsInstanced(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0, to - from);
-        else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
+        gl.drawElementsInstanced(gl.TRIANGLES, mesh.indices.length, gl.UNSIGNED_SHORT, 0, to - from);
       }
     };
   };
   const models = {
     sheets: model(sheetMesh(), [2], [3, 3, 3, 4, 4, 4], SHEETS_MOST),
-    blocks: model(blockMesh(), [4, 3], [4, 4, 4, 4], BLOCKS_MOST),
-    lines: model(null, [], [3, 3, 4, 2], LINES_MOST)
+    blocks: model(blockMesh(), [4, 3], [4, 4, 4, 4], BLOCKS_MOST)
   };
 
   const texture = (unit: number, target: GLenum) => {
@@ -510,9 +512,10 @@ export function createSpace(onLost: () => void): Space | null {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   texture(PICTURES, gl.TEXTURE_2D_ARRAY);
   let stored = false;
+  /** A picture came, and its smaller copies are still to be made: once for all that come within a frame. */
+  let stale = false;
   let cells: readonly [number, number] = [1, 1];
   let headers: { grid: readonly [number, number]; fine: number } = { grid: [1, 1], fine: 1 };
-  const shrink = document.createElement('canvas');
 
   const print = (unit: number, source: HTMLCanvasElement) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -520,7 +523,7 @@ export function createSpace(onLost: () => void): Space | null {
     gl.generateMipmap(gl.TEXTURE_2D);
   };
 
-  const paint = (kind: PileKind, view: Matrix, light: Light, { width, height, pixel }: Scene) => {
+  const paint = (kind: PileKind, view: Matrix, light: Light) => {
     const program: Program = programs[kind];
     program.begin();
     gl.uniformMatrix4fv(program.at('uView'), false, view);
@@ -534,10 +537,6 @@ export function createSpace(onLost: () => void): Space | null {
       gl.uniform1i(program.at('uNames'), NAMES);
       gl.uniform2f(program.at('uCells'), ...cells);
       gl.uniform3f(program.at('uLight'), ...light);
-    }
-    if (kind === 'lines') {
-      gl.uniform2f(program.at('uHalf'), width / 2, height / 2);
-      gl.uniform1f(program.at('uPixel'), pixel);
     }
     // Blocks are solid and hide what is behind them; the rest is laid over what is there.
     gl.depthMask(kind === 'blocks');
@@ -568,8 +567,6 @@ export function createSpace(onLost: () => void): Space | null {
           PICTURES_MOST
         );
       }
-      shrink.width = shrink.height = PICTURE_SIDE;
-      shrink.getContext('2d')?.drawImage(picture, 0, 0, PICTURE_SIDE, PICTURE_SIDE);
       gl.texSubImage3D(
         gl.TEXTURE_2D_ARRAY,
         0,
@@ -581,15 +578,23 @@ export function createSpace(onLost: () => void): Space | null {
         1,
         gl.RGBA,
         gl.UNSIGNED_BYTE,
-        shrink
+        picture
       );
-      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      stale = true;
     },
     draw(scene) {
       const { width, height, pixel, dust, pile } = scene;
       const { ring, specks } = pile;
+      const blocks = pile.blocks.count > 0;
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
+      if (stale) {
+        stale = false;
+        gl.activeTexture(gl.TEXTURE0 + PICTURES);
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+      }
+      if (blocks) solid.enter(width, height);
+      else solid.skip();
       gl.viewport(0, 0, width, height);
       gl.depthMask(true);
       gl.clearColor(0, 0, 0, 0);
@@ -609,7 +614,7 @@ export function createSpace(onLost: () => void): Space | null {
         gl.uniform1f(at('uShown'), ring.shown);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 2 * RING_STEPS + 2);
       }
-      if (dust && dust.shown > 0.003) {
+      if (dust.shown > 0.003) {
         const { at, begin } = programs.dust;
         begin();
         gl.bindVertexArray(nothing);
@@ -624,14 +629,15 @@ export function createSpace(onLost: () => void): Space | null {
         gl.drawArrays(gl.POINTS, 0, DUST_COUNT + (specks.shown > 0 ? specks.count : 0));
       }
       if (!pile.runs.length) return;
-      gl.enable(gl.DEPTH_TEST);
+      if (blocks) gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
-      for (const kind of ['sheets', 'blocks', 'lines'] as const) if (pile[kind].count) models[kind].fill(pile[kind]);
+      for (const kind of ['sheets', 'blocks'] as const) if (pile[kind].count) models[kind].fill(pile[kind]);
       for (const { kind, view, light, from, to } of pile.runs) {
-        paint(kind, view, light, scene);
+        paint(kind, view, light);
         models[kind].draw(from, to);
       }
       gl.bindVertexArray(null);
+      if (blocks) solid.leave(width, height);
     },
     dispose() {
       canvas.removeEventListener('webglcontextlost', lost);

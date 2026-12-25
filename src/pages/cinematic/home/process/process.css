@@ -20,19 +20,11 @@
 :where([data-experience='cinematic'] .cin-process svg *) {
   position: static;
 }
-[data-experience='cinematic'] .cin-process .proc-summary {
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 [data-experience='cinematic'] .cin-process .proc-summary :where(*) {
   position: static;
 }
 [data-experience='cinematic'] .cin-process .proc-scene,
-[data-experience='cinematic'] .cin-process .proc-stack,
-[data-experience='cinematic'] .cin-process .proc-ship {
+[data-experience='cinematic'] .cin-process .proc-stack {
   pointer-events: none;
 }
 [data-experience='cinematic'] .cin-process :is(.plane, .proc-match, .proc-layers) {
@@ -42,17 +34,11 @@
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-experience='cinematic'] .cin-process :where(*) {
-    transition: none !important;
-  }
-}
 
 [data-experience='cinematic'] .cin-process .proc-ship > * {
   visibility: hidden;
 }
-[data-experience='cinematic'] .cin-process .tb .tr span,
-[data-experience='cinematic'] .cin-process .proc-url > * {
+[data-experience='cinematic'] .cin-process .tb .tr span {
   position: relative;
 }
 [data-experience='cinematic'] .cin-process .proc-url svg {

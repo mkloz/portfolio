@@ -2,10 +2,11 @@ import './lead.css';
 
 import { clamp, easeInOutCubic, lerp } from '@/lib/cinematic/easing';
 import type { Point } from '@/lib/cinematic/types';
+import { reducedMotion } from '@/lib/media';
 import { onSecretFound, type SecretId } from '@/lib/secrets';
 
 import { pageBusy } from './page-busy';
-import { currentVersion, reducedMotion } from './switches';
+import { currentVersion } from './switches';
 
 // Pressed in the list, a line leads to the thing itself (`data-secret`): a dot leaves the line, waits while the page or
 // the film goes there, and flies to it. Everything else goes dark for a moment, and it rings there with a word or two
@@ -96,12 +97,13 @@ export function lead(id: SecretId, from: Point | null, focus = false) {
   let arrived = 0;
   let frame = 0;
   let over = false;
+  /** How large the words are, which stay as they are. */
+  let [wide, high] = [0, 0];
 
   const place = (node: HTMLElement, { x, y }: Point) => {
     node.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
   };
   const placeWords = ({ x, y, box }: ReturnType<typeof middleOf>) => {
-    const [wide, high] = [label.offsetWidth, label.offsetHeight];
     const right = box.right + LIT_ROOM + GAP;
     // At the edge of a phone they stand over it instead.
     const wider = box.height <= LOW || box.width > 2 * box.height;
@@ -129,6 +131,7 @@ export function lead(id: SecretId, from: Point | null, focus = false) {
     there = true;
     arrived = performance.now();
     dot.remove();
+    [wide, high] = [label.offsetWidth, label.offsetHeight];
     label.dataset.on = 'true';
     if (focus) thing?.focus({ preventScroll: true });
     if (still) return;
@@ -167,7 +170,8 @@ export function lead(id: SecretId, from: Point | null, focus = false) {
     if (there) {
       place(ring, middle);
       placeWords(middle);
-      placeLight(middle);
+      // Until the light has gone, which is long before the words do.
+      if (now - arrived < LIT_MS + LEAVES_MS) placeLight(middle);
       light.dataset.on = String(now - arrived < LIT_MS);
       return;
     }

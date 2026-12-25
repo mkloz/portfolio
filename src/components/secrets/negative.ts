@@ -1,9 +1,10 @@
 import './negative.css';
 
 import type { Point } from '@/lib/cinematic/types';
+import { reducedMotion } from '@/lib/media';
 import { findSecret } from '@/lib/secrets';
 
-import { keepNegative, negative, reducedMotion } from './switches';
+import { keepNegative, negative } from './switches';
 
 // Every film has a negative. A white layer over everything, blended as a difference, turns the site to its own; it
 // opens in a circle from where it was asked for, and closes on where it is asked away, like an iris.

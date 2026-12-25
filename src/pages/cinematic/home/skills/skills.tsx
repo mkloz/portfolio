@@ -4,8 +4,8 @@ import type { KeyboardEvent } from 'react';
 import { forwardRef, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
+import { type GlassBox, outlineShape } from '@/components/glass/glass-box';
 import { traceOutline, within } from '@/components/glass/outline';
-import { type GlassBox, outlineShape } from '@/components/motion/cursor';
 import { lookAgain } from '@/components/motion/look-again';
 import { skillGroups } from '@/data/cinematic/home-skills';
 import { dampingFactor, segmentProgress } from '@/lib/cinematic/easing';
@@ -14,22 +14,26 @@ import { MAX_CANVAS_DPR } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 
-import { setInert } from '../frame-dom';
+import { chapterTime } from '../chapters';
+import { whenIdle } from '../dom';
+import { setInert, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 import { ATLAS_FONT_SIZE, createGlyphAtlas, type GlyphAtlas, releaseGlyphAtlas, SKILLS_FONT } from './glyph-atlas';
 import {
   buildPortraitCache,
   createGatherCache,
+  GATHER_COMPLETE,
   type GatherCache,
   makeSilhouette,
   paintPortrait,
   photoFormed,
   type PortraitReveal,
+  rehearsePortrait,
   releaseGatherCache,
   releasePortraitCache,
   updatePortraitReveal
 } from './portrait-art';
-import { createPortraitLetters, PORTRAIT_LANDING, type PortraitLetters, portraitPhoto } from './portrait-letters';
+import { createPortraitLetters, type PortraitLetters, portraitPhoto } from './portrait-letters';
 import { type CanvasFit, paintRibbons } from './ribbon-art';
 import {
   closeRibbonMenu,
@@ -62,10 +66,8 @@ import { SkillBand, type SkillBandHandle } from './skill-band';
 
 // Until the display face loads, the atlas is drawn in the prototype's fallback.
 const FALLBACK_FONT = "400 96px Impact, 'Arial Narrow', sans-serif";
-// Outer scene time the keyboard jumps to when a group is focused out of view (the prototype's GO.skills).
-const KEYBOARD_SEEK_T = 15.3;
-// Every letter has landed by then; from there the portrait is drawn from a cache.
-const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
+/** A window that has not changed for this long has the size it was dragged to. */
+const RESIZED_MS = 300;
 // The ribbons light up at the menu's rate.
 const LIGHT_FOLLOW = 22;
 // Text drifts along each ribbon, except the one under the pointer.
@@ -98,12 +100,13 @@ export interface SkillsHandle {
   setPortraitLocked(locked: boolean): void;
   /** The first keyboard stop of the section. */
   focusTarget(): HTMLElement | null;
-  /** Build the letters' atlas, the landed portrait and its outline ahead of time, while the page is idle. */
+  /** From now on have the letters' atlas, the landed portrait and its outline ready before they are due: they are made
+   * while the page is idle, and again when the photo or the face comes or the window changes. */
   prepare(): void;
 }
 
 interface SkillsProps {
-  readonly onSeek: (outerTime: number) => void;
+  readonly onSeek: (time: number) => void;
   readonly invalidate: () => void;
 }
 
@@ -129,9 +132,13 @@ function createScene() {
     gatherKey: '',
     image: null as HTMLImageElement | null,
     silhouette: null as HTMLCanvasElement | null,
+    /** Set once the page wants it ready ahead of time: puts off what is still to be made. */
+    ahead: null as (() => void) | null,
     fit,
     /** The stage in the window, for the glass. */
     window: { scale: 1, x: 0, y: 0 },
+    /** The canvas's own pixels, which it has only while something is drawn on it. */
+    size: [0, 0],
     drawn: false,
     /** What the landed portrait was last drawn from; while it stays the same the canvas is left as it is. */
     still: '',
@@ -214,6 +221,8 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
   const fontReady = () => document.fonts?.check(SKILLS_FONT) ?? false;
 
   function ensureAtlas() {
+    // Asked in every frame, the browser would read the font's name and bring its styles up to date each time.
+    if (scene.atlas && scene.atlasFont === SKILLS_FONT) return scene.atlas;
     const font = fontReady() ? SKILLS_FONT : FALLBACK_FONT;
     if (scene.atlas && scene.atlasFont === font) return scene.atlas;
     if (scene.atlas) releaseGlyphAtlas(scene.atlas);
@@ -250,6 +259,25 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
     return scene.gather;
   }
 
+  /** Everything the portrait takes, a piece for each idle moment. */
+  function makeReady(delay = 0) {
+    scene.ahead?.();
+    const portrait = () => (fontReady() && scene.silhouette ? scene.atlas && ensureCache(scene.atlas) : null);
+    scene.ahead = whenIdle(
+      [
+        // Made in the fallback face, it would be made again once the display face loads.
+        () => fontReady() && ensureAtlas(),
+        portrait,
+        () => {
+          const cache = portrait();
+          if (cache) rehearsePortrait(cache, ensureGather(), scene.fit);
+        },
+        () => scene.silhouette && figureLine(scene.silhouette, scene.window.scale)
+      ],
+      delay
+    );
+  }
+
   function closeKeyboard() {
     if (!scene.menu.keyboard) return;
     closeRibbonMenu(scene.menu);
@@ -260,7 +288,8 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
     const ribbon = ribbonForGroup(group);
     const band = bands.current[group];
     if (ribbon < 0 || !band) return;
-    if (!(scene.t > K.thIn[1] && scene.t < K.fall[0] - 0.1)) onSeek(KEYBOARD_SEEK_T);
+    // Focused out of view, a group brings the film to where the skills rest.
+    if (!(scene.t > K.thIn[1] && scene.t < K.fall[0] - 0.1)) onSeek(chapterTime.skills);
     openRibbonMenu(
       scene.menu,
       ribbon,
@@ -313,6 +342,9 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
     return () => window.removeEventListener('pointerdown', onPress);
   }, []);
 
+  const readyAgain = useEffectEvent(() => {
+    if (scene.ahead) makeReady();
+  });
   useLayoutEffect(() => {
     let live = true;
     const image = new Image();
@@ -326,17 +358,22 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         if (!live) return;
         scene.image = image;
         scene.silhouette = makeSilhouette(image);
+        readyAgain();
         invalidate();
       })
       .catch(() => undefined);
     document.fonts
       ?.load(SKILLS_FONT, 'SKILLS')
       .then(() => {
-        if (live && scene.atlasFont !== SKILLS_FONT) invalidate();
+        if (!live || scene.atlasFont === SKILLS_FONT) return;
+        readyAgain();
+        invalidate();
       })
       .catch(() => undefined);
     return () => {
       live = false;
+      scene.ahead?.();
+      scene.ahead = null;
       releaseScene(scene);
     };
   }, [invalidate, scene]);
@@ -346,12 +383,12 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       const view = canvas.current;
       if (!view) return;
       const dpr = Math.min(geometry.viewport.dpr || 1, MAX_CANVAS_DPR);
-      view.width = Math.round(geometry.viewport.width * dpr);
-      view.height = Math.round(geometry.viewport.height * dpr);
+      scene.size = [geometry.viewport.width, geometry.viewport.height].map((side) => Math.round(side * dpr));
+      if (scene.drawn) [view.width, view.height] = scene.size;
       scene.fit = { scale: geometry.scale * dpr, x: geometry.offsetX * dpr, y: geometry.offsetY * dpr };
       scene.window = { scale: geometry.scale, x: geometry.offsetX, y: geometry.offsetY };
-      scene.drawn = true; // resizing cleared the canvas; let the next paint decide what it shows
       scene.still = '';
+      if (scene.ahead) makeReady(RESIZED_MS);
       if (!layer.current) return;
       layer.current.style.transform = geometry.transform;
       layer.current.style.setProperty('--bleed', `${geometry.bleed.toFixed(1)}px`);
@@ -359,8 +396,7 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
 
     paint(frame) {
       const view = canvas.current;
-      const context = view?.getContext('2d');
-      if (!view || !context) return;
+      if (!view) return;
       const { t, now, dt, reducedMotion, pointer } = frame;
       const { menu, ribbons, fingers, reveal } = scene;
       scene.t = t;
@@ -380,8 +416,9 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
           }
         }
         if (scene.drawn) {
-          context.setTransform(1, 0, 0, 1, 0, 0);
-          context.clearRect(0, 0, view.width, view.height);
+          // As large as the window, it would lie over the whole film as an empty layer.
+          view.width = view.height = 0;
+          style(view, 'visibility', 'hidden');
           scene.drawn = false;
         }
         scene.still = '';
@@ -389,6 +426,13 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       }
       const atlas = ensureAtlas();
       if (!atlas) return;
+      if (!scene.drawn) {
+        [view.width, view.height] = scene.size;
+        style(view, 'visibility', 'visible');
+        scene.drawn = true;
+      }
+      const context = view.getContext('2d');
+      if (!context) return;
       const { fit } = scene;
 
       const active = ribbonControlsActive(t);
@@ -463,23 +507,9 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         context.setTransform(1, 0, 0, 1, 0, 0);
         context.clearRect(0, 0, view.width, view.height);
         context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
-        scene.drawn = true;
         paintRibbons(context, atlas, fit, ribbons, menu, t);
         const gathering = t > K.gather[0] && t < GATHER_COMPLETE ? ensureGather() : null;
-        if (portrait)
-          paintPortrait(
-            context,
-            atlas,
-            fit,
-            portrait,
-            ribbons,
-            t,
-            cache,
-            scene.image,
-            scene.silhouette,
-            reveal,
-            gathering
-          );
+        if (portrait) paintPortrait(context, atlas, fit, portrait, ribbons, t, cache, reveal, gathering);
         context.globalAlpha = 1;
       }
       scene.still = still;
@@ -522,14 +552,7 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
 
     hovering: () => scene.menu.hover >= 0,
 
-    prepare() {
-      // Built in the fallback face, the atlas would be built again once the display face loads.
-      if (!fontReady()) return;
-      const atlas = ensureAtlas();
-      if (!scene.silhouette) return;
-      if (atlas) ensureCache(atlas);
-      figureLine(scene.silhouette, scene.window.scale);
-    },
+    prepare: () => makeReady(),
 
     setPortraitLocked(locked) {
       scene.reveal.locked = locked;
@@ -541,11 +564,11 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
 
   return (
     <>
-      <canvas ref={canvas} className="cin-skills-canvas" aria-hidden="true" />
+      <canvas ref={canvas} className="cin-skills-canvas" style={{ visibility: 'hidden' }} aria-hidden="true" />
       <div
         id={READING_IDS.skillGroups}
         ref={groups}
-        className="cin-skills-sr"
+        className="cin-sr"
         role="group"
         aria-label="Skills by group"
         onBlur={onFocusOut}>

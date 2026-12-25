@@ -39,10 +39,9 @@ export function measureTint(node: HTMLElement, root: HTMLElement, source: Point)
 }
 
 /** Colour as far as the front has come. Only a layer the front is crossing carries a mask; the rest are on or off. */
-export function paintTint({ node, x, y, near, far }: Tint, reach: number, strength: number) {
-  const shown = reach > near ? strength : 0;
-  opacity(node, shown);
-  if (!shown) return;
+export function paintTint({ node, x, y, near, far }: Tint, reach: number) {
+  opacity(node, reach > near ? 1 : 0);
+  if (reach <= near) return;
   const solid = reach - FRONT_EDGE;
   style(
     node,

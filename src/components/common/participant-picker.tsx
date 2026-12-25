@@ -2,6 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 
 import { MATCH_PARTICIPANT_COUNT } from '@/lib/cinematic/matching/scoring';
+import { isKeyboardClick } from '@/lib/plain-click';
 
 const columns = 9;
 const last = MATCH_PARTICIPANT_COUNT - 1;
@@ -10,9 +11,13 @@ const rows = Array.from({ length: Math.ceil(MATCH_PARTICIPANT_COUNT / columns) }
 );
 const number = (id: number) => String(id + 1).padStart(2, '0');
 
-export function ParticipantPicker({ onChange }: { onChange: (id: number) => void }) {
+interface ParticipantPickerProps {
+  readonly selected: number;
+  readonly onChange: (id: number) => void;
+}
+
+export function ParticipantPicker({ selected, onChange }: ParticipantPickerProps) {
   const id = useId();
-  const [selected, setSelected] = useState(0);
   const [active, setActive] = useState<number | null>(null);
   /** What the visitor is choosing with, so that a press alone does not show the keyboard's focus mark. */
   const [by, setBy] = useState<'pointer' | 'keys'>('keys');
@@ -24,9 +29,7 @@ export function ParticipantPicker({ onChange }: { onChange: (id: number) => void
   };
   const choose = (value: number) => {
     close();
-    if (selected === value) return;
-    setSelected(value);
-    onChange(value);
+    if (selected !== value) onChange(value);
   };
   const navigate = (event: KeyboardEvent) => {
     setBy('keys');
@@ -70,7 +73,7 @@ export function ParticipantPicker({ onChange }: { onChange: (id: number) => void
         }}
         onClick={(event) => {
           if (!open) setActive(selected);
-          else if (event.detail === 0) choose(active);
+          else if (isKeyboardClick(event)) choose(active);
           else close();
         }}
         onKeyDown={navigate}>

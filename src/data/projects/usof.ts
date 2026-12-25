@@ -1,14 +1,10 @@
-import { technologies } from '../technologies';
-import { type Project, summaryOf } from './project';
+import { technologies } from '../technologies.ts';
+import { type Project, summaryOf } from './project.ts';
 
 export const usofProject: Project = {
   ...summaryOf('usof'),
   status: 'Completed',
   website: 'https://usof.mkloz.com',
-  image: {
-    dark: '/project-media/usof/usof-dark.webp',
-    light: '/project-media/usof/usof-light.webp'
-  },
 
   highlights: [
     {
@@ -73,7 +69,6 @@ export const usofProject: Project = {
 
   developmentJourney: [
     {
-      id: 'database',
       title: 'The data',
       duration: 'Oct 2024',
       technologies: ['MySQL', 'Prisma', 'SQL triggers'],
@@ -92,7 +87,6 @@ export const usofProject: Project = {
       achievements: ['The schema, with nested comments, votes and one-time codes']
     },
     {
-      id: 'backend',
       title: 'The API',
       duration: 'Oct to Nov 2024',
       technologies: ['Node.js', 'Express', 'TypeScript', 'Zod', 'JWT', 'Swagger'],
@@ -110,7 +104,6 @@ export const usofProject: Project = {
       ]
     },
     {
-      id: 'frontend',
       title: 'The interface',
       duration: 'Nov 2024 to Feb 2025',
       technologies: ['React', 'TanStack Query', 'Zustand', 'React Hook Form', 'shadcn/ui'],
@@ -127,7 +120,6 @@ export const usofProject: Project = {
       ]
     },
     {
-      id: 'deployment',
       title: 'Going live',
       duration: 'Feb 2025',
       technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel', 'Cron jobs'],

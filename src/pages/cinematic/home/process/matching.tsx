@@ -1,22 +1,26 @@
 import './matching.css';
 
 import type { KeyboardEvent, PointerEvent } from 'react';
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { ParticipantPicker } from '@/components/common/participant-picker';
-import type { GlassBox } from '@/components/motion/cursor';
+import type { GlassBox } from '@/components/glass/glass-box';
+import type { Hint } from '@/components/motion/cursor-words';
 import { RollText } from '@/components/motion/roll-text';
 import { matchingCopy } from '@/data/cinematic/home-copy';
 import { matchingFormula } from '@/data/cinematic/home-process';
-import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { clamp, easeInOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { MATCH_INITIAL_SEED, simulateMatch } from '@/lib/cinematic/matching/beam-search';
 import { clientToStage, intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
+import { content } from '@/lib/content';
 
-import { attribute, content, opacity, required, resizeCanvas, setInert, style } from '../frame-dom';
+import type { WordType } from '../bridge/skills-word';
+import { attribute, opacity, required, resizeCanvas, setInert, style } from '../frame-dom';
 import { createOdometer } from '../odometer';
 import { MATCH_ZOOM_END, WINDOW_HEIGHT, WINDOW_LEFT, WINDOW_TOP, WINDOW_WIDTH } from './geometry';
+import { type Button, drawGroupWord } from './group-word';
 import { drawMatchGrid, GRID_FRAME, type GridPaint, hitPair, pairBox, type PairHit, stepPair } from './match-grid';
 import { stageBox } from './stage-box';
 
@@ -25,6 +29,8 @@ const WHOLE_RUN = { from: 0, duration: 1700 } as const;
 const SEARCH_ONLY = { from: 0.46, duration: 1200 } as const;
 /** Room for the glass round a pair, in window pixels. */
 const PAIR_ROOM = 5;
+/** Where the words beside the grid begin (matching.css). */
+const BESIDE = 600;
 /** A pair comes out of the grid in this many seconds, and goes back. */
 const LIGHT_SECONDS = 0.14;
 const STEPS: Record<string, readonly [down: number, across: number]> = {
@@ -33,13 +39,20 @@ const STEPS: Record<string, readonly [down: number, across: number]> = {
   ArrowLeft: [0, -1],
   ArrowRight: [0, 1]
 };
+const YOU_HINT: Hint = { key: 'you', words: "That's you" };
+/** Of a pair, the one who is not matched already: the group of that one is looked for when the pair is pressed. */
+const otherOf = ({ row, column }: PairHit, anchor: number) => (column === anchor ? row : column);
 const numberFormat = new Intl.NumberFormat('en-GB');
 
 export interface MatchingHandle {
-  paint(frame: HomeFrame, cameraProgress: number): boolean;
+  /** `turn` is how far the group has become the word of the next section, 0 to 1. */
+  paint(frame: HomeFrame, cameraProgress: number, turn: number, word: WordType | null): boolean;
   measure(density: number): void;
   /** The pair under the pointer, for the pointer's glass. */
   outline(): GlassBox | null;
+  /** What a press on it does, and what the pointer is told where that needs no word. */
+  says(): string | null;
+  hint(): Hint | null;
   /** Run the first search ahead of time, while the page is idle. */
   prepare(): void;
 }
@@ -57,11 +70,13 @@ function cacheMatching(root: HTMLDivElement) {
     announcement: required<HTMLDivElement>(root, '.proc-match-announcement'),
     picker: required<HTMLElement>(root, '.proc-person'),
     replay: required<HTMLButtonElement>(root, '.proc-again'),
+    beside: required<HTMLDivElement>(root, '.proc-beside'),
     grid: required<HTMLDivElement>(root, '.proc-mgrid')
   };
 }
 
 export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(function Matching({ invalidate }, ref) {
+  const [anchor, setAnchor] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const dom = useRef<ReturnType<typeof cacheMatching> | null>(null);
   const state = useRef({
@@ -80,6 +95,9 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
     /** The pair lit in the grid, which stays while its light goes out, and how lit it is. */
     shownPair: null as PairHit | null,
     light: 0,
+    /** How far the group had turned into the word when it was drawn last, and the button, which goes with it. */
+    turn: 0,
+    button: null as Button | null,
     dirty: true,
     geometry: null as StageGeometry | null
   });
@@ -106,6 +124,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
   const stepWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     const { layout, hover, simulation, anchor } = state.current;
     if (event.key === 'Escape' && hover) pointAt(null);
+    else if (event.key === 'Enter' && hover) matchAs(otherOf(hover, anchor));
     else {
       const step = STEPS[event.key];
       if (!step || !layout || !simulation || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -119,6 +138,41 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
     event.preventDefault();
   };
 
+  /** Searches again, for the group of another person. */
+  const matchAs = (person: number) => {
+    const current = state.current;
+    current.anchor = person;
+    current.simulation = simulateMatch(current.seed, person);
+    current.publishedSeed = null;
+    current.hover = null;
+    current.run = { at: performance.now(), ...SEARCH_ONLY };
+    current.dirty = true;
+    setAnchor(person);
+    invalidate();
+  };
+  /** Scores everyone afresh. */
+  const runAgain = () => {
+    const current = state.current;
+    if (current.run) return;
+    current.publishedSeed = null;
+    if (dom.current) {
+      content(dom.current.resultText, '');
+      content(dom.current.announcement, '');
+    }
+    current.hover = null;
+    current.run = { at: performance.now(), ...WHOLE_RUN };
+    current.seed += 1;
+    current.simulation = simulateMatch(current.seed, current.anchor);
+    current.dirty = true;
+    invalidate();
+  };
+  const pressPair = () => {
+    const { hover, byKeys } = state.current;
+    if (!hover || byKeys) return;
+    const person = otherOf(hover, state.current.anchor);
+    if (person === state.current.anchor) runAgain();
+    else matchAs(person);
+  };
   const enterPair = (event: PointerEvent<HTMLDivElement>) => {
     const current = state.current;
     if (!current.geometry || !current.layout) return;
@@ -147,14 +201,25 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           PAIR_ROOM
         );
       },
-      measure(density) {
-        const view = dom.current;
-        if (!view) return;
-        resizeCanvas(view.canvas, WINDOW_WIDTH, WINDOW_HEIGHT, density);
-        state.current.density = density;
-        state.current.dirty = true;
+      says() {
+        const { hover, byKeys, anchor } = state.current;
+        const person = hover && !byKeys ? otherOf(hover, anchor) : anchor;
+        return person === anchor ? null : `Match as ${person + 1}`;
       },
-      paint(frame, cameraProgress) {
+      hint() {
+        const { hover, byKeys, anchor } = state.current;
+        return hover && !byKeys && otherOf(hover, anchor) === anchor ? YOU_HINT : null;
+      },
+      measure(density) {
+        const current = state.current;
+        current.density = density;
+        current.dirty = true;
+        const replay = dom.current?.replay;
+        if (!replay) return;
+        const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = replay;
+        current.button = { x, y, width, height, label: matchingCopy.replay };
+      },
+      paint(frame, cameraProgress, turn, word) {
         const element = root.current;
         const view = dom.current;
         const current = state.current;
@@ -163,9 +228,13 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         // The panel shows only once the card has landed where the panel lies, so it never covers a card in motion.
         const visible = segmentProgress(cameraProgress, MATCH_ZOOM_END, 1);
         opacity(element, visible);
-        setInert(element, visible <= 0.5);
-        style(element, 'pointerEvents', visible > 0.5 ? 'auto' : 'none');
+        const turning = visible > 0 && turn > 0 && word !== null;
+        const inHand = visible > 0.5 && !turning;
+        setInert(element, !inHand);
+        style(element, 'pointerEvents', inHand ? 'auto' : 'none');
         if (visible === 0) {
+          // Out of sight the grid gives its pixels back; it is drawn anew on the way in.
+          if (view.canvas.width) view.canvas.width = 0;
           current.run = null;
           content(view.resultText, '');
           content(view.announcement, '');
@@ -174,6 +243,36 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           current.light = 0;
           current.dirty = true;
           return false;
+        }
+        if (turning !== current.turn > 0) {
+          style(view.replay, 'visibility', turning ? 'hidden' : 'visible');
+          current.dirty = true;
+        }
+        if (turning) {
+          // Its search is over, whatever it was, and nothing in it is pointed at any more.
+          current.run = current.hover = current.shownPair = null;
+          current.light = 0;
+          current.simulation ??= simulateMatch(current.seed, current.anchor);
+          if (view.context && current.button && (current.dirty || turn !== current.turn)) {
+            resizeCanvas(view.canvas, WINDOW_WIDTH, WINDOW_HEIGHT, current.density);
+            const { simulation, button, density } = current;
+            const reach = drawGroupWord(view.context, density, simulation, turn, word, frame.geometry.grow, button);
+            // The words beside it go as the last column comes over them, and the one under it sinks out of its line.
+            const edge = lerp(reach, WINDOW_WIDTH, segmentProgress(turn, 0.14, 0.42)) - BESIDE;
+            style(view.beside, 'clipPath', `inset(0px 0px 0px ${Math.max(0, edge).toFixed(1)}px)`);
+            const sunk = easeInOutCubic(segmentProgress(turn, 0, 0.16)) * 110;
+            style(view.result, 'transform', `translateY(${sunk.toFixed(1)}%)`);
+            style(view.result, 'clipPath', `inset(0px 0px ${sunk.toFixed(1)}%)`);
+          }
+          current.turn = turn;
+          current.dirty = false;
+          return false;
+        }
+        if (current.turn) {
+          current.turn = 0;
+          style(view.beside, 'clipPath', 'none');
+          style(view.result, 'transform', 'none');
+          style(view.result, 'clipPath', 'none');
         }
         let progress = segmentProgress(frame.t, ...HOME_TIMELINE.match);
         const { run } = current;
@@ -192,6 +291,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         if (current.dirty || progress !== current.progress) {
           current.simulation ??= simulateMatch(current.seed, current.anchor);
           if (view.context) {
+            resizeCanvas(view.canvas, WINDOW_WIDTH, WINDOW_HEIGHT, current.density);
             current.layout = drawMatchGrid(
               view.context,
               current.density,
@@ -256,62 +356,36 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
       <div
         className="proc-mgrid"
         role="application"
-        aria-label="Pair scores: arrow keys move from pair to pair"
+        aria-label="Pair scores: arrow keys move from pair to pair, Enter matches as that person"
         tabIndex={0}
         style={{ ...GRID_FRAME, height: GRID_FRAME.width }}
         onKeyDown={stepWithKeys}
         onBlur={() => pointAt(null)}
+        onClick={pressPair}
       />
-      <div className="proc-match-text" />
-      <div className="proc-match-announcement" role="status" />
-      <div className="proc-mformula" aria-hidden="true" />
-      <div className="proc-mnote">{matchingCopy.note}</div>
-      <div className="mnum" style={{ top: 122 }}>
-        <b className="pair-count">0</b>
-        <span>{matchingCopy.pairs}</span>
-      </div>
-      <div className="mnum" style={{ top: 226 }}>
-        <b>{matchingCopy.beamWidth}</b>
-        <span>{matchingCopy.beamCaption}</span>
-      </div>
-      <div className="mnum" style={{ top: 330 }}>
-        <b className="group-count">1</b>
-        <span>{matchingCopy.groupCaption}</span>
+      <div className="proc-match-text cin-sr" />
+      <div className="proc-match-announcement cin-sr" role="status" />
+      <div className="proc-beside">
+        <div className="proc-mformula" aria-hidden="true" />
+        <div className="proc-mnote">{matchingCopy.note}</div>
+        <div className="mnum" style={{ top: 122 }}>
+          <b className="pair-count">0</b>
+          <span>{matchingCopy.pairs}</span>
+        </div>
+        <div className="mnum" style={{ top: 226 }}>
+          <b>{matchingCopy.beamWidth}</b>
+          <span>{matchingCopy.beamCaption}</span>
+        </div>
+        <div className="mnum" style={{ top: 330 }}>
+          <b className="group-count">1</b>
+          <span>{matchingCopy.groupCaption}</span>
+        </div>
+        <div className="proc-person">
+          <ParticipantPicker selected={anchor} onChange={matchAs} />
+        </div>
       </div>
       <div className="proc-few">{matchingCopy.result}</div>
-      <div className="proc-person">
-        <ParticipantPicker
-          onChange={(anchor) => {
-            const current = state.current;
-            current.anchor = anchor;
-            current.simulation = simulateMatch(current.seed, anchor);
-            current.publishedSeed = null;
-            current.hover = null;
-            current.run = { at: performance.now(), ...SEARCH_ONLY };
-            current.dirty = true;
-            invalidate();
-          }}
-        />
-      </div>
-      <button
-        className="proc-again"
-        type="button"
-        aria-label={matchingCopy.replay}
-        onClick={() => {
-          if (state.current.run) return;
-          const current = state.current;
-          current.publishedSeed = null;
-          if (dom.current) {
-            content(dom.current.resultText, '');
-            content(dom.current.announcement, '');
-          }
-          current.hover = null;
-          current.run = { at: performance.now(), ...WHOLE_RUN };
-          current.seed += 1;
-          current.simulation = simulateMatch(current.seed, current.anchor);
-          current.dirty = true;
-          invalidate();
-        }}>
+      <button className="proc-again" type="button" aria-label={matchingCopy.replay} onClick={runAgain}>
         <RollText text={matchingCopy.replay} hover />
       </button>
     </div>

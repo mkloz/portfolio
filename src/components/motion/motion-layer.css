@@ -92,23 +92,21 @@ html[data-version='motion'] .section-navigator-label {
   background: none;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  transform: translateX(6px);
 }
 html[data-version='motion'] .project-section-nav:is(:hover, :has(:focus-visible))::before {
   opacity: 1;
 }
-html[data-version='motion'] .project-section-nav:is(:hover, :has(:focus-visible)) .section-navigator-label {
-  opacity: 0.72;
-  transform: none;
+/* The labels ask the menu's own value: a rule from `:has()` down to them would have the whole page styled again for every
+   word that changes on it. */
+html[data-version='motion'] .project-section-nav:is(:hover, :has(:focus-visible)) {
+  --named: 1;
+}
+html[data-version='motion'] .project-section-nav .section-navigator-label {
+  opacity: calc(0.72 * var(--named, 0));
+  transform: translateX(calc(6px * (1 - var(--named, 0))));
 }
 html[data-version='motion'] .project-section-nav a:is([aria-current], :hover, :focus-visible) .section-navigator-label {
-  opacity: 0;
-}
-html[data-version='motion']
-  .project-section-nav:is(:hover, :has(:focus-visible))
-  a:is([aria-current], :hover, :focus-visible)
-  .section-navigator-label {
-  opacity: 1;
+  opacity: var(--named, 0);
 }
 
 /* What follows the scroll. A browser without scroll timelines shows the page at rest. */

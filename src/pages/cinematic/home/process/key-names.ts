@@ -6,8 +6,9 @@ export const COUNTS_FROM = 30;
 const CELL_WIDTH = 340;
 const CELL_HEIGHT = Math.round((CELL_WIDTH * TILE_HEIGHT) / TILE_WIDTH);
 const FACE = "'Cinematic DM Sans', system-ui, sans-serif";
-/** The room round a name, and the largest and the smallest it is set, in the module's own units. */
-const PAD = [13, 11] as const;
+/** The room round a name on its key, across and down, in the module's own units. */
+export const PAD = [13, 11] as const;
+/** The largest and the smallest a name is set, in the same units. */
 const SIZES = [23, 14] as const;
 const LEADING = 1.08;
 const COUNT_SIZE = 24;

@@ -29,7 +29,6 @@ export function useProjectViewer(gallery: GalleryItem[]) {
       { search: query.toString(), hash },
       {
         replace,
-        preventScrollReset: true,
         state: replace ? state : { ...state, fromProjectGallery: true }
       }
     );
@@ -42,7 +41,7 @@ export function useProjectViewer(gallery: GalleryItem[]) {
     }
     query.delete('image');
     query.delete('set');
-    void navigate({ search: query.toString(), hash }, { replace: true, preventScrollReset: true, state });
+    void navigate({ search: query.toString(), hash }, { replace: true, state });
   }
   return {
     show,

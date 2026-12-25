@@ -42,16 +42,6 @@ export function setInert(element: HTMLElement, value: boolean) {
   if (element.inert !== value) element.inert = value;
 }
 
-/** Text that changes as the film runs is written into the text node that is there. As a new node it made the browser
- * work out the styles of the whole page again, four and a half thousand elements, each time the count went up: the
- * page's `:has()` rules ask what an element holds. */
-export function content(element: Element, value: string) {
-  const { firstChild } = element;
-  if (firstChild instanceof Text && firstChild === element.lastChild) {
-    if (firstChild.data !== value) firstChild.data = value;
-  } else element.textContent = value;
-}
-
 export function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, density: number) {
   const w = Math.round(width * density);
   const h = Math.round(height * density);

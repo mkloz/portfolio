@@ -14,6 +14,19 @@
 /editorial/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
+/project-media/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/social/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
+/social-card.jpg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  ! Cross-Origin-Resource-Policy
+  Cross-Origin-Resource-Policy: cross-origin
+
 /robots.txt
   Cache-Control: public, max-age=3600
 

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import type { Point } from '@/lib/cinematic/types';
 import { askedFor, type SecretId } from '@/lib/secrets';
+import { readStored, writeStored } from '@/lib/storage';
 
 /** A small on and off that the footers, the caption and the effects share without loading one another. */
 const createSwitch = () => {
@@ -36,22 +37,8 @@ export const listAsked = createSwitch();
 const NEGATIVE_KEY = 'mk-negative';
 
 /** The negative stays on for the visit, so a page opened by its address comes up as one too. */
-export const negativeKept = () => {
-  try {
-    return window.sessionStorage.getItem(NEGATIVE_KEY) === 'on';
-  } catch {
-    return false;
-  }
-};
-
-export const keepNegative = (on: boolean) => {
-  try {
-    if (on) window.sessionStorage.setItem(NEGATIVE_KEY, 'on');
-    else window.sessionStorage.removeItem(NEGATIVE_KEY);
-  } catch {
-    // Without storage it lasts until the page is loaded again.
-  }
-};
+export const negativeKept = () => readStored('session', NEGATIVE_KEY) === 'on';
+export const keepNegative = (on: boolean) => writeStored('session', NEGATIVE_KEY, on ? 'on' : null);
 
 /** What this page was opened to show, once: the address is an ordinary one again afterwards. */
 export const takeAsked = (): SecretId | undefined => {
@@ -73,13 +60,8 @@ export const pressPoint = (event: {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 };
 
-export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 /** The version on screen: the film and the pages it opens, or the simple one. */
 export const currentVersion = (): 'film' | 'simple' => {
   const { experience, version } = document.documentElement.dataset;
   return experience === 'cinematic' || version === 'motion' ? 'film' : 'simple';
 };
-
-/** A mouse stands for a keyboard: a phone is not asked for what needs one. */
-export const hasKeyboard = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;

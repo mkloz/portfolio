@@ -34,10 +34,14 @@ entries before a visual change, and add one after it.
 - `src/pages/` owns route-level composition and page-specific sections.
 - `src/components/common/` owns what the simple version and the project pages
   share, `src/components/motion/` what the animated version adds to them,
+  `src/components/glass/` the refraction behind its pointer,
   `src/components/space/` the dark behind the pages and what floats in it, and
   `src/components/secrets/` the things to find.
-- `src/lib/cinematic/` owns the film's timeline, scheduler, springs and the
-  taking of things by hand (`grab.ts`). Reuse them before writing another.
+- `src/experience/` decides which version a visitor gets, and holds the frame
+  round each.
+- `src/lib/cinematic/` owns the film's score (which scene comes when, and how
+  long it takes), its timeline, scheduler, springs and the taking of things by
+  hand (`grab.ts`). Reuse them before writing another.
 - `src/data/` owns static portfolio content and project records. Keep display
   components separate from content where the existing structure supports it.
 - Look projects up through the helpers beside the data (`project-summaries.ts`,
@@ -81,8 +85,8 @@ the root cause, and run the smallest relevant verification.
 - `npm run typecheck` - TypeScript validation without a build.
 - `npm run check:changed` - fast gate for Git-changed files.
 - `npm run check` - formatting, lint, type, and test confidence gate.
-- `npm run check:release` - full formatting, lint, type, and production-build
-  gate used by CI.
+- `npm run check:release` - `check`, the security audit, the production build and
+  the size budgets, as CI runs them.
 - `npm run pages:dev` - serve the built Pages artifact through Wrangler.
 - `npm run discovery:verify` - validate route shells and discovery artifacts.
 - `npx skills update -p -y` - update lock-managed project skills.
@@ -92,7 +96,7 @@ Do not add tests mechanically. Add them when behavior, a regression, or data
 transformation is cheaper to prove than to inspect. Always report what was and
 was not verified.
 Keep tracked tests in the root `test/` directory. Use `test/unit/`, `test/e2e/`,
-or `test/parity/` according to what the test verifies.
+or `test/visual/` according to what the test verifies.
 
 ## Skill routing
 

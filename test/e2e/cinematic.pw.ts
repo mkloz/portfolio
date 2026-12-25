@@ -1,9 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 
+import { lerp } from '../../src/lib/cinematic/easing';
+import { HOME_TIMELINE as K } from '../../src/lib/cinematic/timeline';
+import { loaded, settle, SETTLE_MS, standAt } from '../support';
+
 // Desktop visitors get the animated version; these check the paths they take through it.
 test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: 'no-preference' });
-
-const SETTLE_MS = 20_000;
 
 const watchErrors = (page: Page) => {
   const errors: string[] = [];
@@ -11,34 +13,31 @@ const watchErrors = (page: Page) => {
   return errors;
 };
 
-/** The intro has handed over once its loader is gone. */
-const settle = async (page: Page) => {
-  await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });
-  await expect(page.locator('.cin-loader')).toHaveCount(0, { timeout: SETTLE_MS });
-};
-
 const sharedProject = async (page: Page, slug: string) => {
   await expect(page.locator(`#hero[data-project="${slug}"] h1`)).toBeVisible({ timeout: SETTLE_MS });
-  await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0, { timeout: SETTLE_MS });
-  await expect(page.locator('.cin-home, .cin-pj, .project-hero-art, .project-next-cursor')).toHaveCount(0);
+  await loaded(page);
+  await expect(page.locator('.cin-home')).toHaveCount(0);
   await expect(page.locator('#gallery')).toBeAttached();
   await expect(page.locator('#tech-stack [role=tabpanel]')).toBeAttached();
   await expect(page.getByRole('link', { name: 'All projects', exact: true })).toHaveAttribute('href', '/#projects');
 };
 const rowLink = (page: Page) => page.locator('.wview').first();
 
+/** Two thirds of the way through the paragraph: its first words are read, its last ones are not. */
+const READING = lerp(...K.bridgeRead, 2 / 3);
+
 test('chapter shortcuts track the visible section and move keyboard focus to it', async ({ page }) => {
   await page.goto('/');
   await settle(page);
   const chapters = page.getByRole('navigation', { name: 'Portfolio chapters' });
-  await page.evaluate(() => window.scrollTo(0, 13500));
-  const counter = page.locator('.proc-tnum');
-  await expect(counter).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
+  // Inside the app, with the group found.
+  await standAt(page, K.match[1] + 0.01);
+  const picker = page.getByRole('combobox', { name: /Match as/ });
+  await expect(picker).toBeVisible({ timeout: SETTLE_MS });
   const projects = chapters.getByRole('button', { name: 'Projects' });
   await projects.click();
   await expect(projects).toHaveAttribute('aria-current', 'location');
-  await expect(counter).toHaveCSS('opacity', '0');
-  await expect(page.locator('.proc-tlab')).toHaveCSS('opacity', '0');
+  await expect(picker).toBeHidden();
   await expect(rowLink(page)).toBeVisible();
 
   const contact = chapters.getByRole('button', { name: 'Contact' });
@@ -58,18 +57,19 @@ test('a stationary pointer releases the project image when the reel scrolls away
   const next = page.getByTestId('cinematic-reel-image-1');
   // Near its top edge: lower down, the pointer would come to rest on the strip of pictures under the paragraph.
   await next.hover({ position: { x: 300, y: 12 } });
-  const ring = page.locator('.cin-cursor-ring');
-  await expect(ring).toHaveClass(/is-label/);
-  await page.evaluate(() => window.scrollTo(0, 20780));
+  const label = page.locator('.cin-cursor-label');
+  await expect(label).toHaveClass(/is-on/);
+  await standAt(page, READING);
   await expect(page.locator('.cin-bridge-statement')).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
-  await expect(ring).not.toHaveClass(/is-label/);
+  await expect(label).not.toHaveClass(/is-on/);
   await expect(next).toHaveCSS('filter', 'none');
 });
 
 test('hover lights a word without advancing the paragraph and carries the full stop', async ({ page }) => {
   await page.goto('/');
   await settle(page);
-  await page.evaluate(() => window.scrollTo(0, 20780));
+  await standAt(page, READING);
+  const stood = await page.evaluate(() => scrollY);
   const copy = page.locator('.cin-bridge-statement');
   await expect(copy).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
   const word = copy.locator('.cin-bridge-word').filter({ hasText: 'part' });
@@ -86,7 +86,7 @@ test('hover lights a word without advancing the paragraph and carries the full s
   await page.mouse.move(50, 250);
   await expect.poll(top).toBe(initial);
   await expect(word).toHaveCSS('transform', 'none');
-  expect(await page.evaluate(() => window.scrollY)).toBe(20780);
+  expect(await page.evaluate(() => scrollY)).toBe(stood);
 });
 
 test('direct Findafew links use the shared case study and return to the cinematic reel', async ({ page }) => {
@@ -99,16 +99,20 @@ test('direct Findafew links use the shared case study and return to the cinemati
   expect(errors).toEqual([]);
 });
 
-test('a shared project can open the next case study and return to the cinematic hero', async ({ page }) => {
+test('a shared project can open the next case study, and Back leads through both to the projects', async ({ page }) => {
   await page.goto('/projects/findafew');
   await sharedProject(page, 'findafew');
   await page.getByRole('link', { name: /Next project.*UEvent/i }).click();
   await sharedProject(page, 'uevent');
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-  await page.getByRole('link', { name: 'Mykhailo Kloz, home' }).click();
+  const back = page.getByRole('link', { name: 'Back', exact: true });
+  await back.click();
+  await sharedProject(page, 'findafew');
+  // There is no page before this one, so it goes to the projects.
+  await back.click();
   await settle(page);
-  await expect(page.locator('.cin-hero-meta')).toHaveJSProperty('inert', false);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page).toHaveURL(/\/#projects$/);
+  await expect(page.getByTestId('cinematic-reel-image-0')).toBeInViewport();
 });
 
 test('a project opens out of its picture, and All projects comes back to its row', async ({ page }) => {
@@ -207,14 +211,14 @@ test('on a wide window what stands beside the stage answers the pointer, from it
   await menu.getByRole('button', { name: 'Simple view' }).click({ trial: true });
   await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
   const footer = page.getByRole('contentinfo');
-  await expect(footer).toHaveCSS('pointer-events', 'auto', { timeout: SETTLE_MS });
+  await expect(footer).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
   for (const name of ['GitHub', 'WhatsApp', "Let's talk"]) {
     await footer.getByRole('link', { name }).click({ trial: true, position: { x: 4, y: 16 } });
   }
   const sections = footer.getByRole('navigation', { name: 'Sections' });
   await sections.getByRole('link', { name: 'Skills' }).click({ trial: true });
   // The list of finds takes the menu's place instead of lying over it.
-  await footer.getByRole('button', { name: 'things to find' }).click();
+  await footer.getByRole('button', { name: /to find$|found$/ }).click();
   await expect(sections).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(sections).toBeVisible();
@@ -229,7 +233,7 @@ test('each line in the list of finds is a link to the thing, here, elsewhere in 
   const words = page.locator('.lead-words');
   const list = async () => {
     await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
-    await expect(footer).toHaveCSS('pointer-events', 'auto', { timeout: SETTLE_MS });
+    await expect(footer).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
     await footer.getByRole('button', { name: /to find$|found$/ }).click();
   };
   await list();
@@ -257,7 +261,7 @@ test('each line in the list of finds is a link to the thing, here, elsewhere in 
 
   // Back leads to where the film was, and the simple version's loader never shows.
   await page.getByRole('link', { name: 'Back', exact: true }).click();
-  await expect(footer).toHaveCSS('pointer-events', 'auto', { timeout: SETTLE_MS });
+  await expect(footer).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
 });
 
 test('the address of a find opens the film at it, and becomes an ordinary one again', async ({ page }) => {
@@ -268,24 +272,38 @@ test('the address of a find opens the film at it, and becomes an ordinary one ag
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('the side menu opens for the parts of the build, which can be pressed and dragged through', async ({ page }) => {
+test('the side menu opens for the layers of the build, and each one pressed plays', async ({ page }) => {
   await page.goto('/');
   await settle(page);
   const chapters = page.getByRole('navigation', { name: 'Portfolio chapters' });
-  const parts = page.locator('.cin-parts');
-  await expect(parts).toHaveAttribute('data-open', 'false');
+  const layers = page.locator('.cin-layers');
+  await expect(layers).toHaveAttribute('data-open', 'false');
   await chapters.getByRole('button', { name: 'The build' }).click();
-  await expect(parts).toHaveAttribute('data-open', 'true', { timeout: SETTLE_MS });
-  // The names answer; over the marks beside them lies what is dragged.
-  await chapters.getByText('Interface').click();
-  await expect(chapters.getByRole('button', { name: 'Interface' })).toHaveAttribute('data-current', 'true', {
-    timeout: SETTLE_MS
-  });
-  const slider = chapters.getByRole('slider', { name: 'Build progress' });
-  await slider.press('End');
-  await expect(slider).toHaveAttribute('aria-valuenow', '100');
+  await expect(layers).toHaveAttribute('data-open', 'true', { timeout: SETTLE_MS });
+  await expect(layers.getByRole('button')).toHaveText(['Interface', 'API', 'Modules', 'Data']);
+  // The camera goes to the one that is pressed, and the way back out of it is offered.
+  const back = page.locator('.proc-back');
+  await expect(back).toBeHidden();
+  await layers.getByRole('button', { name: 'Data' }).click();
+  await expect(page.locator('[data-playing="true"]')).toBeAttached({ timeout: SETTLE_MS });
+  await expect(back).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(back).toBeHidden({ timeout: SETTLE_MS });
   await chapters.getByRole('button', { name: 'Projects' }).click();
-  await expect(parts).toHaveAttribute('data-open', 'false', { timeout: SETTLE_MS });
+  await expect(layers).toHaveAttribute('data-open', 'false', { timeout: SETTLE_MS });
+});
+
+test('the full stop of "Skills." runs over the letters when it is pressed, and comes back', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await standAt(page, lerp(...K.word, 0.5));
+  const stop = page.locator('.cin-word-stop');
+  await expect(stop).toBeVisible({ timeout: SETTLE_MS });
+  const at = async () => (await stop.boundingBox())?.x ?? 0;
+  const home = await at();
+  await stop.click();
+  await expect.poll(at, { intervals: [60] }).toBeLessThan(home - 100);
+  await expect.poll(async () => Math.abs((await at()) - home), { timeout: SETTLE_MS }).toBeLessThan(2);
 });
 
 test('in a list of links the glass goes round one word and off the next, and the others step back', async ({
@@ -504,7 +522,8 @@ test('zooming to 200% drops to a simple version that scrolls, and zooming out br
   expect(errors).toEqual([]);
 });
 
-test('a screen reader meets the sections in the order of the film', async ({ page }) => {
+test('a screen reader meets the sections in the order of the film', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome shows its accessibility tree.');
   await page.goto('/');
   await settle(page);
   await page.getByRole('button', { name: 'Skip to contact' }).focus();
@@ -537,7 +556,7 @@ test('a screen reader meets the sections in the order of the film', async ({ pag
   expect(landmarks).toEqual([
     'navigation Skip links',
     'region Introduction',
-    'region The build: Findafew, from a table to a live app',
+    'region The build: Findafew, layer by layer',
     'region Skills',
     'contentinfo',
     'navigation Portfolio chapters'
@@ -547,10 +566,10 @@ test('a screen reader meets the sections in the order of the film', async ({ pag
 test('a different player can be matched and a centred reel image opens its case study', async ({ page }) => {
   await page.goto('/');
   await settle(page);
-  await page.evaluate(() => window.scrollTo(0, 9150));
+  // The group has been found, and the film waits for another player.
+  await standAt(page, K.match[1] + 0.01);
   const picker = page.getByRole('combobox', { name: /Match as/ });
   await expect(page.locator('.proc-match-text')).toContainText('Matched group:', { timeout: SETTLE_MS });
-  await expect(page.locator('.act small')).toHaveCount(0);
   await picker.click({ timeout: SETTLE_MS });
   await expect(page.getByRole('gridcell')).toHaveCount(51);
   await picker.press('End');
@@ -570,22 +589,19 @@ test('a different player can be matched and a centred reel image opens its case 
   await picture.click();
   await expect(picture).toHaveAttribute('data-cursor', 'Open', { timeout: SETTLE_MS });
   await picture.hover();
-  // The project in the middle is in colour by itself, and a pointer brushing it leaves that alone: the ripple dies
-  // away and the plain picture is back.
-  const color = picture.locator('.reel-layer-0 img.c');
-  await expect(color).toHaveCSS('opacity', '1');
   await page.mouse.move(90, 400);
-  await expect(picture).toHaveCSS('filter', 'none');
-  await expect(color).toHaveCSS('opacity', '1');
   await expect(page.locator('.cin-cursor-label')).not.toHaveClass(/is-on/);
   await picture.click();
   await expect(page).toHaveURL(/\/projects\/uevent$/);
 });
 
-test('moving from Chronos to Webster releases the previous image and cursor fill', async ({ page }) => {
+test('moving from Chronos to Webster gives the pointer the other word, and off both its drop back', async ({
+  page
+}) => {
   await page.goto('/');
   await settle(page);
-  await page.evaluate(() => window.scrollTo(0, 17716));
+  // The fourth of the six projects.
+  await standAt(page, lerp(...K.rows, 3 / 5));
   const chronos = page.getByTestId('cinematic-reel-image-3');
   const webster = page.getByTestId('cinematic-reel-image-2');
   const label = page.locator('.cin-cursor-label');
@@ -594,13 +610,32 @@ test('moving from Chronos to Webster releases the previous image and cursor fill
   await expect(label).toHaveText('Open');
   await webster.hover();
   await expect(label).toHaveText('View');
-  await expect(chronos).toHaveCSS('filter', 'none');
-  // Chronos stands in the middle, so it keeps its colour; Webster beside it has colour only while pointed at.
-  await expect(chronos.locator('.reel-layer-0 img.c')).toHaveCSS('opacity', '1');
   await page.mouse.move(90, 400);
   await expect(label).not.toHaveClass(/is-on/);
-  await expect(page.locator('.cin-cursor-pane:visible')).toHaveCount(0);
-  await expect(webster).toHaveCSS('filter', 'none');
-  // Back to what a neighbour has at rest (BESIDE_COLOR).
-  await expect(webster.locator('.reel-layer-0 img.c')).toHaveCSS('opacity', '0.7');
+  // The glass is a drop again, and no picture's.
+  const glassWidth = () => page.locator('.cin-cursor-ring').evaluate((ring: HTMLElement) => ring.offsetWidth);
+  await expect.poll(glassWidth).toBeLessThan(100);
+});
+
+test('the row of the loader opens into the pictures round the name, and the photo opens large', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await settle(page);
+  const photo = page.getByRole('button', { name: 'See the photo large' });
+  const viewer = page.getByRole('dialog', { name: 'Photo' });
+  await photo.click();
+  await expect(viewer).toBeVisible();
+  // What draws the pointer has gone along, or it would be under the dialog.
+  await expect(viewer.locator('.cin-cursor-dot')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await expect(page.locator('.cin-home > .cin-cursor-dot')).toHaveCount(1);
+  await expect(photo).toBeFocused();
+  // The keyboard opens it too, and a turn of the wheel puts it back.
+  await page.keyboard.press('Enter');
+  await expect(viewer).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.mouse.wheel(0, 120);
+  await expect(viewer).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

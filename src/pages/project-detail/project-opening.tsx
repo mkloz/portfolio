@@ -18,7 +18,7 @@ import { RollFigures } from './roll-figures';
  * The first screen of a project's page: its name and what it is. In the animated version it has its picture too, which
  * it opened out of; the simple version has the facts there, in a column of their own.
  */
-export function ProjectOpening({ project, image, accent }: { project: Project; image: string; accent: string }) {
+export function ProjectOpening({ project, accent }: { project: Project; accent: string }) {
   const motion = useContext(MotionContext);
   const heading = useRef<HTMLHeadingElement>(null);
   // Opened from a link, the page takes focus at its heading, as a full page load would start a reader at its top.
@@ -33,8 +33,8 @@ export function ProjectOpening({ project, image, accent }: { project: Project; i
   const picture = motion && (
     <span className="board-inside">
       <img
-        src={image}
-        srcSet={getResponsiveImageSrcSet(image)}
+        src={project.image}
+        srcSet={getResponsiveImageSrcSet(project.image)}
         sizes="(min-width: 64rem) 56vw, 100vw"
         width={960}
         height={566}
@@ -96,7 +96,7 @@ export function ProjectOpening({ project, image, accent }: { project: Project; i
                 {picture}
               </a>
             ) : (
-              <div className="board project-cover" data-tilt data-hover data-glass="turned">
+              <div className="board project-cover" data-tilt>
                 {picture}
               </div>
             ))}

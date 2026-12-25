@@ -1,39 +1,29 @@
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 
-import { InteractionLayer } from '@/components/common/interaction-layer';
 import { LoadingOverlay } from '@/components/common/loading-overlay';
+import { RouteScroll } from '@/components/common/route-scroll';
 import { RouteSignal } from '@/components/common/route-signal';
 import { SignalCanvas } from '@/components/common/signal-canvas';
 import { MotionContext, SkipIntroContext } from '@/experience/experience-context';
+import { reducedMotion } from '@/lib/media';
+import { readStored, writeStored } from '@/lib/storage';
 
 const MotionLayer = lazy(() => import('@/components/motion/motion-layer'));
 
 const INTRO_KEY = 'mk-intro';
 /** The intro has been seen in this tab. */
-const introSeen = () => {
-  try {
-    return window.sessionStorage.getItem(INTRO_KEY) !== null;
-  } catch {
-    return false;
-  }
-};
+const introSeen = () => readStored('session', INTRO_KEY) !== null;
 
 /** Every page but the film: the simple version, and the shared pages with the animated version's additions. */
 export const ClassicShell = () => {
   const motion = useContext(MotionContext);
   const skipIntro = useContext(SkipIntroContext);
-  const [showIntro, setShowIntro] = useState(
-    () => !motion && !skipIntro && !introSeen() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
+  const [showIntro, setShowIntro] = useState(() => !motion && !skipIntro && !introSeen() && !reducedMotion());
 
   useEffect(() => {
     if (!showIntro) return;
-    try {
-      window.sessionStorage.setItem(INTRO_KEY, 'seen');
-    } catch {
-      // Without storage it plays each time.
-    }
+    writeStored('session', INTRO_KEY, 'seen');
     const previousOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
 
@@ -52,12 +42,14 @@ export const ClassicShell = () => {
   }, [motion]);
 
   return (
-    <div className="min-h-screen transition-colors duration-300">
+    <div className="min-h-screen">
       {/* The loader is the simple version's. The animated one comes up from black. */}
       <Suspense fallback={motion ? null : <LoadingOverlay />}>
         <div className="contents" inert={showIntro}>
           <Outlet />
         </div>
+        {/* Beside the page and not above it, so it waits for the page as the page does. */}
+        <RouteScroll />
         {showIntro && <LoadingOverlay onComplete={() => setShowIntro(false)} />}
       </Suspense>
       {motion ? (
@@ -70,7 +62,6 @@ export const ClassicShell = () => {
           <SignalCanvas />
         </>
       )}
-      <InteractionLayer />
     </div>
   );
 };

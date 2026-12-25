@@ -21,10 +21,10 @@ export const SignalCanvas = () => {
       ring.className = 'press-ring';
       ring.ariaHidden = 'true';
       ring.style.cssText = `left:${event.clientX}px;top:${event.clientY}px;color:${control.dataset.signalColor ?? ''}`;
-      ring.addEventListener('animationend', () => {
+      ring.onanimationend = () => {
         rings.splice(rings.indexOf(ring), 1);
         ring.remove();
-      });
+      };
       rings.push(ring);
       if (rings.length > MOST) rings.shift()?.remove();
       document.body.append(ring);

@@ -77,14 +77,13 @@
 /* The version switch is an option, not a destination: last in the menu and quieter than the links. */
 [data-experience='cinematic'] .cin-hero-nav .cin-switch {
   color: rgb(255 255 255 / 60%);
-  transition: color 0.3s;
 }
 [data-experience='cinematic'] .cin-hero-nav .cin-switch:is(:hover, :focus-visible) {
   color: #fff;
 }
 [data-experience='cinematic'] .cin-hero-mark {
   left: 640px;
-  top: 708px;
+  top: 684px;
   width: 160px;
   height: 42px;
   font: 400 42px/42px 'Cinematic Archivo Black';
@@ -94,57 +93,34 @@
   display: inline-block;
   transform: scaleX(1.32);
 }
-[data-experience='cinematic'] .cin-hero-side {
-  top: 809px;
-  width: 430px;
-  font: 400 24px/1.3 'Cinematic DM Sans';
-}
-[data-experience='cinematic'] .cin-hero-side span,
-[data-experience='cinematic'] .cin-hero-side b {
-  display: block;
-}
-[data-experience='cinematic'] .cin-hero-side b {
-  font-weight: 500;
-}
-[data-experience='cinematic'] .cin-hero-left {
-  right: 778px;
-  text-align: right;
-}
-[data-experience='cinematic'] .cin-hero-right {
-  left: 778px;
-}
 [data-experience='cinematic'] .cin-hero-card {
-  left: 0;
-  top: 0;
-  width: 96px;
-  height: 118px;
+  left: 662px;
+  top: 734px;
+  width: 116px;
+  height: 142px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
-  transform-origin: 0 0;
   border-radius: 2px;
-  transform: translate(672px, 758px);
   background: #070707;
+  pointer-events: auto;
 }
-[data-experience='cinematic'] .cin-hero-grid {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 1040px;
-  height: 600px;
-  transform-origin: 0 0;
-  background: radial-gradient(circle, #1d1d1d 1px, transparent 1.3px) 12px 12px/24px 24px;
+/* While it is seen large it is not here. */
+[data-experience='cinematic'] .cin-hero-card[data-open] {
+  background: none;
 }
-[data-experience='cinematic'] .cin-hero-photo-clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  transform-origin: 0 0;
+[data-experience='cinematic'] .cin-hero-card[data-open] > * {
+  visibility: hidden;
 }
+/* The photo's own size, drawn small: as high as the card, inside a hair of its edge. */
 [data-experience='cinematic'] .cin-hero-photo {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: -47px;
+  top: 1px;
   width: 1344px;
   height: 896px;
   transform-origin: 0 0;
+  transform: scale(0.15625);
 }
 [data-experience='cinematic'] .cin-hero-photo img {
   position: absolute;
@@ -165,32 +141,6 @@
 [data-experience='cinematic'] .cin-hero-card.is-layered .cin-hero-figure {
   visibility: visible;
 }
-[data-experience='cinematic'] .cin-hero-edge {
-  position: absolute;
-  background: #fff;
-  opacity: 0;
-}
-[data-experience='cinematic'] .cin-hero-edge[data-edge='top'] {
-  inset: 0 0 auto;
-  height: 1px;
-  transform-origin: top;
-}
-[data-experience='cinematic'] .cin-hero-edge[data-edge='bottom'] {
-  inset: auto 0 0;
-  height: 1px;
-  transform-origin: bottom;
-}
-[data-experience='cinematic'] .cin-hero-edge[data-edge='left'] {
-  inset: 0 auto 0 0;
-  width: 1px;
-  transform-origin: left;
-}
-[data-experience='cinematic'] .cin-hero-edge[data-edge='right'] {
-  inset: 0 0 0 auto;
-  width: 1px;
-  transform-origin: right;
-}
-
 /* The pictures that float round the name cover the window, also where it is wider than the stage: one sheet under the
    letters and one over them. */
 .cin-cards {

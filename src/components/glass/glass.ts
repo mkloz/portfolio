@@ -2,6 +2,7 @@ import './glass.css';
 
 import type { Outline } from './outline';
 import { boxOf, type Quad, shiftBy } from './quad';
+import { svgNode } from './svg';
 
 /**
  * Clear glass over the page: what is under it bends toward its rim, and nothing else changes; it has no colour of its
@@ -22,7 +23,6 @@ export interface GlassLook {
   readonly soft?: number;
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
 /** The map is drawn at this share of the glass's size; it is smooth, so the browser can enlarge it. */
 const MAP_SCALE = 0.5;
 const MAP_MOST = 420;
@@ -44,15 +44,43 @@ export interface GlassFilter {
 /** Drawn once for each shape: links share theirs, and the pointer goes back to its own. */
 const maps = new Map<string, string>();
 const MAPS_MOST = 60;
-const keep = (key: string, url: string) => {
+/** A map by its key, drawn only when it is not there yet. The one that was not asked for the longest makes room. */
+export const keepMap = (key: string, draw: () => string) => {
+  const url = maps.get(key) || draw();
+  maps.delete(key);
   if (maps.size >= MAPS_MOST) maps.delete(maps.keys().next().value ?? '');
   maps.set(key, url);
   return url;
 };
-/** The same for a map that is drawn only when it is not there yet. */
-export const keepMap = (key: string, draw: () => string) => maps.get(key) ?? keep(key, draw());
+
 /** A push of -1 to 1 as a level of colour. */
-export const level = (push: number) => 127.5 - 127 * Math.max(-1, Math.min(1, push));
+const level = (push: number) => 127.5 - 127 * Math.max(-1, Math.min(1, push));
+const GREY = 0xff808080;
+/** Red and green say how far away, across and down, each pixel is fetched from. `push` writes that into `to`, from -1 to
+ * 1, or returns false where nothing bends: there it stays grey, which is its own place. */
+export function paintMap(
+  wide: number,
+  high: number,
+  push: (i: number, j: number, to: { x: number; y: number }) => boolean
+) {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [wide, high];
+  const context = canvas.getContext('2d');
+  if (!context) return '';
+  const to = { x: 0, y: 0 };
+  const picture = context.createImageData(wide, high);
+  const { data } = picture;
+  new Uint32Array(data.buffer).fill(GREY);
+  for (let j = 0, at = 0; j < high; j++) {
+    for (let i = 0; i < wide; i++, at += 4) {
+      if (!push(i, j, to)) continue;
+      data[at] = level(to.x);
+      data[at + 1] = level(to.y);
+    }
+  }
+  context.putImageData(picture, 0, 0);
+  return canvas.toDataURL();
+}
 
 /** The size of the upright box round a shape that is turned. */
 export const boxRound = (width: number, height: number, angle: number) => {
@@ -60,43 +88,34 @@ export const boxRound = (width: number, height: number, angle: number) => {
   return [width * cos + height * sin, width * sin + height * cos] as const;
 };
 
-/** Red and green say how far away, across and down, each pixel is fetched from; grey stays in its own place. */
+/** The map of a rounded rectangle. */
 function drawMap(width: number, height: number, radius: number, { depth, bend, swell = 0 }: GlassLook, angle: number) {
-  const key = [width, height, radius, depth, bend, swell, angle].join(' ');
-  const known = maps.get(key);
-  if (known) return known;
-  const canvas = document.createElement('canvas');
   const [across, down] = boxRound(width, height, angle);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const scale = Math.min(MAP_SCALE, MAP_MOST / Math.max(across, down));
-  const w = (canvas.width = Math.max(2, Math.round(across * scale)));
-  const h = (canvas.height = Math.max(2, Math.round(down * scale)));
-  const context = canvas.getContext('2d');
-  if (!context) return '';
-  const picture = context.createImageData(w, h);
-  const { data } = picture;
+  const wide = Math.max(2, Math.round(across * scale));
+  const high = Math.max(2, Math.round(down * scale));
   const [halfW, halfH] = [width / 2, height / 2];
   // It bends round a corner in one sweep, however sharp the corner is: a crease would show there otherwise.
   const round = Math.min(Math.max(radius, depth), halfW, halfH);
   const lift = bend ? swell / bend : 0;
-  for (let j = 0; j < h; j++) {
-    const boxY = ((j + 0.5) / h - 0.5) * down;
-    for (let i = 0; i < w; i++) {
-      const boxX = ((i + 0.5) / w - 0.5) * across;
-      // Its own directions, along and across it.
-      const x = boxX * cos + boxY * sin;
-      const y = boxY * cos - boxX * sin;
-      const outX = Math.max(0, Math.abs(x) - halfW + round);
-      const outY = Math.max(0, Math.abs(y) - halfH + round);
-      const out = Math.hypot(outX, outY);
-      const slope = Math.max(0, Math.min(1, 1 - (round - out) / depth)) ** 2 / (out || 1);
-      const pushX = outX * Math.sign(x) * slope + x * lift;
-      const pushY = outY * Math.sign(y) * slope + y * lift;
-      data.set([level(pushX * cos - pushY * sin), level(pushX * sin + pushY * cos), 128, 255], (j * w + i) * 4);
-    }
-  }
-  context.putImageData(picture, 0, 0);
-  return keep(key, canvas.toDataURL());
+  return paintMap(wide, high, (i, j, to) => {
+    const boxX = ((i + 0.5) / wide - 0.5) * across;
+    const boxY = ((j + 0.5) / high - 0.5) * down;
+    // Its own directions, along and across it.
+    const x = boxX * cos + boxY * sin;
+    const y = boxY * cos - boxX * sin;
+    const outX = Math.max(0, Math.abs(x) - halfW + round);
+    const outY = Math.max(0, Math.abs(y) - halfH + round);
+    if (!lift && !outX && !outY) return false;
+    const out = Math.sqrt(outX * outX + outY * outY);
+    const slope = Math.max(0, Math.min(1, 1 - (round - out) / depth)) ** 2 / (out || 1);
+    const pushX = outX * Math.sign(x) * slope + x * lift;
+    const pushY = outY * Math.sign(y) * slope + y * lift;
+    to.x = pushX * cos - pushY * sin;
+    to.y = pushX * sin + pushY * cos;
+    return true;
+  });
 }
 
 /** A sheet turns while the pointer is on it, so its map is drawn coarser, and again only when a corner has gone this
@@ -112,44 +131,39 @@ function drawSheet(corners: Quad, radius: number, { depth, bend }: GlassLook) {
     y: Math.round(y / SHEET_STEP) * SHEET_STEP
   }));
   const key = ['sheet', ...own.flatMap(({ x, y }) => [x, y]), Math.round(radius), depth.toFixed(0), bend].join(' ');
-  const known = maps.get(key);
-  if (known) return known;
-  const canvas = document.createElement('canvas');
-  const scale = Math.min(SHEET_SCALE, SHEET_MOST / Math.max(box.width, box.height));
-  const w = (canvas.width = Math.max(2, Math.round(box.width * scale)));
-  const h = (canvas.height = Math.max(2, Math.round(box.height * scale)));
-  const context = canvas.getContext('2d');
-  if (!context) return '';
-  const picture = context.createImageData(w, h);
-  const { data } = picture;
-  // Each side, and the way in from it.
-  const middle = { x: own.reduce((sum, { x }) => sum + x, 0) / 4, y: own.reduce((sum, { y }) => sum + y, 0) / 4 };
-  const sides = own.map((from, i) => {
-    const to = own[(i + 1) % 4];
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    const [x, y] = [(from.y - to.y) / length, (to.x - from.x) / length];
-    const inward = (middle.x - from.x) * x + (middle.y - from.y) * y < 0 ? -1 : 1;
-    return { from, x: x * inward, y: y * inward };
-  });
-  const round = Math.max(radius, depth);
-  for (let j = 0; j < h; j++) {
-    const y = ((j + 0.5) / h) * box.height;
-    for (let i = 0; i < w; i++) {
-      const x = ((i + 0.5) / w) * box.width;
+  return keepMap(key, () => {
+    const scale = Math.min(SHEET_SCALE, SHEET_MOST / Math.max(box.width, box.height));
+    const wide = Math.max(2, Math.round(box.width * scale));
+    const high = Math.max(2, Math.round(box.height * scale));
+    // Each side, and the way in from it.
+    const middle = { x: own.reduce((sum, { x }) => sum + x, 0) / 4, y: own.reduce((sum, { y }) => sum + y, 0) / 4 };
+    const sides = own.map((from, i) => {
+      const to = own[(i + 1) % 4];
+      const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+      const [x, y] = [(from.y - to.y) / length, (to.x - from.x) / length];
+      const inward = (middle.x - from.x) * x + (middle.y - from.y) * y < 0 ? -1 : 1;
+      return { from, x: x * inward, y: y * inward };
+    });
+    const round = Math.max(radius, depth);
+    return paintMap(wide, high, (i, j, to) => {
+      const x = ((i + 0.5) / wide) * box.width;
+      const y = ((j + 0.5) / high) * box.height;
       let outX = 0;
       let outY = 0;
-      for (const side of sides) {
+      for (let k = 0; k < sides.length; k++) {
+        const side = sides[k];
         const out = Math.max(0, round - ((x - side.from.x) * side.x + (y - side.from.y) * side.y));
         outX -= side.x * out;
         outY -= side.y * out;
       }
-      const out = Math.hypot(outX, outY);
-      const slope = Math.max(0, Math.min(1, 1 - (round - out) / depth)) ** 2 / (out || 1);
-      data.set([level(outX * slope), level(outY * slope), 128, 255], (j * w + i) * 4);
-    }
-  }
-  context.putImageData(picture, 0, 0);
-  return keep(key, canvas.toDataURL());
+      if (!outX && !outY) return false;
+      const out = Math.sqrt(outX * outX + outY * outY);
+      const slope = Math.max(0, Math.min(1, 1 - (round - out) / depth)) ** 2 / out;
+      to.x = outX * slope;
+      to.y = outY * slope;
+      return true;
+    });
+  });
 }
 
 let made = 0;
@@ -157,21 +171,13 @@ let made = 0;
 export function createGlass(element: HTMLElement | null): GlassFilter | null {
   if (!element || !refracts || matchMedia('(prefers-reduced-transparency: reduce)').matches) return null;
   const id = `glass-${++made}`;
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'glass-filter');
-  const add = (name: string, attributes: Record<string, string | number>, parent: Element) => {
-    const node = document.createElementNS(SVG, name);
-    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
-    parent.append(node);
-    return node;
-  };
+  const svg = svgNode('svg', { 'aria-hidden': 'true', class: 'glass-filter' });
   const units = { filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse' };
-  const filter = add('filter', { id, ...units, 'color-interpolation-filters': 'sRGB', x: 0, y: 0 }, svg);
-  const image = add('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' }, filter);
+  const filter = svgNode('filter', { id, ...units, 'color-interpolation-filters': 'sRGB', x: 0, y: 0 }, svg);
+  const image = svgNode('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' }, filter);
   const channels = { xChannelSelector: 'R', yChannelSelector: 'G' };
-  const bent = add('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', ...channels }, filter);
-  const blur = add('feGaussianBlur', { stdDeviation: 0 }, filter);
+  const bent = svgNode('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', ...channels }, filter);
+  const blur = svgNode('feGaussianBlur', { stdDeviation: 0 }, filter);
   document.body.append(svg);
   element.style.setProperty('backdrop-filter', `url(#${id})`);
   const written = new Map<string, string>();
@@ -200,7 +206,13 @@ export function createGlass(element: HTMLElement | null): GlassFilter | null {
     shape(width, height, radius, next, angle = 0) {
       look = next;
       full = [...boxRound(width, height, angle)];
-      write(image, 'href', drawMap(width, height, Math.min(radius, width / 2, height / 2), next, angle));
+      const round = Math.min(radius, width / 2, height / 2);
+      const key = [width, height, round, next.depth, next.bend, next.swell ?? 0, angle].join(' ');
+      write(
+        image,
+        'href',
+        keepMap(key, () => drawMap(width, height, round, next, angle))
+      );
       write(blur, 'stdDeviation', String(next.soft ?? 0));
     },
     sheet(corners, radius, next) {

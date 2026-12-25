@@ -78,7 +78,7 @@ export function Paper() {
       </dl>
 
       <h2>Projects</h2>
-      {cv.projects.map(({ slug, kind, points }) => {
+      {cv.projects.map(({ slug, points }) => {
         const project = getProjectSummaryBySlug(slug);
         const website = skillProjects[slug][1];
         return (
@@ -87,7 +87,7 @@ export function Paper() {
               <div className="paper-row">
                 <h3>{project.title}</h3>
                 <span>
-                  {kind}, {project.yearRange ?? project.year}
+                  {project.kind}, {project.yearRange ?? project.year}
                 </span>
                 <a href={website}>{shortened(website)}</a>
               </div>

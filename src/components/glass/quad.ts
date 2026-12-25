@@ -2,7 +2,15 @@ import type { Point } from '@/lib/cinematic/types';
 
 /** Something flat that is turned in space, as it is seen: its corners in the window's pixels, clockwise from the top
  * left. */
-export type Quad = readonly [Point, Point, Point, Point];
+export type Quad = Four<Point>;
+export type Four<T> = readonly [T, T, T, T];
+/** Its corners, each made from one of four things. */
+export const eachCorner = <T>([a, b, c, d]: Four<T>, to: (corner: T, i: number) => Point): Quad => [
+  to(a, 0),
+  to(b, 1),
+  to(c, 2),
+  to(d, 3)
+];
 
 export interface Flat {
   readonly x: number;
@@ -94,9 +102,9 @@ export const boxOf = (quad: Quad) => {
   return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
 };
 export const shiftBy = (quad: Quad, x: number, y: number) =>
-  quad.map((corner) => ({ x: corner.x + x, y: corner.y + y })) as unknown as Quad;
+  eachCorner(quad, (corner) => ({ x: corner.x + x, y: corner.y + y }));
 
-const marks = new WeakMap<HTMLElement, readonly HTMLElement[]>();
+const marks = new WeakMap<HTMLElement, Four<HTMLElement>>();
 /** Where the corners of an element are seen, however it and what holds it are turned. The browser gives only the upright
  * box round it, so the first time it gets a mark without a size at each corner, and those have one place each. */
 export function cornersOf(element: HTMLElement): Quad {
@@ -105,12 +113,13 @@ export function cornersOf(element: HTMLElement): Quad {
     const holder = document.createElement('i');
     holder.className = 'glass-corners';
     holder.setAttribute('aria-hidden', 'true');
-    four = Array.from({ length: 4 }, () => holder.appendChild(document.createElement('b')));
+    const mark = () => holder.appendChild(document.createElement('b'));
+    four = [mark(), mark(), mark(), mark()];
     element.append(holder);
     marks.set(element, four);
   }
-  return four.map((mark) => {
+  return eachCorner(four, (mark) => {
     const { left, top } = mark.getBoundingClientRect();
     return { x: left, y: top };
-  }) as unknown as Quad;
+  });
 }

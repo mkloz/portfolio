@@ -1,6 +1,6 @@
 import './project-flight.css';
 
-import { getProjectCover, type ProjectSummary } from '@/data/project-summaries';
+import type { ProjectSummary } from '@/data/project-summaries';
 import { clamp, easeInOutCubic, lerp } from '@/lib/cinematic/easing';
 import { projectHeading, waitForProject } from '@/lib/project-hero';
 
@@ -151,22 +151,18 @@ async function pageCover(slug: string) {
   return cover;
 }
 
-export async function flyToProject({ project, picture, name, navigate }: Flight) {
-  if (flying) return;
-  flying = true;
-  const { slug, title } = project;
-  const root = document.documentElement;
-  root.dataset.viewTransition = 'route';
-  const [width, height] = [root.clientWidth, innerHeight];
-  const layer = element('flight');
-  layer.setAttribute('aria-hidden', 'true');
+const BOTH = { fill: 'both' } as const;
+
+/** Puts the picture and the name into the layer where they are on the page, and picks the picture up. */
+function takeOff({ project, picture, name }: Flight, layer: HTMLElement) {
+  const [width, height] = [document.documentElement.clientWidth, innerHeight];
   const ground = element('flight-ground', layer);
   const lift = element('flight-lift', layer);
   const frame = element('flight-frame', lift);
   const image = new Image();
   image.alt = '';
   const known = picture?.image?.naturalWidth ? picture.image : null;
-  image.src = known ? known.currentSrc || known.src : getProjectCover(project);
+  image.src = known ? known.currentSrc || known.src : project.image;
   frame.append(image);
 
   const box = picture?.frame.getBoundingClientRect();
@@ -183,7 +179,7 @@ export async function flyToProject({ project, picture, name, navigate }: Flight)
   };
 
   const label = element('flight-name', layer);
-  label.textContent = title;
+  label.textContent = project.title;
   document.body.append(layer);
 
   const nameBox = name ? textBox(name) : null;
@@ -193,21 +189,18 @@ export async function flyToProject({ project, picture, name, navigate }: Flight)
     `translate(${nameBox.left}px, ${nameBox.top + nameBox.height / 2 - (natural.height * nameBox.width) / natural.width / 2}px) scale(${nameBox.width / natural.width})`;
   if (nameStart) label.style.transform = nameStart;
   else label.style.opacity = '0';
-  const hidden = nameBox && name ? name.style.opacity : null;
-  if (hidden !== null && name) name.style.opacity = '0';
 
-  const both = { fill: 'both' } as const;
   const waits = layOut(from);
   Object.assign(frame.style, waits.frame[0]);
   Object.assign(image.style, waits.picture[0]);
-  ground.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVERED_MS, easing: 'ease-out', ...both });
-  if (!start || !known) frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out', ...both });
+  ground.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVERED_MS, easing: 'ease-out', ...BOTH });
+  if (!start || !known) frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out', ...BOTH });
   lift.style.transformOrigin = `${from.left + from.width / 2}px ${from.top + from.height / 2}px`;
-  const lifted = lift.animate([{ scale: 1 }, { scale: LIFT }], { duration: LIFT_MS, easing: 'ease-out', ...both });
+  const lifted = lift.animate([{ scale: 1 }, { scale: LIFT }], { duration: LIFT_MS, easing: 'ease-out', ...BOTH });
   if (picture?.veil) {
     const veil = element('flight-veil', frame);
     veil.style.background = picture.veil;
-    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LIFT_MS, easing: 'ease-in-out', ...both });
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LIFT_MS, easing: 'ease-in-out', ...BOTH });
   }
   // A picture that has not finished developing does so on its way, and one of the reel's gets the rest of its colour.
   const look = known ? getComputedStyle(known).filter : 'none';
@@ -218,54 +211,80 @@ export async function flyToProject({ project, picture, name, navigate }: Flight)
       duration: 360,
       easing: 'ease-out'
     });
+  return { ground, lift, frame, image, label, lifted, layOut, nameStart };
+}
 
+/** Puts them down as the picture and the heading of the page that has opened under the black, which goes. */
+function land(
+  { ground, lift, frame, image, label, layOut, nameStart }: ReturnType<typeof takeOff>,
+  heading: HTMLElement,
+  cover: HTMLElement
+) {
+  const way = layOut((cover.querySelector('.board-inside') ?? cover).getBoundingClientRect());
+  const target = heading.getBoundingClientRect();
+  const size = parseFloat(getComputedStyle(heading).fontSize) / parseFloat(getComputedStyle(label).fontSize);
+  const timing = { duration: LAND_MS, ...BOTH } as const;
+  heading.style.opacity = '0';
+  cover.style.visibility = 'hidden';
+  reveal();
+  ground.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, easing: 'ease-in-out' });
+  document.querySelectorAll(PARTS).forEach((part, i) =>
+    part.animate(
+      [
+        { opacity: 0, transform: `translateY(${RISE}px)` },
+        { opacity: 1, transform: 'none' }
+      ],
+      { duration: LAND_MS * 0.6, delay: LAND_MS * 0.55 + i * RISE_GAP_MS, easing: 'ease-out', fill: 'backwards' }
+    )
+  );
+  frame.animate(way.frame, timing);
+  frame.animate([{ borderRadius: '0px' }, { borderRadius: '9px' }], timing);
+  lift.animate([{ scale: LIFT }, { scale: 1 }], { ...timing, easing: EASE });
+  image.animate(way.picture, timing);
+  const place = `translate(${target.left}px, ${target.top}px) scale(${size})`;
+  if (!nameStart) label.style.opacity = '';
+  return label.animate(
+    nameStart
+      ? [{ transform: nameStart }, { transform: place }]
+      : [
+          { opacity: 0, transform: `translateY(${RISE}px) ${place}` },
+          { opacity: 1, transform: place }
+        ],
+    { ...timing, easing: EASE }
+  ).finished;
+}
+
+export async function flyToProject(flight: Flight) {
+  if (flying) return;
+  flying = true;
+  const { name, navigate } = flight;
+  const { slug } = flight.project;
+  const { dataset } = document.documentElement;
+  dataset.viewTransition = 'route';
+  const layer = element('flight');
+  layer.setAttribute('aria-hidden', 'true');
+  let hidden: string | null = null;
   let cover: HTMLElement | null = null;
   try {
+    const air = takeOff(flight, layer);
+    if (name && air.nameStart) {
+      hidden = name.style.opacity;
+      name.style.opacity = '0';
+    }
     await new Promise((resolve) => setTimeout(resolve, COVERED_MS));
     navigate();
-    await Promise.all([lifted.finished, waitForProject(slug, PAGE_WAIT_MS)]);
+    await Promise.all([air.lifted.finished, waitForProject(slug, PAGE_WAIT_MS)]);
     const heading = projectHeading(slug);
     cover = await pageCover(slug);
     if (!heading || !cover) {
       // Gone back meanwhile, or the page is still on its way: uncover whatever is there.
-      await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, ...both }).finished;
+      await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, ...BOTH }).finished;
       return;
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     // Let the page be laid out and drawn once behind the black before anything moves over it.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const way = layOut((cover.querySelector('.board-inside') ?? cover).getBoundingClientRect());
-    const target = heading.getBoundingClientRect();
-    const size = parseFloat(getComputedStyle(heading).fontSize) / parseFloat(getComputedStyle(label).fontSize);
-    const land = { duration: LAND_MS, ...both } as const;
-    heading.style.opacity = '0';
-    cover.style.visibility = 'hidden';
-    reveal();
-    ground.animate([{ opacity: 1 }, { opacity: 0 }], { ...land, easing: 'ease-in-out' });
-    document.querySelectorAll(PARTS).forEach((part, i) =>
-      part.animate(
-        [
-          { opacity: 0, transform: `translateY(${RISE}px)` },
-          { opacity: 1, transform: 'none' }
-        ],
-        { duration: LAND_MS * 0.6, delay: LAND_MS * 0.55 + i * RISE_GAP_MS, easing: 'ease-out', fill: 'backwards' }
-      )
-    );
-    frame.animate(way.frame, land);
-    frame.animate([{ borderRadius: '0px' }, { borderRadius: '9px' }], land);
-    lift.animate([{ scale: LIFT }, { scale: 1 }], { ...land, easing: EASE });
-    image.animate(way.picture, land);
-    const place = `translate(${target.left}px, ${target.top}px) scale(${size})`;
-    if (!nameStart) label.style.opacity = '';
-    await label.animate(
-      nameStart
-        ? [{ transform: nameStart }, { transform: place }]
-        : [
-            { opacity: 0, transform: `translateY(${RISE}px) ${place}` },
-            { opacity: 1, transform: place }
-          ],
-      { ...land, easing: EASE }
-    ).finished;
+    await land(air, heading, cover);
   } finally {
     const heading = projectHeading(slug);
     if (heading) heading.style.opacity = '';
@@ -280,7 +299,7 @@ export async function flyToProject({ project, picture, name, navigate }: Flight)
     layer.remove();
     flying = false;
     reveal();
-    if (root.dataset.viewTransition === 'route') delete root.dataset.viewTransition;
-    if (hidden !== null && name) name.style.opacity = hidden;
+    if (dataset.viewTransition === 'route') delete dataset.viewTransition;
+    if (name && hidden !== null) name.style.opacity = hidden;
   }
 }

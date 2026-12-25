@@ -273,7 +273,7 @@ function Plan({ plan, onPress }: { readonly plan: (typeof plans)[number]; readon
           }}>
           <span className="bf" />
           <span className="bf c" />
-          <span className="bt">
+          <span className="bt" aria-hidden="true">
             <span>
               <Icon name={icon} size={9} weight={2.4} />
               {label}

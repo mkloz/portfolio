@@ -14,9 +14,17 @@
   height: 900px;
   transform-origin: 0 0;
 }
+/* It goes past the stage on both sides, for windows wider than that (films.ts), and is what the wave uncovers. */
+[data-experience='cinematic'] .cin-bridge-films {
+  position: absolute;
+  left: -700px;
+  top: 0;
+  width: 2840px;
+  height: 900px;
+}
 [data-experience='cinematic'] .cin-bridge-strip {
   position: absolute;
-  left: 0;
+  left: 700px;
   display: flex;
   gap: 10px;
   opacity: 0;
@@ -29,6 +37,9 @@
   display: block;
   flex: none;
   height: 100%;
+  /* The wave has them up and clears their dots. Without layers of their own they would be drawn again as it sets out, and
+     be dark meanwhile. */
+  will-change: transform;
 }
 /* The gaps belong to the pictures beside them, so the strip answers all along. */
 [data-experience='cinematic'] .cin-bridge-picture::after {
@@ -49,6 +60,7 @@
   width: 100%;
   height: 100%;
   background: #050505;
+  will-change: opacity;
 }
 [data-experience='cinematic'] .cin-bridge-clear {
   position: absolute;
@@ -123,9 +135,6 @@
   object-fit: cover;
   object-position: 50% 0;
 }
-[data-experience='cinematic'] .cin-bridge-drop-color {
-  opacity: 0;
-}
 /* The edge of the drop takes a little light. */
 [data-experience='cinematic'] .cin-bridge-drop::after {
   content: '';
@@ -137,13 +146,24 @@
     inset 0 0 14px rgb(255 255 255 / 22%);
   opacity: var(--rim, 0);
 }
-/* The rings the drop sends out as it lands. */
-[data-experience='cinematic'] .cin-bridge-ripple {
+/* The rings of the wave that the drop sends out: a crest that catches the light, and the swell behind it. They grow
+   wider as they go out, as the whole ring is drawn larger. */
+[data-experience='cinematic'] .cin-bridge-ring {
   position: absolute;
-  left: 0;
-  top: 0;
-  border: 1.5px solid #fff;
+  left: -500px;
+  top: -500px;
+  width: 1000px;
+  height: 1000px;
   border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    transparent 78%,
+    rgb(255 255 255 / 5%) 88%,
+    rgb(255 255 255 / 20%) 95%,
+    rgb(255 255 255 / 85%) 98.6%,
+    rgb(255 255 255 / 18%) 99.4%,
+    transparent
+  );
   opacity: 0;
   visibility: hidden;
 }

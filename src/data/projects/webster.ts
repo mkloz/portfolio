@@ -1,14 +1,10 @@
-import { technologies } from '../technologies';
-import { type Project, summaryOf } from './project';
+import { technologies } from '../technologies.ts';
+import { type Project, summaryOf } from './project.ts';
 
 export const websterProject: Project = {
   ...summaryOf('webster'),
   status: 'Completed',
   website: 'https://webster.mkloz.com',
-  image: {
-    dark: '/project-media/webster/webster-dark.webp',
-    light: '/project-media/webster/webster-light.webp'
-  },
 
   highlights: [
     {
@@ -69,7 +65,6 @@ export const websterProject: Project = {
 
   developmentJourney: [
     {
-      id: 'design',
       title: 'The plan',
       duration: 'Week 1',
       technologies: ['System design', 'Canvas architecture', 'Interaction design'],
@@ -90,7 +85,6 @@ export const websterProject: Project = {
       ]
     },
     {
-      id: 'backend',
       title: 'The API',
       duration: 'Weeks 1 to 2',
       technologies: ['NestJS', 'Prisma', 'PostgreSQL', 'JWT', 'Google OAuth', 'Swagger'],
@@ -111,7 +105,6 @@ export const websterProject: Project = {
       ]
     },
     {
-      id: 'frontend',
       title: 'The editor',
       duration: 'Weeks 1 to 4',
       technologies: ['React', 'Konva', 'Zustand', 'TanStack Query', 'shadcn/ui', 'jsPDF'],
@@ -132,7 +125,6 @@ export const websterProject: Project = {
       ]
     },
     {
-      id: 'deployment',
       title: 'Going live',
       duration: 'Week 5',
       technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel'],

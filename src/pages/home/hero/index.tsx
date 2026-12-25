@@ -13,7 +13,7 @@ export const Hero = () => {
     <section id="hero" className="section-rule">
       <div className="content-shell px-5 pt-2 md:min-h-[clamp(44rem,100svh,58rem)] md:px-8 md:pt-3 lg:px-12">
         {/* The film's role line and menu, in the place the other pages have the name and the menu. */}
-        <div className="page-header flex min-h-16 items-center justify-between gap-6 border-b border-rule text-sm md:min-h-20 md:text-base">
+        <div className="flex min-h-16 items-center justify-between gap-6 border-b border-rule text-sm md:min-h-20 md:text-base">
           <span>{hero.role.replace(/\s+\/\s+/, ' / ')}</span>
           <SiteMenu className="max-md:hidden">
             <ExperienceSwitch className="inline-flex min-h-11 items-center whitespace-nowrap text-muted-foreground hover:text-foreground max-lg:hidden" />
@@ -23,7 +23,7 @@ export const Hero = () => {
         <div className="grid lg:min-h-[calc(clamp(44rem,100svh,58rem)-5.75rem)] lg:grid-cols-12">
           <div className="column-guide flex min-w-0 flex-col py-10 lg:col-span-7 lg:py-16 lg:pr-10 xl:pr-14">
             <div className="relative my-auto w-fit max-w-full">
-              <h1 aria-label={hero.name} className="hero-type">
+              <h1 aria-label={hero.name} className="hero-type" translate="no">
                 <span aria-hidden="true" className="block w-fit">
                   Mykhailo
                 </span>
@@ -45,7 +45,7 @@ export const Hero = () => {
                   target={href.startsWith('http') ? '_blank' : undefined}
                   rel={href.startsWith('http') ? 'noopener' : undefined}
                   data-signal
-                  className="reactive-link inline-flex min-h-11 items-center">
+                  className="inline-flex min-h-11 items-center">
                   <RollText text={`${label} ↗`} hover />
                 </a>
               ))}

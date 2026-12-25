@@ -1,26 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
+import { ROWS } from '@/pages/cinematic/home/hero/cards-landing';
 import {
-  ALL_GONE,
   arrivedAt,
   CARDS,
-  CENTRE,
   GATHER_SECONDS,
   gatherAt,
   layOut,
   type Moment,
-  nearness,
-  type Place,
   placeCard,
-  smearOf,
   throwCard,
   thrownAt,
-  touchPoint,
   UNTOUCHED
 } from '@/pages/cinematic/home/hero/cards-motion';
+import { CENTRE, nearness, type Place, smearOf, touchPoint } from '@/pages/cinematic/home/pictures/place';
 
-const REST: Moment = { time: 40, t: 0, pointer: { x: 0, y: 0 }, gather: gatherAt(0) };
+const REST: Moment = { time: 40, pointer: { x: 0, y: 0 }, gather: gatherAt(0) };
 
 const placed = (bleed: number, moment: Partial<Moment> = {}, arrived = 1) => {
   const { homes, ring } = layOut(CARDS, bleed);
@@ -58,8 +53,7 @@ describe('the pictures round the name', () => {
     const words = [
       { left: 24 - bleed, right: 344 - bleed, ...row },
       { left: 866 + bleed - Math.min(bleed, 44), right: 1416 + bleed, ...row },
-      { left: 640, right: 800, top: 708, bottom: 876 },
-      { left: 486, right: 986, top: 805, bottom: 876 },
+      { left: 640, right: 800, top: 684, bottom: 876 },
       { left: 1390 + bleed, right: 1440 + bleed, top: 380, bottom: 520 }
     ];
     for (const x of [-1, 1]) {
@@ -74,14 +68,12 @@ describe('the pictures round the name', () => {
     }
   });
 
-  it('are gone past the eye before the first tables come, and stand where they did on the way back', () => {
-    expect(ALL_GONE).toBeLessThan(HOME_TIMELINE.tables[0]);
-    for (const place of placed(330, { t: ALL_GONE - 0.01 })) {
-      const { left, right, top, bottom } = box(place);
-      expect(right < -330 || left > 1770 || bottom < 0 || top > 900).toBe(true);
-    }
-    expect(placed(0, { t: 0.3 })).toEqual(placed(0, { t: 0.3 }));
-    expect(placed(0, { t: 0.01 })).toEqual(placed(0));
+  it('are one of each project, and come from the loader in the order in which they hang', () => {
+    expect([...ROWS].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+    const bySlot = [...CARDS].sort((a, b) => a.slot - b.slot);
+    expect(bySlot.map(({ slot }) => slot)).toEqual([-3, -2, -1, 1, 2, 3]);
+    // None crosses another on the way: from left to right they stay as they were.
+    expect(bySlot.map(({ x }) => x)).toEqual(CARDS.map(({ x }) => x).sort((a, b) => a - b));
   });
 
   it('come from the depths, small and in the middle', () => {

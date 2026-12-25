@@ -1,15 +1,12 @@
-import { projectSummaries, type ProjectSummary } from '../project-summaries';
-import type { Technology } from '../technologies';
+import { projectSummaries, type ProjectSummary } from '../project-summaries.ts';
+import type { Technology } from '../technologies.ts';
 
 interface KeyDecision {
   decision: string;
   reasoning: string;
 }
 
-type DevelopmentStepId = 'planning' | 'design' | 'database' | 'backend' | 'frontend' | 'deployment';
-
 interface DevelopmentStep {
-  id: DevelopmentStepId;
   title: string;
   duration: string;
   technologies: string[];

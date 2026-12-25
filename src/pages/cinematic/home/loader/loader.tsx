@@ -6,15 +6,16 @@ import type { CinematicImageAsset } from '@/assets/cinematic/images';
 import { createSheetRenderer, flightCloth, type Sheet, type SheetRenderer } from '@/components/motion/sheet-gl';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeInOutExpo, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
+import { reducedMotion } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
+import { CARDS, OPENS_MS } from '../hero/cards-motion';
+import type { RowCard } from '../hero/floating-cards';
 import type { LoaderDestination } from './destination';
 import { loaderRowPicture } from './destination';
 
 interface LoaderFrame {
   readonly now: number;
-  /** Wall-clock origin on the scheduler clock. Defaults to the first paint. */
-  readonly startedAt?: number;
   readonly width: number;
   readonly height: number;
   readonly loaded: number;
@@ -28,13 +29,11 @@ export interface LoaderHandle {
 }
 
 export interface LoaderProps {
-  /** Offer the switch to the version without motion: only while loading the home page. */
-  offerSwitch: boolean;
   /** Return the latest destination cached by the route after seeking and measuring outside RAF. */
   destination: () => LoaderDestination;
+  /** Over the first screen the row opens into it: the page takes these cards over, or says that it cannot yet. */
+  onOpen: (row: readonly RowCard[], now: number) => boolean;
   onLand: (destination: LoaderDestination, now: number) => void;
-  /** Hand the page back its own scale at the landing point; the loader no longer zooms it. */
-  onOpening: (destination: LoaderDestination, scale: number) => void;
   /** Unmount the loader. Also called on reduced-motion bypass. */
   onSettle: () => void;
 }
@@ -69,6 +68,14 @@ const HANDOFF_FADE_MS = 200;
 const BACKDROP_FROM_MS = 600;
 const BACKDROP_MS = 1200;
 const LEAVE_MS = LAST_LANDING_MS + HANDOFF_FADE_MS;
+// Over the first screen nothing gathers: the cards of the six projects open into their places round the name, each one
+// picture all the way, the middle one goes to its own, and those past the six go on out of the window. The black is
+// gone before it, as the page behind has nothing on it yet but the dark, and the loader stays until the name has come.
+const LIGHTS_MS = 420;
+const OUT_MS = 620;
+const OUT_BY = 260;
+const OPENS_LEAVE_MS = 1950;
+const OPENS_PAST = CARDS.length / 2;
 const SCROLL_KEYS = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 interface CardElements {
@@ -91,6 +98,9 @@ interface LoaderState {
   ready?: number;
   flight?: number;
   landed?: number;
+  /** It is over the first screen, and the page has taken the cards of the projects over. */
+  first?: boolean;
+  opens?: boolean;
   destination?: LoaderDestination;
   asset?: CinematicImageAsset;
   /** The page's own crop of the landing picture, where it is not the loader's. */
@@ -120,21 +130,35 @@ function cacheElements(root: HTMLElement): LoaderElements | null {
 }
 
 function setTop(card: CardElements, state: LoaderState, destination: LoaderDestination) {
-  const { image, kind, color, focus } = destination;
+  const { image, kind, focus } = destination;
   if (state.asset?.src !== image.src) card.image.src = image.src;
   state.asset = image;
   state.focus = focus;
   card.outer.classList.toggle('cin-loader-cut', kind === 'footer');
-  card.outer.classList.toggle('cin-loader-color', Boolean(color));
 }
 
 /** Whether the card's picture is this source: the side cards keep the relative path they were given. */
 const showsSource = (image: HTMLImageElement, src: string) => image.src === src || image.getAttribute('src') === src;
 
+interface Cropped {
+  readonly width: number;
+  readonly height: number;
+  readonly focus?: readonly [number, number];
+}
+/** The picture's size and place in a card of this size: it fills the card, about its focus; a cut-out figure stands in
+ * it whole, on its foot. */
+function cropOf(asset: Cropped, width: number, height: number, cut: boolean) {
+  const [sx, sy] = [width / asset.width, height / asset.height];
+  const fit = cut ? Math.min(sx, sy) : Math.max(sx, sy);
+  const [iw, ih] = [asset.width * fit, asset.height * fit];
+  const [across, down] = asset.focus ?? [0.5, cut ? 1 : 0.22];
+  return { iw, ih, left: (width - iw) * across, top: (height - ih) * down };
+}
+
 /** Apply the source crop in client space, canceling the slit scale before sampling the image. */
 function placeCard(
   card: CardElements,
-  asset: { readonly width: number; readonly height: number; readonly focus?: readonly [number, number] },
+  asset: Cropped,
   { x, y, width, height }: { x: number; y: number; width: number; height: number },
   opening: number,
   center: boolean,
@@ -147,41 +171,22 @@ function placeCard(
   const h = Number(height.toFixed(1));
   card.outer.style.transform = `translate3d(${(x - width / 2).toFixed(2)}px,${(y - height / 2).toFixed(2)}px,0) scale(${w / CARD_WIDTH},${h / CARD_HEIGHT})`;
   card.clip.style.transform = center ? `scaleY(${opening})` : `scaleX(${opening})`;
-  const sx = w / asset.width;
-  const sy = h / asset.height;
-  const fit = cut ? Math.min(sx, sy) : Math.max(sx, sy);
-  const iw = asset.width * fit;
-  const ih = asset.height * fit;
+  const { iw, ih, left, top } = cropOf(asset, w, h, cut);
   const inverse = 1 / opening;
   const undo = center
     ? `translateY(${((1 - inverse) * CARD_HEIGHT) / 2}px) scaleY(${inverse})`
     : `translateX(${((1 - inverse) * CARD_WIDTH) / 2}px) scaleX(${inverse})`;
-  const [across, down] = asset.focus ?? [0.5, cut ? 1 : 0.22];
-  const left = ((w - iw) * across * CARD_WIDTH) / w;
-  const top = ((h - ih) * down * CARD_HEIGHT) / h;
-  card.image.style.transform = `${undo} translate(${left}px,${top}px) scale(${iw / w},${ih / h})`;
+  card.image.style.transform = `${undo} translate(${(left * CARD_WIDTH) / w}px,${(top * CARD_HEIGHT) / h}px) scale(${iw / w},${ih / h})`;
 }
 
 /** Where a card's corners fall in its picture, as the DOM card crops it: offset and size in the picture's 0..1. */
-function cardCrop(
-  asset: { readonly width: number; readonly height: number; readonly focus?: readonly [number, number] },
-  width: number,
-  height: number,
-  cut: boolean
-): [number, number, number, number] {
-  const sx = width / asset.width;
-  const sy = height / asset.height;
-  const fit = cut ? Math.min(sx, sy) : Math.max(sx, sy);
-  const iw = asset.width * fit;
-  const ih = asset.height * fit;
-  const [across, down] = asset.focus ?? [0.5, cut ? 1 : 0.22];
-  const left = (width - iw) * across;
-  const top = (height - ih) * down;
+function cardCrop(asset: Cropped, width: number, height: number, cut: boolean): [number, number, number, number] {
+  const { iw, ih, left, top } = cropOf(asset, width, height, cut);
   return [-left / iw, -top / ih, width / iw, height / ih];
 }
 
 export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
-  { offerSwitch, destination, onLand, onOpening, onSettle },
+  { destination, onOpen, onLand, onSettle },
   ref
 ) {
   const root = useRef<HTMLDivElement>(null);
@@ -196,7 +201,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
     if (!rootElement) return;
     const current = state.current;
     elements.current = cacheElements(rootElement);
-    const renderer = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSheetRenderer();
+    const renderer = reducedMotion() ? null : createSheetRenderer();
     if (renderer) {
       renderer.canvas.className = 'cin-loader-sheets';
       rootElement.querySelector('.cin-loader-mark')?.before(renderer.canvas);
@@ -238,25 +243,19 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
           onSettle();
           return false;
         };
-        if (frame.reducedMotion) {
-          if (current.landed !== undefined && current.destination) onOpening(current.destination, 1);
-          return settle();
-        }
-        current.start ??= frame.startedAt ?? frame.now;
+        if (frame.reducedMotion) return settle();
+        current.start ??= frame.now;
         const elapsed = frame.now - current.start;
         const real = Math.min(1, frame.loaded / Math.max(1, frame.total));
         current.progress += (Math.min(real, Math.min(1, elapsed / MIN_PRELOAD_MS)) - current.progress) * 0.2;
         if (elapsed > MAX_PRELOAD_MS) current.progress = 1;
         if (current.ready === undefined && current.progress > 0.995 && elapsed >= MIN_PRELOAD_MS) {
           current.ready = frame.now;
-          setTop(nodes.cards[ROW_SIDE_COUNT], current, destination());
+          const lands = destination();
+          current.first = lands.kind === 'hero';
+          setTop(nodes.cards[ROW_SIDE_COUNT], current, lands);
         }
         const sinceReady = current.ready === undefined ? -1 : frame.now - current.ready;
-        if (current.flight === undefined && sinceReady > BEFORE_FLIGHT_MS) {
-          current.flight = frame.now;
-          current.destination = destination();
-        }
-        const target = current.destination;
         const k = Math.min(frame.width / 1440, frame.height / 900);
         if (k <= 0) return true;
         const cx = frame.width / 2;
@@ -264,6 +263,21 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         const cw = CARD_WIDTH * k;
         const ch = CARD_HEIGHT * k;
         const markSize = MARK_SIZE * k;
+        if (current.flight === undefined && sinceReady > BEFORE_FLIGHT_MS) {
+          current.flight = frame.now;
+          current.destination = destination();
+          current.opens =
+            current.destination.kind === 'hero' &&
+            onOpen(
+              CARDS.map(({ slot }) => ({ slot, x: cx + slot * CARD_SPACING * k, y: rowY, width: cw, height: ch })),
+              frame.now
+            );
+        }
+        const { destination: target, opens } = current;
+        const [flightMs, landingMs, leaveMs] = opens
+          ? [OPENS_MS, OPENS_MS, OPENS_LEAVE_MS]
+          : [FLIGHT_MS, LAST_LANDING_MS, LEAVE_MS];
+        const ease = opens ? easeInOutCubic : easeInOutExpo;
         nodes.progress.style.transform = `translate(-50%,-50%) scaleX(${k * current.progress})`;
         nodes.progress.style.opacity = String(1 - clamp(sinceReady / 260));
 
@@ -276,20 +290,19 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
           leave.current.style.visibility = shown > 0.02 ? '' : 'hidden';
         }
         // The middle card's own flight leads; the page takes over once the last card is down.
-        const centerFlight = target && sinceFlight >= 0 ? clamp(sinceFlight / FLIGHT_MS) : 0;
-        const centerEase = easeInOutExpo(centerFlight);
-        const centerDown = Boolean(target && sinceFlight >= FLIGHT_MS);
-        const landed = Boolean(target && sinceFlight >= LAST_LANDING_MS);
+        const centerFlight = target && sinceFlight >= 0 ? clamp(sinceFlight / flightMs) : 0;
+        const centerEase = ease(centerFlight);
+        const centerDown = Boolean(target && sinceFlight >= flightMs);
+        const landed = Boolean(target && sinceFlight >= landingMs);
         if (landed && current.landed === undefined && target) {
           current.landed = frame.now;
+          current.lock = false;
           onLand(target, frame.now);
-          onOpening(target, 1);
         }
-        const gone = clamp((leaving - LAST_LANDING_MS) / HANDOFF_FADE_MS);
+        const gone = clamp((leaving - landingMs) / HANDOFF_FADE_MS);
         // Where nothing on the page matches the picture (the build stages, the skills, the footer's portrait in
         // points), the cards gather towards it at a card's size and fade on the way, instead of landing.
-        const soft =
-          Boolean(target?.soft) || target?.kind === 'skills' || target?.kind === 'process' || target?.kind === 'footer';
+        const soft = target?.kind === 'scene' || target?.kind === 'footer';
         const landingWidth = soft ? cw * 1.5625 : (target?.rect.width ?? cw);
         const landingHeight = soft ? ch * 1.5625 : (target?.rect.height ?? ch);
 
@@ -299,6 +312,11 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
           const n = ROW_INDICES[index];
           const distance = Math.abs(n);
           const side = Math.sign(n);
+          // The page draws these now.
+          if (opens && n && distance <= OPENS_PAST) {
+            card.outer.style.opacity = '0';
+            return;
+          }
           // In the row: the middle card opens down from its centre; a side card slides out from behind it, growing
           // from three quarters of its size, its picture settling from a little closer, its height bowed outwards.
           let opening: number;
@@ -324,19 +342,25 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
             shown = smoothstep(clamp(out / 0.1));
           }
           // In the air: from its place in the row to the landing, eased in and out.
+          const outward = !!opens && n !== 0;
           const flight =
-            target && sinceFlight >= 0 ? clamp((sinceFlight - distance * FLIGHT_STAGGER_MS) / FLIGHT_MS) : 0;
-          const eased = easeInOutExpo(flight);
-          const toX = target?.rect.x ?? rowX;
-          const toY = target?.rect.y ?? rowY;
+            !target || sinceFlight < 0
+              ? 0
+              : outward
+                ? clamp(sinceFlight / OUT_MS)
+                : clamp((sinceFlight - distance * FLIGHT_STAGGER_MS) / flightMs);
+          const eased = outward ? flight * flight : ease(flight);
+          const toX = outward ? rowX + side * OUT_BY * k : (target?.rect.x ?? rowX);
+          const toY = outward ? rowY : (target?.rect.y ?? rowY);
           const x = lerp(rowX, toX, eased);
           const y = lerp(rowY, toY, eased);
-          const width = lerp(rowWidth, target ? landingWidth : rowWidth, eased);
-          const height = lerp(rowHeight, target ? landingHeight : rowHeight, eased);
+          const width = lerp(rowWidth, target && !outward ? landingWidth : rowWidth, eased);
+          const height = lerp(rowHeight, target && !outward ? landingHeight : rowHeight, eased);
           const cloth = flightCloth(flight, eased, toX - rowX, toY - rowY, ch);
           const asset = n ? loaderRowPicture(n) : current.asset;
           if (!asset) return;
           let opacity = shown;
+          if (outward) opacity *= 1 - smoothstep(flight);
           if (soft) opacity *= 1 - smoothstep(clamp((eased - 0.35) / 0.6));
           if (n && landed) opacity = 0;
           else if (landed) opacity *= 1 - smoothstep(gone);
@@ -360,7 +384,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
               direction: side,
               media,
               opacity,
-              tone: card.outer.classList.contains('cin-loader-color') ? 1 : 0,
+              tone: n ? 1 : 0,
               // The light of the pictures beside it comes apart as they slide out and as they fly.
               apart: n
                 ? [APART * (side * curve + cloth.flow[0] * cloth.bend), APART * cloth.flow[1] * cloth.bend]
@@ -403,10 +427,12 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
 
         // No window opens: the black fades while the cards are in the air, the landing spot staying black until
         // the middle card is on it, so the page's own picture never shows twice.
-        const backdrop =
-          sinceFlight < 0 ? 1 : 1 - easeInOutCubic(clamp((sinceFlight - BACKDROP_FROM_MS) / BACKDROP_MS));
+        const lifts = current.first
+          ? (sinceReady - BEFORE_FLIGHT_MS + LIGHTS_MS) / LIGHTS_MS
+          : (sinceFlight - BACKDROP_FROM_MS) / BACKDROP_MS;
+        const backdrop = 1 - easeInOutCubic(clamp(lifts));
         nodes.background.style.opacity = String(Math.round(backdrop * 1000) / 1000);
-        if (target && sinceFlight >= 0 && !centerDown && !soft) {
+        if (target && sinceFlight >= 0 && !centerDown && !soft && !current.first) {
           const { x, y, width, height, radius } = target.rect;
           nodes.cover.style.transform = `translate(${(x - width / 2).toFixed(2)}px,${(y - height / 2).toFixed(2)}px)`;
           nodes.cover.style.width = `${width.toFixed(2)}px`;
@@ -416,11 +442,11 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         } else {
           nodes.cover.style.opacity = '0';
         }
-        if (landed && leaving >= LEAVE_MS) return settle();
+        if (landed && leaving >= leaveMs) return settle();
         return true;
       }
     }),
-    [destination, onLand, onOpening, onSettle]
+    [destination, onOpen, onLand, onSettle]
   );
 
   return (
@@ -435,11 +461,11 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
           </div>
         </div>
       ))}
-      <div className="cin-loader-mark" aria-hidden="true">
+      <div className="cin-loader-mark" aria-hidden="true" translate="no">
         <span>MK</span>
       </div>
       <div className="cin-loader-leave" ref={leave}>
-        {offerSwitch && <ExperienceSwitch />}
+        <ExperienceSwitch />
       </div>
       <p className="sr-only" role="status">
         Loading the portfolio

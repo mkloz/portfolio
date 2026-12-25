@@ -1,3 +1,5 @@
+import { readStoredJson, writeStored } from './storage';
+
 /**
  * Hints: a word or two beside the pointer that says a thing here answers. Each is shown a few times at most, and never
  * again once the visitor has done what it suggests.
@@ -6,25 +8,16 @@ const STORAGE_KEY = 'mk-hints';
 const MOST = 4;
 const LEARNED = 99;
 
-const read = (): Record<string, number> => {
-  try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '{}');
-    if (value && typeof value === 'object') return value as Record<string, number>;
-  } catch {
-    // Without storage the counts last as long as the page.
-  }
-  return {};
+const read = () => {
+  const value = readStoredJson('local', STORAGE_KEY);
+  return value && typeof value === 'object' ? (value as Record<string, number>) : {};
 };
 
 let counts: Record<string, number> | undefined;
 
 const write = (key: string, count: number) => {
   counts = { ...(counts ?? read()), [key]: count };
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(counts));
-  } catch {
-    // As above.
-  }
+  writeStored('local', STORAGE_KEY, JSON.stringify(counts));
 };
 
 export const hintWanted = (key: string) => ((counts ??= read())[key] ?? 0) < MOST;

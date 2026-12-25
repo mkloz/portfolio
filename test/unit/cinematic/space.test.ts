@@ -60,7 +60,6 @@ describe('the space behind the film', () => {
     pile.block({ ...sheet, tall: 2, bevel: 1 });
     pile.view = placed(air, [0, 0, -100], [0, 0, 0]).view;
     pile.block({ ...sheet, tall: 2, bevel: 1 });
-    pile.line({ from: [0, 0, 0], to: [1, 1, 1], width: 2, alpha: 1, drawn: 0, run: 0 });
     expect(pile.runs.map(({ kind, from, to }) => [kind, from, to])).toEqual([
       ['sheets', 0, 2],
       ['blocks', 0, 1],

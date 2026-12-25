@@ -1,9 +1,6 @@
-import { homeExternalTime } from '@/lib/cinematic/timeline';
-
-import { reelTimeAt } from './reel/detent';
-
-export const chapterTime = { top: 0, process: 1.6, work: 9.2, skills: 15.3, contact: 17.35 } as const;
+/** Where each section stands, in the film's own time. */
+export const chapterTime = { top: 0, work: 8.91, process: 2.55, skills: 14.8, contact: 16.9 } as const;
 export type Chapter = keyof typeof chapterTime;
 
-/** The outer time at which a project's row stands in the middle of the reel. */
-export const reelRowTime = (row: number) => homeExternalTime(reelTimeAt(row));
+/** Where the build's layers stand, and each of them can be played. */
+export const LAYERS_T = 3.25;

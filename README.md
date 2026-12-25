@@ -2,9 +2,9 @@
 
 The portfolio of Mykhailo Kloz: [www.mkloz.com](https://www.mkloz.com)
 
-The home page comes in two versions. On a desktop with a mouse it is a film that the scroll plays: a real product,
-Findafew, is built from its first table to the live app, and then the projects, the skills and the contacts follow. On
-a phone, a small window, or with reduced motion it is a plain page with the same content. Anyone on a desktop can switch
+The home page comes in two versions. On a desktop with a mouse it is a film that the scroll plays: the six projects
+come first, then one of them, Findafew, is taken apart down to its tables, and the skills and the contacts follow. On a
+phone, a small window, or with reduced motion it is a plain page with the same content. Anyone on a desktop can switch
 between the two. The project pages are one page for both, with the film's pointer and transitions added to it for the
 animated version.
 
@@ -49,13 +49,12 @@ src/
 │   ├── motion/           What the animated version adds: pointer, transitions, letter steps
 │   ├── glass/            The refraction behind the pointer
 │   ├── space/            The dark behind the pages, and what floats in it, in WebGL
-│   ├── secrets/          The things to find, and the page on paper
-│   └── canvasui/         Four canvas effects
+│   └── secrets/          The things to find, and the page on paper
 ├── data/                 Every fact on the site: projects, skills, copy
 ├── experience/           Which version a visitor gets
-├── lib/                  Timeline, scheduler, springs, easing
+├── lib/                  Score, timeline, scheduler, springs, easing
 └── styles/
-test/                     Unit, browser and parity tests
+test/                     Unit, browser and visual tests
 scripts/                  Route shells, sitemap and size checks for the build
 ```
 

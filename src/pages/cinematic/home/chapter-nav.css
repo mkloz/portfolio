@@ -1,25 +1,43 @@
 .cin-chapters {
   position: absolute;
   z-index: 22;
+  inset: 0 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
   /* Under the middle, so the first mark stands clear of the hero's menu at every shape of window. */
-  top: 58%;
-  right: 0;
-  transform: translateY(-50%);
-  padding-right: clamp(6px, 0.7vw, 18px);
+  padding: 16vh clamp(6px, 0.7vw, 18px) 0 0;
   color: #fff;
   font:
     500 12px/1 'Cinematic DM Sans',
     sans-serif;
+  /* It is as high as the window; only what is in it is pressed. */
+  pointer-events: none;
+}
+.cin-chapters button {
+  pointer-events: auto;
 }
 .cin-chapters::before {
   content: '';
   position: absolute;
-  inset: -58px 0 -124px -250px;
-  pointer-events: none;
+  z-index: -1;
+  inset: 18% 0 0 -250px;
   background: linear-gradient(90deg, transparent, #060606 48%);
-  mask-image: linear-gradient(transparent, black 17% 84%, transparent);
+  mask-image: linear-gradient(transparent, black 22%);
   transition: opacity 220ms;
   opacity: 0;
+}
+/* The way from the chapters to what stands at the foot of the window: the menu stays open on it. */
+.cin-chapters::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  width: 175px;
+  height: 42%;
+  pointer-events: var(--names-press, none);
 }
 .cin-chapter {
   display: block;
@@ -67,8 +85,7 @@
   height: 2px;
   box-shadow: 0 0 2px rgb(0 0 0 / 60%);
 }
-.cin-chapter > span,
-.cin-chapter-switch {
+.cin-chapter > span {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -79,46 +96,66 @@
   width: 155px;
   padding-right: 43px;
   white-space: nowrap;
-  opacity: 0;
-  transform: translateX(6px);
+  opacity: calc(0.72 * var(--named, 0));
+  transform: translateX(calc(6px * (1 - var(--named, 0))));
   transition:
     opacity 200ms,
     transform 240ms;
-  pointer-events: none;
+  pointer-events: var(--names-press, none);
+}
+.cin-chapter:is([aria-current], :hover, :focus-visible) > span {
+  opacity: var(--named, 0);
 }
 .cin-chapter > span {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.cin-chapter-switch {
-  top: 100%;
-  width: 175px;
-  height: 38px;
-  padding-right: 15px;
-  font: inherit;
+/* What is not a chapter stands by itself, at the foot of the window. */
+.cin-chapters-foot {
+  position: absolute;
+  right: 0;
+  bottom: clamp(10px, 2.2vh, 26px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-right: clamp(6px, 0.7vw, 18px);
+  opacity: calc(0.72 * var(--named, 0));
+  transform: translateX(calc(6px * (1 - var(--named, 0))));
+  transition:
+    opacity 200ms,
+    transform 240ms;
 }
-.cin-chapter-switch + .cin-chapter-switch {
-  top: calc(100% + 34px);
+/* The foot of the page has both of these itself, and keeps the light it has. */
+.cin-chapters[data-at-foot] .cin-chapters-foot {
+  visibility: hidden;
+}
+.cin-chapters[data-at-foot]::after {
+  height: 0;
+}
+.cin-chapters[data-at-foot]::before {
+  bottom: 14%;
+  mask-image: linear-gradient(transparent, black 22% 76%, transparent);
+}
+.cin-chapters-foot button {
+  height: 34px;
+  padding: 0 4px 0 24px;
+  font: inherit;
+  white-space: nowrap;
+  pointer-events: var(--names-press, none);
 }
 .cin-chapters:is(:hover, :has(:focus-visible))::before {
   opacity: 1;
 }
-.cin-chapters:is(:hover, :has(:focus-visible)) :is(.cin-chapter > span, .cin-chapter-switch) {
-  opacity: 0.72;
-  transform: none;
-  pointer-events: auto;
+/* What is inside asks these, and not the menu: a rule that goes from `:has()` down to something else has the browser
+   style the whole page again for every word that changes anywhere on it. */
+.cin-chapters:is(:hover, :has(:focus-visible)) {
+  --named: 1;
+  --names-press: auto;
 }
-.cin-chapters:is(:hover, :has(:focus-visible)) .cin-chapter:is([aria-current], :hover, :focus-visible) > span,
-.cin-chapters .cin-chapter-switch:is(:hover, :focus-visible) {
-  opacity: 1;
+/* One is as light as it can be, and the other steps back. */
+.cin-chapters-foot:has(button:hover, button:focus-visible) {
+  opacity: var(--named, 0);
 }
 .cin-chapters button:focus-visible {
   outline: 1px solid white;
-}
-@media (prefers-reduced-motion: reduce) {
-  .cin-chapters *,
-  .cin-chapters::before,
-  .cin-chapter::after {
-    transition: none;
-  }
 }

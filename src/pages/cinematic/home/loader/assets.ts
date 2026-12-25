@@ -1,5 +1,7 @@
 import { cinematicImages } from '@/assets/cinematic/images';
 
+import { CARDS } from '../hero/cards-motion';
+import { pictureFile } from '../pictures/picture-stage';
 import type { LoaderDestination } from './destination';
 import { loaderRowPictures } from './destination';
 
@@ -12,7 +14,9 @@ export function settleLoaderAssets(
     destination.image.src,
     cinematicImages.heroPortrait.src,
     cinematicImages.grain.src,
-    ...loaderRowPictures.map(({ src }) => src)
+    ...loaderRowPictures.map(({ src }) => src),
+    // The row opens into these.
+    ...(destination.kind === 'hero' ? CARDS.map(({ picture }) => pictureFile(picture, true)) : [])
   ]);
   let active = true;
   let loaded = 0;

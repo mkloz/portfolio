@@ -1,8 +1,9 @@
 import type { ComponentType, ReactNode } from 'react';
 import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useLocation, useMatches, useNavigate } from 'react-router-dom';
+import { useLocation, useMatches, useNavigate, useNavigationType } from 'react-router-dom';
 
 import { ExperienceSwitchContext, MotionContext, SkipIntroContext } from './experience-context';
+import { forgetPlace } from './places';
 import { useExperiencePreference } from './preference';
 import { PORTFOLIO_ROUTE_IDS } from './route-ids';
 
@@ -28,17 +29,17 @@ class CinematicBoundary extends Component<
   { onError: (error: unknown) => void; children: ReactNode },
   { failed: boolean }
 > {
-  state = { failed: false };
+  override state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
   }
 
-  componentDidCatch(error: unknown) {
+  override componentDidCatch(error: unknown) {
     this.props.onError(error);
   }
 
-  render() {
+  override render() {
     return this.state.failed ? null : this.props.children;
   }
 }
@@ -55,6 +56,7 @@ export const ExperienceGate = ({
   const [skipIntro, setSkipIntro] = useState(false);
   const { key } = useLocation();
   const navigate = useNavigate();
+  const back = useNavigationType() === 'POP';
   const home = useMatches().at(-1)?.id === PORTFOLIO_ROUTE_IDS.home;
   // Only Back to this history entry should resume the film. Explicit home links have their own destinations.
   const [origin, setOrigin] = useState<{ key: string; top: number; row?: number }>();
@@ -93,10 +95,10 @@ export const ExperienceGate = ({
   useLayoutEffect(() => {
     if (previousMode.current === showCinematic) return;
     previousMode.current = showCinematic;
-    // The film restores its own scene on mount.
-    if (showCinematic) return;
+    // The film restores its own scene on mount, and a page that is come back to its own place.
+    if (showCinematic || (back && !home)) return;
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  }, [showCinematic]);
+  }, [showCinematic, back, home]);
 
   const CinematicRoot = loaded && loaded !== 'failed' ? loaded.default : undefined;
   if (showCinematic) {
@@ -112,6 +114,8 @@ export const ExperienceGate = ({
           label: 'Simple view',
           onSwitch: () => {
             setSkipIntro(true);
+            // The simple version opens anew, and not where it once was left.
+            forgetPlace(key);
             choose('classic');
           }
         }}>

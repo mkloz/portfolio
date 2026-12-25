@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { App } from './app';
 import { PORTFOLIO_ROUTE_IDS } from './experience/route-ids';
 import { HomePage, NotFoundPage, ProjectDetailRoute } from './lib/route-preload';
+import { PageError } from './pages/page-error';
 
 const Success = lazy(() => import('./pages/home/contact/success'));
 
@@ -11,6 +12,7 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <App />,
+    errorElement: <PageError />,
     children: [
       {
         id: PORTFOLIO_ROUTE_IDS.home,

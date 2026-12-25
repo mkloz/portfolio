@@ -1,19 +1,21 @@
-import { forwardRef, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
-import {} from '@/components/motion/cursor';
 import { lookAgain } from '@/components/motion/look-again';
 import { clamp, dampingFactor, lerp, smoothstep } from '@/lib/cinematic/easing';
 import { onGrab } from '@/lib/cinematic/grab';
 import { driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
-import { pull, rested, spring } from '@/lib/cinematic/spring';
 import { clientToStage } from '@/lib/cinematic/stage';
+import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 import { preloadPortfolioRoute } from '@/lib/route-preload';
 
 import { style } from '../frame-dom';
-import { type CardsRenderer, createCards, type DrawnCard } from './cards-gl';
+import { answer, drawn, type Hanging, moveTo, newHanging, touched } from '../pictures/hanging';
+import { createPictureStage, pictureFile } from '../pictures/picture-stage';
+import { CORNER, type DrawnCard, PRISM } from '../pictures/pictures-gl';
+import { between, CENTRE, type Place, smearOf, touchPoint, turned } from '../pictures/place';
+import { flightOf, inList, onTheWay, ROWS } from './cards-landing';
 import {
-  ALL_GONE,
   answerTo,
   arrivedAt,
   CARDS,
@@ -22,19 +24,52 @@ import {
   introStart,
   type Layout,
   layOut,
-  type Place,
+  openedAt,
+  OPENS_EACH_MS,
+  OPENS_MS,
   placeCard,
-  smearOf,
   type Throw,
   throwCard,
   thrownAt,
-  touchPoint,
   UNTOUCHED
 } from './cards-motion';
 import type { HeroIntro } from './hero';
 
+/** The list of projects, as its pictures hang in it now. */
+export interface ListScene {
+  /** For each project, how many rows it is from the middle, and how much of it shows. */
+  readonly rows: readonly { readonly distance: number; readonly shown: number }[];
+  /** The one the pointer is on, or -1. */
+  readonly pointed: number;
+  /** Where it is looked at from. */
+  readonly eye: Point;
+  /** The wave that runs down the picture in the middle as the list turns, -1 to 1, and how far it has run. */
+  readonly wave: { readonly strength: number; readonly run: number };
+}
+/** Where the film has the cards. */
+export interface CardsScene {
+  /** How far the cards are on their way into the list, 0 to 1. */
+  readonly flight: number;
+  /** While it shows. */
+  readonly list: ListScene | null;
+}
+
+/** A card of the loader's row as it stands on the window, from its middle. */
+export interface RowCard {
+  readonly slot: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface FloatingCardsHandle {
-  paint(frame: HomeFrame, intro: HeroIntro): FrameDemand;
+  /** Takes the loader's row over: from now on its cards are drawn here, and open into their places. False while the
+   * pictures are not all there. */
+  open(row: readonly RowCard[], now: number): boolean;
+  paint(frame: HomeFrame, intro: HeroIntro, scene: CardsScene): FrameDemand;
+  /** Whether this picture is drawn here; until then the page shows its own. */
+  draws(picture: string): boolean;
   /** Whether a click at this point of the window would open a card, over what the page has there. */
   opens(x: number, y: number, target: Element | null): boolean;
   /** Whether a card lies over the letters at this point of the stage. */
@@ -48,21 +83,8 @@ interface FloatingCardsProps {
   readonly onOpenProject: (slug: string, image: HTMLImageElement | null) => void;
 }
 
-/** What it costs to draw them, from the best down: the most pixels to a CSS one, and the points a soft one is drawn from. A
- * slow machine steps down. */
-const DETAIL = [
-  { density: 2, samples: 22 },
-  { density: 1.25, samples: 18 },
-  { density: 1, samples: 14 },
-  { density: 0.75, samples: 10 }
-] as const;
-/** Frames of moving cards, averaged, that take longer than this are slow. */
-const SLOW_MS = 21;
-const SLOW_AFTER = 12;
 /** The drift alone is drawn at most this often, in ms, and settles once nobody has moved for a while. */
 const DRIFT_MS = 30;
-/** Drift frames this far apart, averaged, mean the machine has no time to spare for them. */
-const DRIFT_SLOW_MS = 90;
 const DRIFT_REST_MS = 45_000;
 const DRIFT_SETTLE_MS = 5000;
 /** The moment of the drift that still cards show. */
@@ -70,40 +92,42 @@ const STILL_TIME = 40;
 /** How often to ask whether the shaders are ready. */
 const ASK_MS = 60;
 
-/** The cards answer the pointer up to this time of the film, are drawn again from this one on the way back, and give
- * up their context past this one. */
+/** The cards answer the pointer up to this time of the film. */
 const ANSWER_UNTIL = 0.12;
-const NEAR_UNTIL = 1.7;
-const FAR_FROM = 2.8;
+const NAME_GONE = HOME_TIMELINE.nameUp[1];
 /** A card that is opened is first held up to the visitor for this long, then waits a little for its picture, and hangs
  * in its place again once the page has covered it. */
 const OPEN_MS = 260;
 const DECODE_MS = 200;
 const OPENED_MS = 700;
-/** The most a card turns to the pointer, in radians, and how it follows the hand, per second. */
+/** The most a card turns to the pointer, in radians, and in the list, where it is large; and how it follows the hand,
+ * per second. */
 const TURN = 0.42;
+const TURN_IN_LIST = 0.09;
 const HAND = 26;
 /** A thrown card keeps its full colours until it is this slow, in stage units a second. */
 const FADED_SPEED = 130;
 /** How much of its speed the pointer passes on to the cards round it. */
 const POINTER_PULL = 0.5;
-/** From here the glass covers its card whole. */
-const GLAZED = 0.985;
 /** Screenshots are drawn a little under full white, so that the name stays the brightest thing; the far ones more. */
 const LIGHT = [0.92, 0.76] as const;
 /** How much of its colours a card has at rest, the near ones and the far ones: all of them when it is looked at. */
 const COLOURS = [0.9, 0.65] as const;
+/** And how much of both a picture of the list has a row away from its middle, where it has all. */
+const BESIDE = { light: 0.42, colour: 0.7 } as const;
+/** In the loader's row (loader.css), and how round a card is there. */
+const IN_ROW = { light: 0.94, colour: 0.64, corner: 2 / 96 } as const;
+/** How far their movement draws them out, round the name and in the list, and how far their colours part there: the
+ * list is there to be read. */
+const SPREAD = [0.6, 0.3] as const;
+const PRISM_IN_LIST = 0.3;
+/** The wave pushes the picture in the middle this far at most, in stage units. */
+const WAVE_PUSH = 5;
 
-const pictureFile = (picture: string, large: boolean) => `/project-media/${picture}${large ? '' : '-480'}.webp`;
+const STANDS = { pitch: 0, yaw: 0, roll: 0 } as const;
+const STILL = { x: 0, y: 0 } as const;
 
-interface CardState {
-  readonly pitch: ReturnType<typeof spring>;
-  readonly yaw: ReturnType<typeof spring>;
-  readonly flat: ReturnType<typeof spring>;
-  readonly focus: ReturnType<typeof spring>;
-  readonly colour: ReturnType<typeof spring>;
-  /** Where on it the pointer came, and then where it left. */
-  touch: Point;
+interface CardState extends Hanging {
   /** Where it was let go, and when. */
   thrown: Throw | null;
   thrownFrom: number;
@@ -111,11 +135,6 @@ interface CardState {
   x: number;
   y: number;
   turn: number;
-  place: Place | null;
-  /** How far its movement draws it out now. */
-  smear: { x: number; y: number };
-  /** When its picture was first there to be drawn. */
-  since: number;
 }
 
 interface Hold {
@@ -129,25 +148,10 @@ interface Hold {
   dragged: boolean;
 }
 
-const newCard = (): CardState => ({
-  pitch: spring(),
-  yaw: spring(),
-  flat: spring(),
-  focus: spring(),
-  colour: spring(),
-  touch: { x: 0, y: 0 },
-  thrown: null,
-  thrownFrom: 0,
-  x: 0,
-  y: 0,
-  turn: 0,
-  place: null,
-  smear: { x: 0, y: 0 },
-  since: Infinity
-});
+const newCard = (): CardState => ({ ...newHanging(), thrown: null, thrownFrom: 0, x: 0, y: 0, turn: 0 });
 
-// The project pictures that float in the dark round the name. They hang still, sway, give to the pointer, and can be
-// taken and thrown; a click opens the project. In black and white, until one is looked at.
+// The projects' pictures. They float in the dark round the name, hang still, sway, give to the pointer, and can be taken
+// and thrown; a click opens the project. Then each flies into the list of projects and is its picture there.
 export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>(function FloatingCards(
   { invalidate, onOpenProject },
   ref
@@ -156,50 +160,39 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
   const over = useRef<HTMLDivElement>(null);
   const copy = useRef<HTMLImageElement>(null);
   const plain = useRef<MediaQueryList | null>(null);
-  const renderer = useRef<CardsRenderer | null>(null);
-  const pictures = useRef<(ImageBitmap | null)[]>([]);
+  const [stage] = useState(() => createPictureStage(invalidate));
   const state = useRef({
     cards: CARDS.map(newCard),
     layout: layOut(CARDS, 0),
     bleed: 0,
     geometry: null as StageGeometry | null,
-    asked: false,
-    /** WebGL is not to be had, or was taken away. */
-    without: false,
-    t: 0,
+    /** Whether they can be taken now. */
+    answers: false,
     hold: null as Hold | null,
     opening: null as { index: number; at: number } | null,
     gatherFrom: -Infinity,
+    /** Where each card stood in the loader's row, and when it set off from there. */
+    row: null as { readonly at: number; readonly places: readonly Place[] } | null,
     /** The card under the pointer in the last frame. */
     pointed: -1,
     /** The pointer's place in the last frame, and its speed, smoothed. */
     pointer: { x: 0, y: 0 },
     speed: { x: 0, y: 0 },
-    /** What the cards were drawn for last, when, and whether the frame before had them moving too. */
+    /** What the cards were drawn for last. */
     drawn: '',
-    at: 0,
-    moving: false,
-    detail: 0,
-    slow: 0,
-    frames: 0,
-    late: 0,
-    drifts: 0,
-    /** Too slow even at the least detail: the cards still answer the visitor, but do not sway. */
-    calm: false,
     time: STILL_TIME,
     input: '',
     active: 0
   });
 
-  const cardAt = (point: Point, before: boolean | null): { index: number; grip: Point } | null => {
-    const { cards, t } = state.current;
-    if (!renderer.current || t >= ANSWER_UNTIL || plain.current?.matches) return null;
+  const cardAt = (point: Point, overName = false): { index: number; grip: Point } | null => {
+    const { cards, answers } = state.current;
+    if (!answers) return null;
     let found: { index: number; grip: Point; z: number } | null = null;
     cards.forEach(({ place }, index) => {
-      if (!place || place.shown < 0.6 || (before !== null && !!CARDS[index].before !== before)) return;
+      if (!place || place.shown < 0.6 || (overName && !CARDS[index].byName)) return;
       const grip = touchPoint(place, point);
-      const z = place.z + (CARDS[index].before ? 1e4 : 0);
-      if (grip && (!found || z > found.z)) found = { index, grip, z };
+      if (grip && (!found || place.z > found.z)) found = { index, grip, z: place.z };
     });
     return found;
   };
@@ -208,180 +201,184 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
     const { geometry } = state.current;
     if (!geometry || !target?.closest('.cin-home-pin') || target.closest('a,button')) return null;
     // The letters lie over the cards behind them.
-    return cardAt(clientToStage(geometry, { x, y }), target.closest('.cin-hero-name') ? true : null);
+    return cardAt(clientToStage(geometry, { x, y }), !!target.closest('.cin-hero-name'));
   };
 
   useImperativeHandle(ref, () => {
-    const start = () => {
-      const made = createCards(() => {
-        renderer.current?.dispose();
-        renderer.current = null;
-        state.current.without = true;
-        invalidate();
-      });
-      renderer.current = made;
-      state.current.drawn = '';
-      if (!made) {
-        state.current.without = true;
-        return;
-      }
-      under.current?.append(made.behind);
-      over.current?.append(made.before);
-    };
-
-    /** The pictures come once the intro plays, decoded off the main thread; the large files where they show. */
-    const load = (geometry: StageGeometry) => {
-      state.current.asked = true;
-      CARDS.forEach(({ picture, width, depth }, index) => {
-        const large = width * geometry.scale * geometry.viewport.dpr > 560 && depth < 0.5;
-        void fetch(pictureFile(picture, large))
-          .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(response.statusText))))
-          .then((blob) => createImageBitmap(blob))
-          .then((bitmap) => {
-            pictures.current[index] = bitmap;
-            invalidate();
-          })
-          // A picture that does not come is a card that is not there.
-          .catch(() => undefined);
-      });
-    };
-
-    /** Moves one card on by a frame; returns whether anything but the drift moved it. */
-    const moveCard = (index: number, frame: HomeFrame, layout: Layout, intro: HeroIntro, pointed: number | null) => {
-      const { now, dt, t, pointer, reducedMotion } = frame;
-      const { hold, opening, time, gatherFrom, speed } = state.current;
+    /** A card's own movement: it follows the hand, or finds its way home from a throw. */
+    const handle = (index: number, { now, dt, reducedMotion }: HomeFrame): boolean => {
+      const { hold } = state.current;
       const card = state.current.cards[index];
-      const mine = hold?.index === index;
-      const opened = opening?.index === index;
-      const settled = reducedMotion || (intro.startedAt !== null && intro.startedAt < 0);
-      const arrived = reducedMotion
-        ? 1
-        : arrivedAt(now - Math.max(settled ? 0 : (intro.startedAt ?? now) + introStart(index), card.since));
-      let moving = arrived < 1 && card.since < Infinity;
-
-      if (mine && hold.dragged) {
+      if (hold?.index === index && hold.dragged) {
         const follow = reducedMotion ? 1 : dampingFactor(dt, HAND);
         card.x += (hold.offset.x + hold.at.x - hold.from.x - card.x) * follow;
         card.y += (hold.offset.y + hold.at.y - hold.from.y - card.y) * follow;
-        moving = true;
-      } else if (card.thrown) {
-        const seconds = (now - card.thrownFrom) / 1000;
-        const place = reducedMotion ? { x: 0, y: 0, turn: 0 } : thrownAt(card.thrown, seconds);
-        Object.assign(card, place);
-        if (
-          Math.abs(place.x) + Math.abs(place.y) + Math.abs(place.turn) * 100 < 0.2 &&
-          (reducedMotion || seconds > 1)
-        ) {
-          card.thrown = null;
-          card.x = card.y = card.turn = 0;
-        }
-        moving = true;
+        return true;
       }
+      if (!card.thrown) return false;
+      const seconds = (now - card.thrownFrom) / 1000;
+      const place = reducedMotion ? { x: 0, y: 0, turn: 0 } : thrownAt(card.thrown, seconds);
+      Object.assign(card, place);
+      if (Math.abs(place.x) + Math.abs(place.y) + Math.abs(place.turn) * 100 < 0.2 && (reducedMotion || seconds > 1)) {
+        card.thrown = null;
+        card.x = card.y = card.turn = 0;
+      }
+      return true;
+    };
+
+    /** Moves one card on by a frame; returns whether anything but the drift moved it. */
+    const moveCard = (
+      index: number,
+      frame: HomeFrame,
+      layout: Layout,
+      intro: HeroIntro,
+      pointed: number | null,
+      scene: CardsScene
+    ) => {
+      const row = ROWS[index];
+      const flown = flightOf(scene.flight, row);
+      const { now, dt, pointer, reducedMotion, geometry } = frame;
+      const { hold, opening, time, gatherFrom, speed, row: loaded } = state.current;
+      const card = state.current.cards[index];
+      // The list has gone by.
+      if (flown === 1 && !scene.list) {
+        card.place = null;
+        return false;
+      }
+      const mine = hold?.index === index;
+      const pressed = opening?.index === index;
+      const settled = reducedMotion || (intro.startedAt !== null && intro.startedAt < 0);
+      const opened = loaded ? openedAt(now - loaded.at, CARDS[index].slot) : 1;
+      const arrived =
+        reducedMotion || flown > 0 || loaded
+          ? 1
+          : arrivedAt(now - Math.max(settled ? 0 : (intro.startedAt ?? now) + introStart(index), card.since));
+      let moving = opened < 1 || (arrived < 1 && card.since < Infinity);
+      moving = handle(index, frame) || moving;
 
       // Near the pointer a card turns its face to it; under it, it comes into focus and into its full colours.
-      const before = card.place;
+      const { place: before } = card;
       const dx = before ? pointer.stage.x - before.x : 0;
       const dy = before ? pointer.stage.y - before.y : 0;
+      const listed = flown === 1 && scene.list?.pointed === row;
       const near = pointed !== null && before && (!hold || mine) ? answerTo(Math.hypot(dx, dy), before.width) : 0;
-      const looked = opened || mine || pointed === index;
-      const flying = !!card.thrown && Math.hypot(card.smear.x, card.smear.y) > smearOf({ x: FADED_SPEED, y: 0 }).x;
-      const targets = [
-        [card.yaw, near * TURN * clamp(dx / 210, -1, 1), 9, 0.75],
-        [card.pitch, near * TURN * clamp(dy / 150, -1, 1), 9, 0.75],
-        [card.flat, opened ? 1 : 0, 20, 1],
-        [card.focus, looked ? 1 : 0, looked ? 13 : 6, 1],
-        [card.colour, looked || flying ? 1 : 0, looked ? 13 : 4, 1]
-      ] as const;
-      for (const [part, target, rate, damping] of targets) {
-        if (reducedMotion) part.value = target;
-        else if (rested(part, target, 0.002)) continue;
-        else {
-          pull(part, target, rate, damping, dt);
-          moving = true;
-        }
-      }
+      const looked = pressed || mine || pointed === index || listed;
+      const turnsBy = listed ? TURN_IN_LIST : near * TURN;
+      moving =
+        answer(
+          card,
+          {
+            yaw: turnsBy * clamp(dx / (listed ? 280 : 210), -1, 1),
+            pitch: turnsBy * clamp(dy / (listed ? 165 : 150), -1, 1),
+            flat: pressed ? 1 : 0,
+            looked,
+            lit: !!card.thrown && Math.hypot(card.smear.x, card.smear.y) > smearOf({ x: FADED_SPEED, y: 0 }).x
+          },
+          dt,
+          reducedMotion
+        ) || moving;
 
-      const place = placeCard(
-        CARDS[index],
-        layout.homes[index],
-        layout.ring,
-        {
-          time,
-          t,
-          pointer: reducedMotion ? UNTOUCHED : pointer.smoothed,
-          gather: gatherAt((now - gatherFrom) / 1000)
-        },
-        {
-          x: card.x,
-          y: card.y,
-          turn: card.turn,
-          pitch: card.pitch.value,
-          yaw: card.yaw.value,
-          flat: smoothstep(clamp(card.flat.value)),
-          focus: clamp(card.focus.value)
-        },
-        arrived
-      );
-      // What moves is drawn out along its way, and so, a little, is what a quick pointer passes.
-      if (dt > 0 && !reducedMotion) {
-        const own = before ? smearOf({ x: (place.x - before.x) / dt, y: (place.y - before.y) / dt }) : { x: 0, y: 0 };
-        const passed = pointed !== null && !hold ? POINTER_PULL * near * (1 - clamp(card.focus.value)) : 0;
-        const wantX = own.x + passed * speed.x;
-        const wantY = own.y + passed * speed.y;
-        const growing = Math.hypot(wantX, wantY) > Math.hypot(card.smear.x, card.smear.y);
-        const follow = dampingFactor(dt, growing ? 22 : 7);
-        card.smear.x += (wantX - card.smear.x) * follow;
-        card.smear.y += (wantY - card.smear.y) * follow;
-        if (Math.abs(card.smear.x) + Math.abs(card.smear.y) < 0.15) card.smear.x = card.smear.y = 0;
-        else moving = true;
+      const touch = { pitch: card.pitch.value, yaw: card.yaw.value, focus: clamp(card.focus.value) };
+      const place = (): Place => {
+        const own = () =>
+          placeCard(
+            CARDS[index],
+            layout.homes[index],
+            layout.ring,
+            {
+              time,
+              pointer: reducedMotion ? UNTOUCHED : pointer.smoothed,
+              gather: gatherAt((now - gatherFrom) / 1000)
+            },
+            { x: card.x, y: card.y, turn: card.turn, flat: smoothstep(clamp(card.flat.value)), ...touch },
+            arrived
+          );
+        if (loaded && opened < 1) return between(loaded.places[index], own(), opened);
+        if (flown <= 0) return own();
+        const eye = scene.list?.eye ?? CENTRE;
+        const { distance, shown } = scene.list?.rows[row] ?? { distance: row, shown: 1 };
+        const hangs = inList(distance, row, shown, touch, geometry, eye);
+        return onTheWay(own(), hangs, flown);
+      };
+      // What a quick pointer passes is drawn out a little too.
+      const passed = pointed !== null && !hold ? POINTER_PULL * near * (1 - clamp(card.focus.value)) : 0;
+      const next = place();
+      const shown = before && next.shown <= 0 && before.shown <= 0;
+      if (listed) {
+        const at = touchPoint(next, pointer.stage);
+        if (at) touched(card, at, card.focus.value < 0.05);
       }
-      card.place = place;
-      return moving;
+      const push = { x: passed * speed.x, y: passed * speed.y };
+      const spread = card.thrown || card.x || card.y ? 1 : lerp(...SPREAD, flown);
+      return (moveTo(card, next, dt, reducedMotion, { push, spread }) && !shown) || moving;
+    };
+
+    /** How much of its colours and its light a card has now. */
+    const tones = (index: number, scene: CardsScene, opened: number) => {
+      const { depth } = CARDS[index];
+      const row = ROWS[index];
+      const afloat = {
+        colour: lerp(IN_ROW.colour, lerp(...COLOURS, depth), opened),
+        light: lerp(IN_ROW.light, lerp(...LIGHT, depth), opened)
+      };
+      if (scene.flight <= 0) return afloat;
+      const flown = flightOf(scene.flight, row);
+      const away = smoothstep(clamp(Math.abs(scene.list?.rows[row].distance ?? row)));
+      return {
+        colour: lerp(afloat.colour, lerp(1, BESIDE.colour, away), flown),
+        light: lerp(afloat.light, lerp(1, BESIDE.light, away), flown)
+      };
     };
 
     return {
       opens: (x, y, target) => !state.current.hold?.dragged && !!cardUnder(x, y, target),
       covers: (point) => !!cardAt(point, true),
+      draws: (picture) => stage.has(picture),
+      open(row, now) {
+        const { geometry } = state.current;
+        const places = CARDS.map(({ slot, picture }) => {
+          const card = row.find((one) => one.slot === slot);
+          if (!card || !geometry || !stage.has(picture)) return null;
+          const { x, y } = clientToStage(geometry, card);
+          const size = { width: card.width / geometry.scale, height: card.height / geometry.scale };
+          return { x, y, z: 0, ...size, ...turned(STANDS), smear: STILL, blur: 0, shown: 1 };
+        });
+        if (places.some((place) => !place)) return false;
+        state.current.row = { at: now, places: places.filter((place) => place !== null) };
+        return true;
+      },
       gather() {
         const now = performance.now();
         if (now - state.current.gatherFrom > GATHER_SECONDS * 1000) state.current.gatherFrom = now;
         invalidate();
       },
-      paint(frame, intro) {
+      paint(frame, intro, scene) {
         const { now, dt, t, geometry, pointer, reducedMotion } = frame;
         const current = state.current;
-        current.t = t;
-        if (t > FAR_FROM && renderer.current) {
-          renderer.current.dispose();
-          renderer.current = null;
-        }
         const { startedAt } = intro;
-        const wanted = t < NEAR_UNTIL && !current.without && !plain.current?.matches;
-        if (wanted && !renderer.current) start();
-        const cards = renderer.current;
+        const afloat = scene.flight < 1;
+        const wanted = (afloat || !!scene.list) && !plain.current?.matches;
         const playing = startedAt !== null && (reducedMotion || startedAt < 0 || now >= startedAt);
-        if (wanted && cards && playing && !current.asked) load(geometry);
-        const shown = !!cards && wanted && playing && t < ALL_GONE;
+        const shown = wanted && (playing || !!current.row) && stage.open();
+        const opening = !!current.row && now - current.row.at < OPENS_MS + 2 * OPENS_EACH_MS;
+        current.answers = shown && !opening && scene.flight <= 0 && t < ANSWER_UNTIL;
         for (const host of [under.current, over.current]) {
           if (host) style(host, 'visibility', shown ? 'visible' : 'hidden');
         }
-        if (!cards || !shown) {
-          current.moving = false;
-          if (t >= ALL_GONE) current.hold = null;
+        current.geometry = geometry;
+        // Under the loader everything is made ready for its row to be taken over.
+        const early = wanted && startedAt === null && !reducedMotion && stage.open();
+        if (shown || early) CARDS.forEach(({ picture }) => stage.want(picture, true));
+        if (!shown) {
+          if (early && stage.ready()) stage.hand(now);
+          stage.rest();
+          if (!afloat) current.hold = null;
           return;
         }
-        if (!cards.ready()) return renderer.current ? now + ASK_MS : undefined;
+        if (!stage.ready()) return stage.without ? undefined : now + ASK_MS;
+        let moving = stage.hand(now);
+        current.cards.forEach((card, i) => (card.since = stage.since(CARDS[i].picture)));
 
-        // One picture a frame goes to the graphics card.
-        const next = pictures.current.findIndex((picture, i) => !!picture && !cards.has(i));
-        const picture = pictures.current[next];
-        if (picture) {
-          cards.setPicture(next, picture);
-          const card = current.cards[next];
-          card.since = Math.min(card.since, now);
-        }
-
-        current.geometry = geometry;
         const layout = current.bleed === geometry.bleed ? current.layout : layOut(CARDS, geometry.bleed);
         current.bleed = geometry.bleed;
         current.layout = layout;
@@ -396,23 +393,20 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
         }
         current.pointer = pointer.stage;
 
-        const input = `${pointer.stage.x} ${pointer.stage.y} ${t}`;
+        const input = `${pointer.stage.x} ${pointer.stage.y} ${frame.scrollUnits}`;
         if (input !== current.input) {
           current.input = input;
           current.active = now;
         }
         const pace = 1 - smoothstep(clamp((now - current.active - DRIFT_REST_MS) / DRIFT_SETTLE_MS));
-        const drifting = !reducedMotion && pace > 0 && !current.calm;
-        current.time = reducedMotion ? STILL_TIME : current.time + (current.calm ? 0 : dt * pace);
+        // In the list they hang still.
+        const drifting = !reducedMotion && pace > 0 && !stage.calm && afloat;
+        current.time = reducedMotion ? STILL_TIME : current.time + (stage.calm ? 0 : dt * pace);
 
-        const answering = pointer.on && !reducedMotion && t < ANSWER_UNTIL;
-        const found = answering ? cardAt(pointer.stage, null) : null;
+        const answering = pointer.on && !reducedMotion && current.answers;
+        const found = answering ? cardAt(pointer.stage) : null;
         const pointed = answering ? (found?.index ?? -1) : null;
-        if (found) {
-          // The glass spreads from where the card was touched, and goes back to where it was left.
-          const card = current.cards[found.index];
-          if (found.index !== current.pointed || card.focus.value > GLAZED) card.touch = found.grip;
-        }
+        if (found) touched(current.cards[found.index], found.grip, found.index !== current.pointed);
         if (pointed !== null && pointed >= 0 && pointed !== current.pointed) {
           // Its page is on the way before the click.
           void preloadPortfolioRoute(`/projects/${CARDS[pointed].project}`);
@@ -420,68 +414,43 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
         // They drift: one can come under a resting pointer, or leave it.
         if (current.pointed !== (pointed ?? -1)) lookAgain();
         current.pointed = pointed ?? -1;
-        const gathering = now - current.gatherFrom < GATHER_SECONDS * 1000;
-        let moving = !!picture || gathering;
+        moving = now - current.gatherFrom < GATHER_SECONDS * 1000 || moving;
         CARDS.forEach((_, i) => {
-          moving = moveCard(i, frame, layout, intro, pointed) || moving;
+          moving = moveCard(i, frame, layout, intro, pointed, scene) || moving;
         });
 
-        const { width, height, dpr } = geometry.viewport;
-        const drawn = `${t} ${width} ${height} ${current.detail} ${pointer.smoothed.x.toFixed(4)} ${pointer.smoothed.y.toFixed(4)}`;
-        const changed = moving || drawn !== current.drawn;
-        if (changed && current.moving && !reducedMotion) {
-          // Two frames of movement in a row: the time between them is what a frame costs here.
-          current.slow += (now - current.at - current.slow) / Math.min(++current.frames, SLOW_AFTER);
-          if (current.frames >= SLOW_AFTER && current.slow > SLOW_MS && current.detail < DETAIL.length - 1) {
-            current.detail++;
-            current.frames = 0;
-          }
-        }
-        if (changed || (drifting && now - current.at >= DRIFT_MS)) {
-          if (!changed && !current.moving) {
-            current.late += (now - current.at - current.late) / Math.min(++current.drifts, SLOW_AFTER);
-            if (current.drifts >= SLOW_AFTER && current.late > DRIFT_SLOW_MS) {
-              current.drifts = 0;
-              if (current.detail < DETAIL.length - 1) current.detail++;
-              else current.calm = true;
-            }
-          }
-          current.moving = changed;
-          current.drawn = drawn;
-          current.at = now;
-          const { density, samples } = DETAIL[current.detail];
-          const ratio = Math.min(dpr, density);
-          const all: DrawnCard[] = [];
-          current.cards.forEach(({ place, smear, touch, focus, flat, colour: { value } }, index) => {
-            if (!place || place.shown <= 0 || !cards.has(index)) return;
-            const looked = clamp(value);
-            const { depth } = CARDS[index];
-            all.push({
-              index,
-              place,
-              smear: { x: place.smear.x + smear.x, y: place.smear.y + smear.y },
-              colour: lerp(lerp(...COLOURS, depth), 1, looked),
-              light: lerp(lerp(...LIGHT, depth), 1, looked),
-              touch,
-              glass: clamp(focus.value) * (1 - clamp(flat.value))
+        const { width, height } = geometry.viewport;
+        const key = `${frame.scrollUnits} ${width} ${height} ${stage.detail} ${pointer.smoothed.x.toFixed(4)} ${pointer.smoothed.y.toFixed(4)} ${scene.list?.rows[0].distance ?? ''} ${scene.list?.wave.strength ?? 0}`;
+        const changed = moving || key !== current.drawn;
+        // Drawn for speed on the way, they are drawn once more for good when they have come to rest.
+        const still = !changed && !drifting;
+        if (changed || (still && stage.rough) || (drifting && now - stage.at >= DRIFT_MS)) {
+          current.drawn = key;
+          const behind: DrawnCard[] = [];
+          const before: DrawnCard[] = [];
+          current.cards.forEach((card, index) => {
+            const { picture, byName, slot, focus } = CARDS[index];
+            const row = ROWS[index];
+            const wave = scene.list?.wave.strength ?? 0;
+            const distance = Math.abs(scene.list?.rows[row].distance ?? 1);
+            const opened = current.row ? openedAt(now - current.row.at, slot) : 1;
+            const one = drawn(card, picture, tones(index, scene, opened), {
+              focus,
+              corner: lerp(IN_ROW.corner, CORNER, opened),
+              prism: lerp(PRISM, PRISM_IN_LIST, flightOf(scene.flight, row)),
+              wave: wave
+                ? { push: WAVE_PUSH * wave * (1 - clamp(distance)), run: scene.list?.wave.run ?? 0 }
+                : undefined
             });
+            // Once the name has gone up nothing is left for it to be in front of.
+            if (one && stage.has(picture)) (byName && t < NAME_GONE ? before : behind).push(one);
           });
-          all.sort((a, b) => a.place.z - b.place.z);
-          cards.draw(
-            {
-              width: Math.round(width * ratio),
-              height: Math.round(height * ratio),
-              scale: geometry.scale * ratio,
-              offsetX: geometry.offsetX * ratio,
-              offsetY: geometry.offsetY * ratio,
-              samples
-            },
-            all.filter(({ index }) => !CARDS[index].before),
-            all.filter(({ index }) => CARDS[index].before)
-          );
+          stage.draw(now, changed && !reducedMotion, geometry, behind, before, still);
+          // The page is busy with more than these while it opens: that is no measure of what they cost.
+          if (opening) stage.rest();
         }
         const waiting = startedAt !== null && !reducedMotion && now < startedAt + introStart(CARDS.length);
-        if (moving || waiting) return 'active';
+        if (moving || waiting || (changed && stage.rough && !drifting)) return 'active';
         return drifting ? driftDemand(now) : undefined;
       }
     };
@@ -489,15 +458,9 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
 
   useLayoutEffect(() => {
     plain.current = matchMedia('(forced-colors: active), (prefers-contrast: more)');
-    const held = pictures.current;
-    return () => {
-      renderer.current?.dispose();
-      renderer.current = null;
-      for (const picture of held) picture?.close();
-      held.length = 0;
-      state.current.asked = false;
-    };
-  }, []);
+    if (under.current && over.current) stage.attach(under.current, over.current);
+    return () => stage.dispose();
+  }, [stage]);
 
   const openCard = useEffectEvent((index: number) => {
     const image = copy.current;
@@ -549,7 +512,10 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
         state.current.opening = { index, at: performance.now() };
         const ready = copy.current?.decode().catch(() => undefined);
         timer = window.setTimeout(() => {
-          void Promise.race([ready, new Promise((resolve) => setTimeout(resolve, DECODE_MS))]).then(() => {
+          const late = new Promise((resolve) => {
+            timer = window.setTimeout(resolve, DECODE_MS);
+          });
+          void Promise.race([ready, late]).then(() => {
             openCard(index);
             timer = window.setTimeout(() => {
               state.current.opening = null;

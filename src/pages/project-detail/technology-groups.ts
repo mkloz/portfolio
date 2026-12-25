@@ -1,79 +1,34 @@
 import { CloudCog, Code2, Database, Layers3, ServerCog, Wrench } from 'lucide-react';
 
 import type { Project } from '@/data/projects';
-import { SYSTEM_EFFECT_META } from '@/data/system-effects';
-import { getTechnologyByName } from '@/data/technologies';
+import { SYSTEM_EFFECTS, type SystemEffect } from '@/data/system-effects';
+import type { Technology } from '@/data/technologies';
 
-const TECHNOLOGY_GROUP_ORDER = ['Frontend', 'Backend', 'Database', 'DevOps', 'Tools', 'Full-Stack'];
+export type TechnologyCategory = Technology['category'];
 
-export type TechnologyCategory = Project['detailedTechnologies'][number]['category'];
+const GROUP_ORDER: TechnologyCategory[] = ['Frontend', 'Backend', 'Database', 'DevOps', 'Tools', 'Full-Stack'];
 
-const EXTRA_TECHNOLOGY_CATEGORIES: Record<string, TechnologyCategory> = {
-  'ci/cd': 'DevOps',
-  dayjs: 'Frontend',
-  'google maps api': 'Frontend',
-  'lucide react': 'Frontend',
-  nodemon: 'Tools',
-  openapi: 'Backend',
-  postcss: 'Frontend',
-  'react konva': 'Frontend',
-  'react mail': 'Frontend',
-  s3: 'DevOps'
-};
-
-const TECHNOLOGY_NAME_ALIASES: Record<string, string> = {
-  nestjs: 'NestJS',
-  ts: 'TypeScript'
-};
-
-const normalizeTechnologyName = (name: string) => name.trim().toLowerCase().replace(/\./g, '');
-
-export const getProjectTechnologyGroups = (project: Project) => {
-  const groups = new Map<TechnologyCategory, string[]>();
-  const detailedByName = new Map(
-    project.detailedTechnologies.map((technology) => [normalizeTechnologyName(technology.name), technology])
-  );
-
-  const addTechnology = (name: string, category: TechnologyCategory) => {
-    const technologies = groups.get(category) ?? [];
-    if (!technologies.some((technology) => normalizeTechnologyName(technology) === normalizeTechnologyName(name))) {
-      technologies.push(name);
-      groups.set(category, technologies);
-    }
-  };
-
-  project.technologies.forEach((name) => {
-    const normalizedName = normalizeTechnologyName(name);
-    const canonicalName = TECHNOLOGY_NAME_ALIASES[normalizedName] ?? name;
-    const detailedTechnology = detailedByName.get(normalizeTechnologyName(canonicalName));
-    const catalogTechnology = getTechnologyByName(canonicalName);
-    const category =
-      detailedTechnology?.category ??
-      catalogTechnology?.category ??
-      EXTRA_TECHNOLOGY_CATEGORIES[normalizedName] ??
-      'Tools';
-    addTechnology(detailedTechnology?.name ?? catalogTechnology?.name ?? name, category);
-  });
-
-  project.detailedTechnologies.forEach((technology) => addTechnology(technology.name, technology.category));
-
-  return TECHNOLOGY_GROUP_ORDER.map((name) => ({
-    name: name as TechnologyCategory,
-    technologies: groups.get(name as TechnologyCategory) ?? []
+/** A project's tools by the part of the product they serve, the ones its card names first. */
+export const getProjectTechnologyGroups = ({ technologies, detailedTechnologies }: Project) => {
+  const named = technologies.flatMap((name) => detailedTechnologies.filter((technology) => technology.name === name));
+  const all = [...new Set([...named, ...detailedTechnologies])];
+  return GROUP_ORDER.map((group) => ({
+    name: group,
+    technologies: all.filter(({ category }) => category === group).map(({ name }) => name)
   })).filter((group) => group.technologies.length > 0);
 };
 
 export type TechnologyGroup = ReturnType<typeof getProjectTechnologyGroups>[number];
 
-/** How each group is shown: its colour and the picture behind it. */
+/** How each group is shown: the picture behind it, what the picture does under the pointer, and a phone's icon. */
 export const PROJECT_SYSTEM_META: Record<
   TechnologyCategory,
-  (typeof SYSTEM_EFFECT_META)[keyof typeof SYSTEM_EFFECT_META] & { image: string; icon: typeof Code2 }
+  { effect: SystemEffect; image: string; icon: typeof Code2 }
 > = {
-  Frontend: { ...SYSTEM_EFFECT_META.Frontend, image: '/editorial/project-system-frontend.webp', icon: Code2 },
-  Backend: { ...SYSTEM_EFFECT_META.Backend, image: '/editorial/project-system-backend.webp', icon: ServerCog },
-  Database: { ...SYSTEM_EFFECT_META.Database, image: '/editorial/project-system-database.webp', icon: Database },
-  DevOps: { ...SYSTEM_EFFECT_META.DevOps, image: '/editorial/project-system-devops.webp', icon: CloudCog },
-  Tools: { ...SYSTEM_EFFECT_META.Tools, image: '/editorial/project-system-tools.webp', icon: Wrench },
-  'Full-Stack': { ...SYSTEM_EFFECT_META['Full-Stack'], image: '/editorial/systems-workbench.webp', icon: Layers3 }
+  Frontend: { effect: SYSTEM_EFFECTS.Frontend, image: '/editorial/project-system-frontend.webp', icon: Code2 },
+  Backend: { effect: SYSTEM_EFFECTS.Backend, image: '/editorial/project-system-backend.webp', icon: ServerCog },
+  Database: { effect: SYSTEM_EFFECTS.Database, image: '/editorial/project-system-database.webp', icon: Database },
+  DevOps: { effect: SYSTEM_EFFECTS.DevOps, image: '/editorial/project-system-devops.webp', icon: CloudCog },
+  Tools: { effect: SYSTEM_EFFECTS.Tools, image: '/editorial/project-system-tools.webp', icon: Wrench },
+  'Full-Stack': { effect: SYSTEM_EFFECTS['Full-Stack'], image: '/editorial/systems-workbench.webp', icon: Layers3 }
 };

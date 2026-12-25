@@ -1,0 +1,40 @@
+.cin-photo-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgb(0 0 0 / 88%);
+  overflow: clip;
+  overscroll-behavior: contain;
+  /* The first screen lets the pointer through to what floats behind it. */
+  pointer-events: auto;
+}
+.cin-photo-viewer::backdrop {
+  background: none;
+}
+.cin-photo-viewer button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.cin-photo-viewer button:focus-visible {
+  outline: none;
+}
+.cin-photo-viewer img {
+  width: auto;
+  height: auto;
+  max-width: min(92vw, 1344px);
+  max-height: 88dvh;
+  clip-path: inset(0 0% round 14px);
+  user-select: none;
+}
+.cin-photo-viewer button:focus-visible img {
+  outline: 2px solid rgb(255 255 255 / 70%);
+  outline-offset: -8px;
+}

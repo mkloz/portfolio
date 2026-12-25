@@ -20,12 +20,6 @@
   text-align: center;
   overflow: hidden;
 }
-/* How much of the app is built. */
-[data-experience='cinematic'] .cin-process .proc-url > i {
-  inset: 0;
-  background: #474747;
-  transform-origin: 0 50%;
-}
 [data-experience='cinematic'] .cin-process .proc-url > :is(svg, span) {
   position: relative;
 }

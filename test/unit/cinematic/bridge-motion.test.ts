@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import { strain, strainOf, strainShape } from '@/lib/cinematic/spring';
-import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import { createFullStop, type Room } from '@/pages/cinematic/home/bridge/full-stop';
-import { landing, letterAt, stopAt } from '@/pages/cinematic/home/bridge/skills-word';
+import { DROPLET_LANDS, dropletAt, LANDING, waveAt } from '@/pages/cinematic/home/bridge/wave';
+import { landedOn, runAt, runLasts } from '@/pages/cinematic/home/bridge/word-run';
 
 const FRAME = 1 / 60;
 const HOME = { x: 955, y: 578 };
@@ -84,33 +84,65 @@ test('a strain drawn out along a direction points that way', () => {
   expect(Math.abs(strainShape(shape).angle)).toBeCloseTo(Math.PI / 2, 5);
 });
 
-describe('the full stop, on its way to the skills', () => {
+describe('the full stop of the skills, run over their word', () => {
   const places = { letters: [150, 420, 610, 760, 970, 1190], stop: 1380, floor: 740, capital: 580 };
-  const [start, end] = HOME_TIMELINE.bridgeWord;
-  const at = (t: number) => stopAt(t, HOME, places);
+  const lasts = runLasts(places.letters.length);
 
-  test('goes from the end of the sentence to the end of the word without a jump, and stays there', () => {
-    expect(at(start).x).toBe(HOME.x);
-    expect(at(start).y).toBeCloseTo(HOME.y, 6);
-    const step = (end - start) / 4000;
-    let before = at(start);
-    for (let t = start; t < HOME_TIMELINE.wordBack[0]; t += step) {
-      const now = at(t);
+  test('leaves its place, comes back to it, and never jumps or goes through the floor', () => {
+    expect(runAt(0, places)).toEqual({ x: places.stop, y: places.floor });
+    expect(runAt(lasts, places)).toEqual({ x: places.stop, y: places.floor });
+    let before = runAt(0, places);
+    for (let at = 0; at <= lasts; at += 0.002) {
+      const now = runAt(at, places);
       expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(12);
-      expect(now.y).toBeLessThanOrEqual(places.floor);
+      expect(now.y).toBeLessThanOrEqual(places.floor + 1e-9);
       before = now;
     }
-    expect(before).toEqual({ x: places.stop, y: places.floor });
   });
 
-  test('comes down where each letter comes up, one after another, before the ribbons', () => {
-    places.letters.forEach((x, i) => {
-      const down = landing(i, 6);
-      expect(at(down).x).toBeCloseTo(x, 6);
-      expect(at(down).y).toBeCloseTo(places.floor, 6);
-      expect(letterAt(down, i, 6).up).toBe(0);
-      expect(letterAt(landing(i + 1, 6), i, 6).up).toBeCloseTo(1, 9);
-    });
-    expect(end).toBeLessThan(HOME_TIMELINE.thIn[0]);
+  test('comes down on every letter once, from the first to the last, at its middle and on its top', () => {
+    const landed = [];
+    for (let at = 0; at < lasts; at += FRAME)
+      for (const letter of landedOn(at, at + FRAME, 6)) {
+        landed.push(letter);
+        expect(Math.abs(runAt(at + FRAME, places).x - places.letters[letter])).toBeLessThan(30);
+        expect(Math.abs(runAt(at + FRAME, places).y - places.floor + places.capital)).toBeLessThan(60);
+      }
+    expect(landed).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+});
+
+describe('the wave of the drop', () => {
+  // The nearest word, a word at the end of its line, and a picture at the edge of a wide window.
+  const PLACES = [{ x: 740, y: 455 }, HOME, { x: -330, y: 100 }];
+
+  test('starts from nothing, and leaves everything there and still', () => {
+    for (const place of PLACES) {
+      expect(waveAt(0).met(place)).toBe(0);
+      expect(waveAt(0).bob(place)).toBe(0);
+      expect(waveAt(1).met(place)).toBe(1);
+      expect(Math.abs(waveAt(1).bob(place))).toBeLessThan(1e-9);
+    }
+  });
+
+  test('gets to what is near first, and never takes back what it has uncovered', () => {
+    let before = PLACES.map(() => 0);
+    for (let splash = 0; splash <= 1; splash += 0.01) {
+      const met = PLACES.map((place) => waveAt(splash).met(place));
+      expect(met[0]).toBeGreaterThanOrEqual(met[1]);
+      expect(met[1]).toBeGreaterThanOrEqual(met[2]);
+      met.forEach((now, i) => expect(now).toBeGreaterThanOrEqual(before[i]));
+      before = met;
+    }
+  });
+
+  test('throws up a droplet that leaves the middle and comes down where the full stop stands, as large', () => {
+    const stop = { ...HOME, size: 8 };
+    const first = dropletAt(0.071, stop);
+    const last = dropletAt(DROPLET_LANDS - 1e-6, stop);
+    expect(Math.hypot((first?.x ?? 0) - LANDING.x, (first?.y ?? 0) - LANDING.y)).toBeLessThan(12);
+    expect(Math.hypot((last?.x ?? 0) - stop.x, (last?.y ?? 0) - stop.y)).toBeLessThan(0.1);
+    expect(last?.width).toBeCloseTo(stop.size, 5);
+    expect(dropletAt(DROPLET_LANDS, stop)).toBeNull();
   });
 });

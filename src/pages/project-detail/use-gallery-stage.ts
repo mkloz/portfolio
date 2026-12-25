@@ -1,5 +1,7 @@
 import { type PointerEvent, useLayoutEffect, useRef, useState } from 'react';
 
+import { reducedMotion } from '@/lib/media';
+
 import { type Motion, REST, springAt, springPath } from './spring';
 
 type Point = { x: number; y: number };
@@ -20,7 +22,6 @@ const FLICK = 700;
 const clamp = (n: number, max: number) => Math.max(-max, Math.min(max, n));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const center = ([a, b]: Point[]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The open picture under a mouse, a finger or two, and the keys. It zooms toward the point it is asked at; unzoomed,
@@ -55,7 +56,7 @@ export function useGalleryStage(neighbours: boolean) {
   /** Lets the strip run to rest from a place and a speed. */
   const release = (from: Motion) => {
     hold(0);
-    if (!strip.current || still() || (Math.abs(from.x) < 0.5 && Math.abs(from.v) < 20)) return;
+    if (!strip.current || reducedMotion() || (Math.abs(from.x) < 0.5 && Math.abs(from.v) < 20)) return;
     const { path, duration } = springPath(from, STIFFNESS);
     const way = strip.current.animate(
       path.map((x) => ({ transform: `translate3d(${x}px, 0, 0)` })),
@@ -190,7 +191,7 @@ export function useGalleryStage(neighbours: boolean) {
     }
     // A picture on its own only gives a little.
     if (first.axis === 'x') hold(first.base + (neighbours ? dx : dx / 5));
-    else if (!still()) {
+    else if (!reducedMotion()) {
       // Pulled down, the picture comes away from the dark; pushed up, it hardly gives.
       const y = dy > 0 ? dy : dy / 6;
       const away = Math.max(0, Math.min(1, dy / 420));

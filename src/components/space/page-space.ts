@@ -37,16 +37,17 @@ function printArrow(): readonly [HTMLCanvasElement, readonly [number, number]] {
 export interface PageSpace {
   /** The pointer moved to this point of the window, or left it. */
   aim(point: Point | null): void;
+  /** Reads where the parts of the page are that something hangs beside: before anything in the frame is written. */
+  read(): void;
+  /** Where the pointer is, -1 to 1 across and down the stage, smoothed. */
+  look(dt: number): Point;
   /** Draws a frame; returns when it wants the next one. */
   paint(now: number, dt: number): FrameDemand;
   dispose(): void;
 }
 
 /** The film's space, behind a page that scrolls: dust, and what the page hangs beside its parts (page-scene.ts). */
-export function createPageSpace(
-  element: HTMLElement,
-  { invalidate, onLook }: { readonly invalidate: () => void; readonly onLook: (at: Point) => void }
-): PageSpace {
+export function createPageSpace(element: HTMLElement, { invalidate }: { readonly invalidate: () => void }): PageSpace {
   const pile = new Pile();
   const pointer = createHomePointer();
   const root = document.documentElement;
@@ -71,6 +72,8 @@ export function createPageSpace(
   change();
   const release = onPageScene(change);
   window.addEventListener('resize', measure);
+  const boxes = new Map<string, DOMRect | undefined>();
+  let following = false;
   let gone = false;
 
   function dispose() {
@@ -86,24 +89,21 @@ export function createPageSpace(
       if (point) placeHomePointer(pointer, geometry, point);
       else pointer.on = false;
     },
-    paint(now, dt) {
-      if (gone) {
-        const following = followHomePointer(pointer, dt, false);
-        onLook(pointer.smoothed);
-        return following ? 'active' : undefined;
-      }
-      // Reads come first.
-      const boxes = new Map<string, DOMRect | undefined>();
-      const { hanging } = pageScene();
-      for (const { beside } of hanging)
+    read() {
+      boxes.clear();
+      if (gone) return;
+      for (const { beside } of pageScene().hanging)
         if (!boxes.has(beside)) boxes.set(beside, document.getElementById(beside)?.getBoundingClientRect());
-      const scrolled = window.scrollY / 1000;
-
-      const following = followHomePointer(pointer, dt, false);
-      onLook(pointer.smoothed);
+    },
+    look(dt) {
+      following = followHomePointer(pointer, dt, false);
+      return pointer.smoothed;
+    },
+    paint(now, dt) {
+      if (gone) return following ? 'active' : undefined;
       pile.open(airView(geometry, pointer.smoothed.x * LEANS[0], pointer.smoothed.y * LEANS[1]));
       const { viewport, scale } = geometry;
-      hanging.forEach(({ beside, at: [across, down], z, turn, picture, size, grown, arrow }, i) => {
+      pageScene().hanging.forEach(({ beside, at: [across, down], z, turn, picture, size, grown, arrow }, i) => {
         const box = boxes.get(beside);
         if (!box) return;
         // It passes the middle of the window together with its place on the page, and goes slower, being farther off.
@@ -123,6 +123,7 @@ export function createPageSpace(
           });
         else hangKey(pile, i, place, turned, { shown: 1, size: grown, label: arrow ? 0 : undefined });
       });
+      const scrolled = window.scrollY / 1000;
       const demand = host.paint({ now, dt, reducedMotion: false, geometry, pointer, scrolled, shown: 1 });
       return following ? 'active' : demand;
     },

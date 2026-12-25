@@ -3,7 +3,8 @@ import { type PointerEvent, useEffect, useId, useRef } from 'react';
 import { ProjectArrow } from '@/components/icons/project-arrow';
 import { reelHeading } from '@/data/cinematic/home-copy';
 import { projectSummaries } from '@/data/project-summaries';
-import { useScrollIntoView } from '@/hooks/use-scroll-into-view';
+import { useGoToSection } from '@/hooks/use-go-to-section';
+import { isKeyboardClick } from '@/lib/plain-click';
 
 import { createDial, TICKS } from './dial';
 
@@ -12,7 +13,7 @@ const period = `${Math.min(...years)} \u2014 ${Math.max(...years)}`;
 
 /** The seal beside the name. It leads to the projects, and it is also a dial: flick it round and it runs on. */
 export const WorkStamp = () => {
-  const scrollToSection = useScrollIntoView();
+  const goToSection = useGoToSection();
   const ringId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const faceRef = useRef<HTMLSpanElement>(null);
@@ -42,7 +43,7 @@ export const WorkStamp = () => {
       onPointerCancel={release}
       onClick={(event) => {
         // The click that ends a turn is not one; from the keyboard, it always is.
-        if (event.detail === 0 || !dialRef.current?.wasTurned()) scrollToSection('projects');
+        if (isKeyboardClick(event) || !dialRef.current?.wasTurned()) goToSection('projects');
       }}>
       <span ref={faceRef} className="relative block size-full">
         <svg viewBox="0 0 160 160" className="size-full" fill="currentColor" aria-hidden="true">

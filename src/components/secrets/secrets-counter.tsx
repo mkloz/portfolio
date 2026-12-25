@@ -3,19 +3,17 @@ import './secrets-counter.css';
 
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 
-import { Link } from '@/components/common/link';
 import { RollText } from '@/components/motion/roll-text';
 import { footer } from '@/data/cinematic/home-copy';
-import type { Point } from '@/lib/cinematic/types';
-import { preloadPortfolioRoute } from '@/lib/route-preload';
-import { askedFor, countWords, findHash, type Secret, type SecretId, secretsFor, useFoundSecrets } from '@/lib/secrets';
+import { hasKeyboard, reducedMotion } from '@/lib/media';
+import { askedFor, countWords, type Secret, type SecretId, secretsFor, useFoundSecrets } from '@/lib/secrets';
 import { cn } from '@/lib/utils';
-import { dipToBlack } from '@/lib/view-transition';
 
+import { Line, type Place } from './find-line';
 import { pageBusy } from './page-busy';
+import { showWay } from './show-way';
 import { StepText } from './step-text';
-import { IDLE_MS, onAnything } from './stillness';
-import { hasKeyboard, listAsked, pressPoint, reducedMotion, takeAsked } from './switches';
+import { listAsked, takeAsked } from './switches';
 
 /** The film scrolled this far, in pixels, is on its way elsewhere, and the list closes. */
 const SCROLLED_AWAY = 60;
@@ -27,116 +25,7 @@ const CLICK_MS = 80;
 const ARRIVED_MS = 100;
 const ARRIVES_IN = 60;
 
-/** How often the count of the seconds is looked at. */
-const COUNT_MS = 250;
-
-/** The keys that open the browser's console. */
-const consoleKeys = () => {
-  if (!/Mac/.test(navigator.userAgent)) return 'F12';
-  if (/Firefox/.test(navigator.userAgent)) return '⌥⌘K';
-  return /Chrome/.test(navigator.userAgent) ? '⌥⌘J' : '⌥⌘C';
-};
-
-/** Shows where it is, from the line that was pressed, or from the top of the window. */
-const showWay = (id: SecretId, at: Point | null, keyboard = false) =>
-  void import('./lead').then(({ lead }) => lead(id, at, keyboard));
-/** In sight of the list, so there is nowhere to go first. */
-const BESIDE: readonly SecretId[] = ['rain', 'negative'];
-
 const clueFor = (secret: Secret, version: 'film' | 'simple') => (version === 'simple' && secret.simply) || secret.clue;
-
-/** Pressed, it counts the time without a mouse, and starts again whenever the mouse moves. */
-const StillLine = ({ words, on }: { words: string; on: boolean }) => {
-  const [left, setLeft] = useState(0);
-  const counting = on && left > 0;
-  useEffect(() => {
-    if (!counting) return;
-    let since = performance.now();
-    const look = () => setLeft(Math.max(1, Math.ceil((IDLE_MS - (performance.now() - since)) / 1000)));
-    const forget = onAnything(() => {
-      since = performance.now();
-    });
-    const timer = window.setInterval(look, COUNT_MS);
-    return () => {
-      forget();
-      window.clearInterval(timer);
-    };
-  }, [counting]);
-  return (
-    <button type="button" onClick={() => setLeft(IDLE_MS / 1000)}>
-      <StepText text={counting ? `Now let go of the mouse. ${left}` : words} hover />
-    </button>
-  );
-};
-
-/** Pressed, it says how to open the console here. */
-const ConsoleLine = ({ words }: { words: string }) => {
-  const [told, setTold] = useState(false);
-  return (
-    <button type="button" onClick={() => setTold(true)}>
-      <StepText text={told ? `${consoleKeys()} opens it. Type kloz() there.` : words} hover />
-    </button>
-  );
-};
-
-type Place = string | (() => void);
-
-/** One of them, found or not: a link straight to the thing. */
-const Line = ({
-  id,
-  words,
-  place,
-  open,
-  onLeave
-}: {
-  id: SecretId;
-  words: string;
-  place?: Place;
-  open: boolean;
-  onLeave?: () => void;
-}) => {
-  if (id === 'idle' && place) return <StillLine words={words} on={open} />;
-  if (id === 'console') return <ConsoleLine words={words} />;
-  const label = <StepText text={words} hover />;
-  if (id === 'paper')
-    return (
-      <button type="button" onClick={() => window.print()}>
-        {label}
-      </button>
-    );
-  // Another page shows it by itself once it is there.
-  if (typeof place === 'string') {
-    const to = id === 'turn' ? place : place + findHash(id);
-    // Out of the film the way is through black, as it is between the animated version's pages.
-    const leave = (go: () => void) =>
-      dipToBlack(
-        () => {
-          onLeave?.();
-          go();
-        },
-        preloadPortfolioRoute(to, true)
-      );
-    return (
-      <Link to={to} routeTransition={onLeave && leave}>
-        {label}
-      </Link>
-    );
-  }
-  // Found in the other version, which has it.
-  if (!place && !BESIDE.includes(id)) return label;
-  return (
-    <a
-      href={`/${findHash(id)}`}
-      onClick={(event) => {
-        if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        place?.();
-        showWay(id, pressPoint(event), event.detail === 0);
-      }}>
-      {label}
-    </a>
-  );
-};
 
 /**
  * The count of what has been found, in the small print of both footers. It opens a list: what was found, and how to
@@ -175,7 +64,7 @@ export const SecretsCounter = ({
     let left = ARRIVES_IN;
     const look = window.setInterval(() => {
       const footer = root.current?.closest<HTMLElement>('footer');
-      const there = footer?.style.pointerEvents === 'auto';
+      const there = footer?.dataset.reached === 'true';
       if (!there && left-- > 0) return;
       listAsked.set(false);
       if (!there) return;
@@ -247,7 +136,6 @@ export const SecretsCounter = ({
       ref={root}
       className={`secrets secrets--${version}`}
       data-open={open}
-      data-all={all}
       onBlur={(event) => {
         // Tabbing on past the film's list leaves it. In the page the list is only another row on the way.
         if (version === 'film' && event.relatedTarget && !root.current?.contains(event.relatedTarget)) setOpen(false);
@@ -268,7 +156,7 @@ export const SecretsCounter = ({
               <span aria-hidden="true">
                 <StepText text={`${found.length} / ${secrets.length}`} />
               </span>
-              <span className="secrets-hidden">{`${found.length} of ${secrets.length} found`}</span>
+              <span className="sr-only">{`${found.length} of ${secrets.length} found`}</span>
             </p>
             <div>
               {!all && <p className="secrets-way">Pick one and I&apos;ll take you there.</p>}
@@ -277,7 +165,7 @@ export const SecretsCounter = ({
                   const have = found.includes(secret.id);
                   return (
                     <li key={secret.id} data-found={have}>
-                      <span className="secrets-hidden">{have ? 'Found: ' : 'Clue: '}</span>
+                      <span className="sr-only">{have ? 'Found: ' : 'Clue: '}</span>
                       <Line
                         id={secret.id}
                         words={have ? secret.found : clueFor(secret, version)}

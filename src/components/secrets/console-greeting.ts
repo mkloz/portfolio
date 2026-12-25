@@ -1,6 +1,7 @@
+import { hasKeyboard } from '@/lib/media';
 import { findSecret, foundSecrets, secretsFor } from '@/lib/secrets';
 
-import { currentVersion, hasKeyboard } from './switches';
+import { currentVersion } from './switches';
 
 const REPOSITORY = 'https://github.com/mkloz/portfolio';
 const NAME = [

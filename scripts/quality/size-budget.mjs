@@ -3,7 +3,8 @@
 // since they are already compressed. Budgets sit about 10% above the sizes measured on 13 Dec 2026, so ordinary
 // changes pass and a real jump does not. The entry script went from 88 KB to 106 KB with React 19, whose runtime
 // is about 22 KB larger gzipped; Vite 8 took the animated version's script from 73 KB to 70 KB.
-// On 24 Dec 2026 it went from 88 KB to 90 KB with what every section puts into the space behind it.
+// On 24 Dec 2026 it went from 88 KB to 90 KB with what every section puts into the space behind it, and on 25 Dec to
+// 97 KB with the requests that go through the build, the answers to a press, and the loader that opens into the hero.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -12,10 +13,10 @@ const DIST = 'dist';
 const BUDGET_KB = {
   'entry script': 117,
   'entry stylesheet': 22,
-  'animated version script': 96,
+  'animated version script': 102,
   'animated version stylesheet': 12,
   'space behind the film': 9,
-  'animated version pictures': 560
+  'animated version pictures': 240
 };
 
 const read = (file) => readFileSync(join(DIST, file));
