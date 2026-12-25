@@ -384,6 +384,25 @@ test('in a list of links the glass goes round one word and off the next, and the
   await expect(glass).toBeVisible();
 });
 
+test('the word beside the address closes where it stands', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
+  const address = page.locator('.cin-foot-mail');
+  const label = page.locator('.cin-cursor-label');
+  // The page is still on its way there.
+  await expect
+    .poll(async () => {
+      await address.hover();
+      return (await label.boundingBox())?.x ?? 0;
+    })
+    .toBeGreaterThan(await address.evaluate((node) => node.getBoundingClientRect().right));
+  const left = await label.evaluate((node) => node.getBoundingClientRect().left);
+  await page.mouse.move(40, 40);
+  await expect(label).not.toHaveClass(/is-on/);
+  expect(await label.evaluate((node) => node.getBoundingClientRect().left)).toBeCloseTo(left, 0);
+});
+
 test('Back and Forward restore the cinematic reel and the shared case study', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');

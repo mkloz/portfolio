@@ -34,7 +34,7 @@ describe('project reel', () => {
     expect(most).toBeGreaterThan(0.03);
     expect(most).toBeLessThan(0.1);
     // A scroll bar that is held is left where it is.
-    expect(little.at(-1)).toEqual({ index: 0, moving: false, centre: null });
+    expect(little.at(-1)).toMatchObject({ index: 0, moving: false, centre: null });
     expect(wait(reel, 0.6, 90, 2000).at(-1)?.index).toBe(1);
   });
 
@@ -46,10 +46,22 @@ describe('project reel', () => {
     expect(pushed[3].index).toBeGreaterThan(2.05);
     expect(pushed[3].centre).toBeNull();
     expect(pushed.find(({ centre }) => centre !== null)?.centre).toBe(3);
-    expect(wait(reel, 3, 90, 4000, 'free').at(-1)).toEqual({ index: 3, moving: false, centre: null });
+    expect(wait(reel, 3, 90, 4000, 'free').at(-1)).toMatchObject({ index: 3, moving: false, centre: null });
     const long = [3.2, 3.6, 4, 4.3].flatMap((row, i) => wait(reel, row, 4, 8000 + i * 70, 'free'));
     expect(long.at(-1)?.index).toBeGreaterThan(3.9);
     expect(wait(reel, 4.3, 30, 8300, 'free').find(({ centre }) => centre !== null)?.centre).toBe(5);
+  });
+
+  it('has what goes by with it go by smoothly, though the scroll is put in the middle in one frame', () => {
+    const reel = createDetent();
+    wait(reel, 2, 90, 0, 'free');
+    const goesBy = (row: number, frames: number, start: number) =>
+      wait(reel, row, frames, start, 'free').map(({ ahead }) => units(row) - 0.001 + ahead);
+    const pushed = goesBy(2.31, 10, 2000);
+    const way = [...pushed, ...goesBy(3, 60, 2000 + 10_000 * FRAME)];
+    const most = Math.max(...way.slice(1).map((at, i) => Math.abs(at - way[i])));
+    expect(most).toBeLessThan(0.15 * (units(3) - units(2)));
+    expect(way.at(-1)).toBeCloseTo(units(3), 6);
   });
 
   it('turns back when the push turns back, puts a nudge right, and turns once for a whole page', () => {
@@ -70,13 +82,13 @@ describe('project reel', () => {
     expect(wait(reel, 2, 40, 2000).at(-1)?.index).toBeCloseTo(2.4, 2);
     // Let go at rest before half-way, it goes back.
     reel.letGo(0);
-    expect(wait(reel, 2, 90, 3000).at(-1)).toEqual({ index: 2, moving: false, centre: null });
+    expect(wait(reel, 2, 90, 3000).at(-1)).toMatchObject({ index: 2, moving: false, centre: null });
     // Thrown, it goes on, and asks for the scroll to be put there.
     reel.draw(0.2);
     wait(reel, 2, 20, 5000);
     reel.letGo(5);
     expect(wait(reel, 2, 1, 5400)[0].centre).toBe(3);
-    expect(wait(reel, 3, 90, 5500).at(-1)).toEqual({ index: 3, moving: false, centre: null });
+    expect(wait(reel, 3, 90, 5500).at(-1)).toMatchObject({ index: 3, moving: false, centre: null });
     reel.draw(-9);
     expect(wait(reel, 3, 90, 8000).at(-1)?.index).toBeGreaterThan(-0.45);
   });

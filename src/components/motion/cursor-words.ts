@@ -94,6 +94,8 @@ export function createWords(layer: HTMLElement | null, pointer: Point & { readon
     },
     /** The word opens out of the dot, or stands beside a small thing, from this point. */
     stand(next: Point | null) {
+      // The last word closes where it stands.
+      if (!word) return;
       beside = next;
       label.classList.toggle('is-beside', !!beside);
     },

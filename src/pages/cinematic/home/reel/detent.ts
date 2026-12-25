@@ -1,6 +1,6 @@
 import { projectRows } from '@/data/cinematic/home-reel';
 import { clamp, dampingFactor, lerp, segmentProgress } from '@/lib/cinematic/easing';
-import { timeAt } from '@/lib/cinematic/score';
+import { timeAt, unitsAt } from '@/lib/cinematic/score';
 import { pull, rested, spring } from '@/lib/cinematic/spring';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
@@ -10,6 +10,10 @@ const [FROM, TO] = K.rows;
 /** When a project stands in the middle, and which project, or place between two, a time belongs to. */
 export const reelTimeAt = (row: number) => lerp(FROM, TO, row / LAST);
 const placeAt = (t: number) => (LAST * (t - FROM)) / (TO - FROM);
+/** The scroll from one project to the next. */
+const ROW_UNITS = (unitsAt(TO) - unitsAt(FROM)) / LAST;
+const aheadOf = (index: number, scrollUnits: number) =>
+  ROW_UNITS * (index - clamp(placeAt(timeAt(scrollUnits)), 0, LAST));
 
 /** A push of the wheel or a key this long, in rows, turns the reel by one project, at once. Only once the scroll has
  * caught up with the project does the same push turn it again: most are one notch, one swipe or one press. */
@@ -38,6 +42,9 @@ export interface Turned {
   readonly moving: boolean;
   /** The scroll belongs in the middle of this project's part now, or null to leave it where it is. */
   readonly centre: number | null;
+  /** How far the reel is ahead of the scroll, in units of scroll. The scroll is put in the middle in a single frame, so
+   * what is to go by as the projects do adds this to it. */
+  readonly ahead: number;
 }
 
 /** What moves the scroll: a wheel or a key, a key that scrolls a whole page and turns the reel once however far that is,
@@ -105,7 +112,7 @@ export function createDetent() {
     const resting = now - scrolledAt >= RESTS_AFTER;
     if (early || late) hand = null;
     if (put && !early && !late && !passing && Math.abs(place - row) >= CENTRED)
-      return { index: turn.value, moving: true, centre: row };
+      return { index: turn.value, ahead: aheadOf(turn.value, scrollUnits), moving: true, centre: row };
     put = false;
     if (hand !== null) way = 0;
     else if (early || late || passing || push === 'held') {
@@ -135,8 +142,10 @@ export function createDetent() {
     const held = early
       ? 1 - segmentProgress(t, K.workIn[1] - 0.1, K.workIn[1])
       : segmentProgress(t, K.reelExit[0], K.reelExit[0] + 0.08);
+    const index = lerp(turn.value, row, held);
     return {
-      index: lerp(turn.value, row, held),
+      index,
+      ahead: aheadOf(index, scrollUnits),
       moving: !still || (!resting && !centred),
       centre: resting && !passing && hand === null && push !== 'held' && !centred ? row : null
     };

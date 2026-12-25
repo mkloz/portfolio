@@ -39,6 +39,8 @@ interface ReelPaint {
   readonly moving: boolean;
   /** The scroll belongs in the middle of this project's part now, or null to leave it where it is. */
   readonly centre: number | null;
+  /** How far it is ahead of the scroll, in units of scroll. */
+  readonly ahead: number;
   /** How its pictures hang, while it shows. */
   readonly list: ListScene | null;
 }
@@ -204,7 +206,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       const el = root.current,
         { t, now, reducedMotion, geometry } = frame,
         s = state.current;
-      const { index, moving, centre } = s.detent.step(now - s.pushedAt < PUSHED_LATELY ? s.push : 'held', frame);
+      const { index, moving, centre, ahead } = s.detent.step(now - s.pushedAt < PUSHED_LATELY ? s.push : 'held', frame);
       const growth = reelGrowth(geometry);
       const pitch = REEL_PITCH * growth;
       s.height = pitch * geometry.scale;
@@ -235,6 +237,7 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         moving,
         active: moving || waving || (now < s.until && !reducedMotion),
         centre,
+        ahead,
         list:
           wOut < 1
             ? {

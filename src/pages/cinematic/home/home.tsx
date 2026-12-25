@@ -293,7 +293,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       const skillsDemand = skills.current?.paint(at(parts.skills));
       footerRef.current?.paint(at(parts.skills));
       chaptersRef.current?.paint(frame, process.current?.playing() ?? null);
-      const spaceDemand = space.current?.paint(frame);
+      const spaceDemand = space.current?.paint(frame, reelPaint?.ahead ?? 0);
       reading = frame.t >= HOME_TIMELINE.bridgeTextIn[0] && frame.t < HOME_TIMELINE.bridgeTextOut[1];
       pointerCursor.invert(
         frame.t < INVERT_HERO || (frame.t >= INVERT_DROP_TO_RIBBONS[0] && frame.t < INVERT_DROP_TO_RIBBONS[1])

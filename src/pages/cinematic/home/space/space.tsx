@@ -13,8 +13,9 @@ import { printTables } from '../process/table-headers';
 import { FINDAFEW_PICTURES } from './around';
 
 export interface SpaceHandle {
-  /** Draws what the sections put on the pile in this frame, in the dust they all stand in. */
-  paint(frame: HomeFrame): FrameDemand;
+  /** Draws what the sections put on the pile in this frame, in the dust they all stand in. The dust goes by with the
+   * scroll, and with the reel by as much as that is ahead of it. */
+  paint(frame: HomeFrame, ahead: number): FrameDemand;
   /** Asks for the pictures round the app, which otherwise come once the build is on its way. */
   fetch(): void;
 }
@@ -60,9 +61,9 @@ export const Space = forwardRef<SpaceHandle, SpaceProps>(function Space({ pile, 
     };
     return {
       fetch,
-      paint({ scrollUnits, ...view }) {
+      paint({ scrollUnits, ...view }, ahead) {
         if (scrollUnits >= PICTURES_FROM) fetch();
-        return host.current?.paint({ ...view, scrolled: scrollUnits, shown: 1 });
+        return host.current?.paint({ ...view, scrolled: scrollUnits + ahead, shown: 1 });
       }
     };
   }, []);
