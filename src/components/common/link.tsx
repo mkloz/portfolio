@@ -38,7 +38,8 @@ export const Link = ({ to, routeTransition, onClick, onFocus, onPointerEnter, ..
         if (event.defaultPrevented || button || metaKey || ctrlKey || shiftKey || altKey) return;
 
         const destination = new URL(to, window.location.href);
-        if (destination.pathname === location.pathname) return;
+        // Another site, or an address to write to, is the browser's to open.
+        if (destination.origin !== window.location.origin || destination.pathname === location.pathname) return;
 
         event.preventDefault();
         const open = () => {

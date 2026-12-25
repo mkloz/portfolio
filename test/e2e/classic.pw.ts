@@ -222,3 +222,28 @@ test('printed, any page is a CV on one sheet, A4 or Letter', async ({ page }) =>
       .toBe(1);
   }
 });
+
+test('the header leads out of the site: to GitHub in a new tab, and to an email', async ({ page }) => {
+  // The router must leave these two to the browser. It once swallowed both clicks.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => {
+    window.addEventListener('click', (event) => {
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      if (!link) return;
+      document.documentElement.dataset.left = `${link.href} ${event.defaultPrevented ? 'stopped' : 'let through'}`;
+      event.preventDefault();
+    });
+  });
+  for (const path of ['/', '/projects/uevent', '/wrong-turn']) {
+    await page.goto(path);
+    const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+    await expect(menu.getByRole('link', { name: 'GitHub' })).toHaveAttribute('target', '_blank');
+    for (const [name, address] of [
+      ['GitHub', 'https://github.com/mkloz'],
+      ['Get in touch', 'mailto:mykhailo.kloz@gmail.com']
+    ] as const) {
+      await menu.getByRole('link', { name }).click();
+      await expect(page.locator('html')).toHaveAttribute('data-left', `${address} let through`);
+    }
+  }
+});

@@ -14,6 +14,7 @@ const MENU = [
   ['GitHub', ME.social.github],
   ['Get in touch', `mailto:${ME.email}`]
 ] as const;
+const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const;
 
 /** The site's menu, as the film's opening sets it. A phone has room for the two that matter there. */
 export function SiteMenu({ children, className }: { children?: ReactNode; className?: string }) {
@@ -22,22 +23,26 @@ export function SiteMenu({ children, className }: { children?: ReactNode; classN
       aria-label="Primary navigation"
       data-links
       className={cn('flex gap-4 text-sm sm:gap-7 sm:text-base md:gap-9 md:text-lg', className)}>
-      {MENU.map(([label, to]) => (
-        <Link
-          key={label}
-          to={to}
-          className={cn(
+      {MENU.map(([label, to]) => {
+        const look = {
+          className: cn(
             'group flex min-h-11 items-center gap-1.5 whitespace-nowrap',
             label === 'GitHub' && 'max-sm:hidden',
             label === 'Projects' && 'max-[22rem]:hidden'
-          )}>
-          <RollText text={label} hover />
-          <ArrowUpRight
-            className="size-[0.9em] transition-transform max-sm:hidden duration-300 group-hover:rotate-45 group-focus-visible:rotate-45 motion-reduce:transition-none"
-            aria-hidden="true"
-          />
-        </Link>
-      ))}
+          ),
+          children: (
+            <>
+              <RollText text={label} hover />
+              <ArrowUpRight
+                className="size-[0.9em] transition-transform max-sm:hidden duration-300 group-hover:rotate-45 group-focus-visible:rotate-45 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </>
+          )
+        };
+        if (to.startsWith('/')) return <Link key={label} to={to} {...look} />;
+        return <a key={label} href={to} {...(to.startsWith('https:') && NEW_TAB)} {...look} />;
+      })}
       {children}
     </nav>
   );
