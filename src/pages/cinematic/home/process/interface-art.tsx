@@ -1,24 +1,17 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { interfaceButtons, interfaceFilters, interfaceText } from '@/data/cinematic/home-interface';
 
+import { createOdometer, type Odometer } from '../odometer';
 import { Icon, type InterfaceIcon } from './icons';
 import { ARTFIELD_HEIGHT, ARTFIELD_WIDTH, chipPositions } from './interface-layout';
 
-const strokes = {
-  fill: 'none',
-  stroke: '#d8d8d8',
-  strokeWidth: 0.9,
-  pathLength: 1,
-  strokeDasharray: 1,
-  strokeDashoffset: 1
-};
-const wireRect = ([x, y, width, height, rx]: readonly number[]) => (
-  <rect key={'rect' + x + ',' + y} {...strokes} x={x} y={y} width={width} height={height} rx={rx} />
-);
-const wireLine = (x1: number, y1: number, x2: number, y2: number) => (
-  <line {...strokes} x1={x1} y1={y1} x2={x2} y2={y2} />
+/** The blank shapes of a screen that has no words and pictures yet: what holds others is darker than they are. */
+const HOLDS = '#262626';
+const HELD = '#474747';
+const blank = ([x, y, width, height, rx]: readonly number[], fill: string) => (
+  <rect key={x + ',' + y} x={x} y={y} width={width} height={height} rx={rx} fill={fill} />
 );
 
 const placeholders = [
@@ -54,7 +47,7 @@ const textLayout = [
   ...interfaceText.slice(4)
 ].map(([x, y, text, rules, alignment]) => {
   const placement: CSSProperties = alignment
-    ? { top: y, right: ARTFIELD_WIDTH - x, textAlign: 'right' }
+    ? { top: y, left: x, translate: '-100% 0', textAlign: 'right' }
     : { top: y, left: x };
   const textStyle = Object.fromEntries(
     rules
@@ -65,7 +58,7 @@ const textLayout = [
         return [property.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()), value];
       })
   );
-  return { key: x + ',' + y, text, style: { ...placement, ...textStyle } };
+  return { key: x + ',' + y, x, y, text, style: { ...placement, ...textStyle } };
 });
 
 const railIcons = [
@@ -95,16 +88,25 @@ const detailIcons = [
   ['pin', 713, 416],
   ['ticket', 713, 432]
 ] as const;
+/** Two people in each plan, and which of the four faces is theirs. */
 const avatars = [
-  [154, 466, '#c9c9c9,#5d5d5d'],
-  [166, 466, '#ededed,#8e8e8e'],
-  [582, 466, '#b5b5b5,#4f4f4f'],
-  [594, 466, '#f2f2f2,#9a9a9a']
+  [154, 466, 0],
+  [166, 466, 1],
+  [582, 466, 2],
+  [594, 466, 3]
 ] as const;
+const AVATAR_STEP = 12;
+/** Findafew's own colours, read from its screens: what can be pressed, the place it is on, and its mark. */
+const GREEN = '#36826d';
+const HERE = '#1a2b25';
+const HERE_EDGE = '#4a9b84';
+const AMBER = '#f59e0b';
+const CARD_TOP = 184;
+const CARD_HEIGHT = 307;
 const previews = [
-  [133, 235, 2, '30% 40%', false],
-  [378, 235, 1, '15% 30%', true],
-  [623, 234, 1, '85% 35%', false]
+  [133, 235],
+  [378, 235],
+  [623, 234]
 ] as const;
 
 function ArtworkIcon({
@@ -127,28 +129,11 @@ function ArtworkIcon({
   );
 }
 
-function Photos({
-  card,
-  position,
-  flip
-}: {
-  readonly card: 1 | 2;
-  readonly position?: string;
-  readonly flip?: boolean;
-}) {
+function Photos({ card }: { readonly card: 1 | 2 }) {
   const [mono, tint] = card === 1 ? cinematicImages.findafewCards.slice(0, 2) : cinematicImages.findafewCards.slice(2);
-  const style = { objectPosition: position, transform: flip ? 'scaleX(-1)' : undefined };
   return (
     <>
-      <img
-        src={mono.src}
-        width={mono.width}
-        height={mono.height}
-        alt=""
-        loading={mono.loading}
-        decoding="async"
-        style={style}
-      />
+      <img src={mono.src} width={mono.width} height={mono.height} alt="" loading={mono.loading} decoding="async" />
       <img
         src={tint.src}
         width={tint.width}
@@ -158,57 +143,206 @@ function Photos({
         loading={tint.loading}
         fetchPriority="low"
         decoding="async"
-        style={style}
       />
+    </>
+  );
+}
+
+/** A small picture with its grey under it. */
+function Tinted({ src }: { readonly src: string }) {
+  return (
+    <>
+      <img src={src} alt="" className="grey" decoding="async" />
+      <img src={src} alt="" className="c" decoding="async" />
     </>
   );
 }
 
 function MainCard({ card, x, width }: { readonly card: 1 | 2; readonly x: number; readonly width: number }) {
   return (
-    <div className="card" data-hover="" data-fill style={{ left: x, top: 184, width, height: 307 }}>
+    <div className="card" data-fill style={{ left: x, top: CARD_TOP, width, height: CARD_HEIGHT }}>
       <Photos card={card} />
-      <div className="gr" />
       <div className="gl">
-        <Photos card={card} />
-        <i />
+        <Tinted src={cinematicImages.findafewBodies[card - 1]} />
       </div>
     </div>
   );
 }
 
-export function InterfaceArtwork() {
+function Rule({ rect: [x, y, width, height, name] }: { readonly rect: (typeof ruleRects)[number] }) {
+  return <div className={name} data-fill style={{ left: x, top: y, width, height }} />;
+}
+
+function Avatar({ x, y, face }: Readonly<{ x: number; y: number; face: number }>) {
+  const picture = {
+    backgroundImage: `url("${cinematicImages.findafewFaces}")`,
+    backgroundPosition: `${(face * 100) / 3}% 0`
+  };
+  return (
+    <div className="fill avatar" data-icon style={{ left: x - 7, top: y - 7 }}>
+      <div className="face grey" style={picture} />
+      <div className="face c" style={picture} />
+    </div>
+  );
+}
+
+/** A number that rolls to its next value. */
+function Count({ value }: { readonly value: number }) {
+  const node = useRef<HTMLSpanElement>(null);
+  const odometer = useRef<Odometer | null>(null);
+  useLayoutEffect(() => {
+    if (!node.current) return;
+    odometer.current ??= createOdometer(node.current);
+    odometer.current.set(String(value));
+  }, [value]);
+  return <span className="n" ref={node} />;
+}
+
+function Mark({ dot, className, style }: Readonly<{ dot: string; className?: string; style: CSSProperties }>) {
+  return (
+    <div className={className} style={{ width: 16, height: 16, borderRadius: 4, ...style }}>
+      <svg width={16} height={16} viewBox="0 0 16 16">
+        <path d="M6.7 8.3 5.4 0H16v7.1zM6.7 8.3 0 10.3V16h8.4z" fill="#fff" opacity=".07" />
+        <path
+          d="M6.7 8.3 5.3 2.2M6.7 8.3l6.4-1.1M6.7 8.3 2.1 10M6.7 8.3 8 13.9"
+          fill="none"
+          stroke="#f4f4f4"
+          strokeWidth={1.25}
+          strokeLinecap="round"
+        />
+        <circle cx={6.7} cy={8.3} r={1.35} fill={dot} stroke="#f4f4f4" strokeWidth={0.5} />
+      </svg>
+    </div>
+  );
+}
+
+/** What each plan's button does, and what it says once done. An open plan takes you at once; the other asks first. */
+const plans = [
+  { card: 1, x: 133, width: 418, done: 'Joined', doneIcon: 'check', joins: true },
+  { card: 2, x: 562, width: 295, done: 'Requested', doneIcon: 'clock', joins: false }
+] as const;
+const JOINED = /^(\d+)( joined • )(\d+)( left)$/;
+
+function Plan({ plan, onPress }: { readonly plan: (typeof plans)[number]; readonly onPress?: () => void }) {
+  const [done, setDone] = useState(false);
+  const { card, x, width, joins } = plan;
+  const within = (left: number, top: number) => left >= x && left <= x + width && top >= CARD_TOP && top < 491;
+  const texts = textLayout.filter((text) => within(text.x, text.y));
+  const title = texts.find(({ y }) => y === 348)?.text ?? '';
+  const people = avatars.filter(([left, top]) => within(left, top));
+  const [[buttonX, buttonY, buttonWidth, label, icon]] = interfaceButtons.filter(([left, top]) => within(left, top));
+  const added = joins && done ? 1 : 0;
+  return (
+    <div className="plan">
+      {/* The pointer answers to the card's place at rest, so its lower edge does not slip out from under it. */}
+      <div className="plan-hit" style={{ left: x, top: CARD_TOP, width, height: CARD_HEIGHT }} />
+      <div className="plan-lift">
+        <MainCard card={card} x={x} width={width} />
+        {ruleRects
+          .filter(([left, top]) => within(left, top))
+          .map((rect) => (
+            <Rule key={rect[0]} rect={rect} />
+          ))}
+        {texts.map(({ key, text, style }) => {
+          const joined = JOINED.exec(text);
+          return (
+            <div className="tx" key={key} style={style} aria-hidden="true">
+              {joined ? (
+                <>
+                  <Count value={Number(joined[1]) + added} />
+                  {joined[2]}
+                  <Count value={Number(joined[3]) - added} />
+                  {joined[4]}
+                </>
+              ) : (
+                text
+              )}
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className="btn"
+          aria-label={label + ', ' + title}
+          aria-pressed={done}
+          style={{ left: buttonX, top: buttonY, width: buttonWidth, height: 23 }}
+          onClick={(event) => {
+            event.stopPropagation();
+            setDone(!done);
+            onPress?.();
+          }}>
+          <span className="bf" />
+          <span className="bf c" />
+          <span className="bt">
+            <span>
+              <Icon name={icon} size={9} weight={2.4} />
+              {label}
+            </span>
+            <span>
+              <Icon name={plan.doneIcon} size={9} weight={2.8} />
+              {plan.done}
+            </span>
+          </span>
+        </button>
+        {detailIcons
+          .filter(([, left, top]) => within(left, top))
+          .map(([name, left, top]) => (
+            <ArtworkIcon key={left + ',' + top} name={name} x={left} y={top} size={9} />
+          ))}
+        <ArtworkIcon
+          name={card === 1 ? 'ball' : 'laptop'}
+          x={x + (card === 1 ? 14 : 13)}
+          y={196}
+          size={10}
+          color="#fff"
+        />
+        {people.map(([left, top, face]) => (
+          <Avatar key={left} x={left} y={top} face={face} />
+        ))}
+        {/* You, who has not added a photo yet. */}
+        {joins && (
+          <div
+            className={'fill avatar you' + (done ? ' is-in' : '')}
+            style={{ left: people[people.length - 1][0] + AVATAR_STEP - 7, top: 459, background: '#8a8a8a' }}>
+            <div className="c" style={{ background: GREEN }} />
+            <Icon name="user" size={8} color="#fff" weight={2.2} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function InterfaceArtwork({ onPress }: { readonly onPress?: () => void }) {
+  const inPlan = (y: number) => y >= CARD_TOP && y < 491;
   return (
     <>
-      <svg className="proc-wires" width={ARTFIELD_WIDTH} height={ARTFIELD_HEIGHT} viewBox="0 0 960 511">
-        {wireLine(37, 0, 37, 511)}
-        {wireRect([11, 13, 16, 16, 4])}
+      <svg className="proc-blanks" width={ARTFIELD_WIDTH} height={ARTFIELD_HEIGHT} viewBox="0 0 960 511">
+        {blank([11, 13, 16, 16, 4], HELD)}
         {railIcons.map(([, y]) => (
-          <circle key={y} {...strokes} cx={18} cy={y} r={7} />
+          <circle key={y} cx={18} cy={y} r={7} fill={HELD} />
         ))}
         {[
           [133, 38, 540, 23, 11.5],
           [679, 38, 117, 23, 11.5],
           [803, 38, 54, 23, 11.5]
-        ].map(wireRect)}
-        {wireLine(113, 70, 880, 70)}
+        ].map((box) => blank(box, HOLDS))}
         {chipPositions.map(([x, width]) => (
-          <rect data-chip key={x} {...strokes} x={x} y={82} width={width} height={14} rx={7} />
+          <rect data-chip key={x} x={x} y={82} width={width} height={14} rx={7} fill={HELD} />
         ))}
-        {wireLine(113, 110, 880, 110)}
         {[
           [133, 184, 418, 307, 14],
-          [562, 184, 295, 307, 14],
+          [562, 184, 295, 307, 14]
+        ].map((box) => blank(box, HOLDS))}
+        {[
           [482, 455, 56, 23, 11.5],
           [744, 455, 99, 23, 11.5]
-        ].map(wireRect)}
-        {wireLine(147, 408, 538, 408)}
-        {wireLine(575, 408, 843, 408)}
+        ].map((box) => blank(box, HELD))}
         {[
           [133, 500, 235, 40, 12],
           [378, 500, 235, 40, 12],
           [623, 500, 234, 40, 12]
-        ].map(wireRect)}
+        ].map((box) => blank(box, HOLDS))}
       </svg>
       {placeholders.map(([x, y, width, height]) => (
         <div className="ph" key={x + ',' + y} style={{ left: x, top: y, width, height }} />
@@ -216,13 +350,15 @@ export function InterfaceArtwork() {
       <div
         className="fill"
         data-fill
-        style={{ left: 6, top: 81, width: 25, height: 26, borderRadius: 8, background: '#1e1e1e' }}
-      />
+        style={{ left: 6, top: 81, width: 25, height: 26, borderRadius: 8, background: '#1e1e1e' }}>
+        <div className="c" style={{ background: HERE }} />
+      </div>
       <div
         className="fill"
         data-fill
-        style={{ left: 6, top: 87, width: 2, height: 14, borderRadius: 2, background: '#e8e8e8' }}
-      />
+        style={{ left: 6, top: 87, width: 2, height: 14, borderRadius: 2, background: '#e8e8e8' }}>
+        <div className="c" style={{ background: HERE_EDGE }} />
+      </div>
       {[
         [133, 540],
         [679, 117],
@@ -230,47 +366,34 @@ export function InterfaceArtwork() {
       ].map(([x, width]) => (
         <div className="fill" key={x} data-fill style={{ left: x, top: 38, width, height: 23 }} />
       ))}
-      <MainCard card={1} x={133} width={418} />
-      <MainCard card={2} x={562} width={295} />
-      {previews.map(([x, width, card, position, flip]) => (
-        <div className="card peek" data-hover="" data-fill key={x} style={{ left: x, top: 500, width, height: 40 }}>
-          <Photos card={card} position={position} flip={flip} />
-          <i />
+      {previews.map(([x, width], i) => (
+        <div className="card peek" data-fill key={x} style={{ left: x, top: 500, width, height: 40 }}>
+          <Tinted src={cinematicImages.findafewNext[i]} />
         </div>
       ))}
-      {ruleRects.map(([x, y, width, height, name]) => (
-        <div className={name} data-fill key={x + ',' + y} style={{ left: x, top: y, width, height }} />
-      ))}
-      <div
-        className="fill proc-ui-mark"
-        data-fill
-        style={{ left: 11, top: 13, width: 16, height: 16, borderRadius: 4 }}>
-        <svg width={16} height={16} viewBox="0 0 16 16">
-          <path d="M6.7 8.3 5.4 0H16v7.1zM6.7 8.3 0 10.3V16h8.4z" fill="#fff" opacity=".07" />
-          <path
-            d="M6.7 8.3 5.3 2.2M6.7 8.3l6.4-1.1M6.7 8.3 2.1 10M6.7 8.3 8 13.9"
-            fill="none"
-            stroke="#f4f4f4"
-            strokeWidth={1.25}
-            strokeLinecap="round"
-          />
-          <circle cx={6.7} cy={8.3} r={1.35} fill="currentColor" stroke="#f4f4f4" strokeWidth={0.5} />
-        </svg>
+      {ruleRects
+        .filter(([, y]) => !inPlan(y))
+        .map((rect) => (
+          <Rule key={rect[0] + ',' + rect[1]} rect={rect} />
+        ))}
+      <div className="fill" data-fill style={{ left: 11, top: 13, width: 16, height: 16, borderRadius: 4 }}>
+        <Mark dot="#d0d0d0" style={{ background: '#6a6a6a' }} />
+        <Mark
+          className="c"
+          dot={AMBER}
+          style={{
+            background:
+              'conic-gradient(from 78deg at 42% 52%, #0a6e68 0 82deg, #078f80 0 172deg, #0d5f58 0 270deg, #0a9684 0)'
+          }}
+        />
       </div>
-      {textLayout.map(({ key, text, style }) => (
-        <div className="tx" key={key} style={style}>
-          {text}
-        </div>
-      ))}
-      {interfaceButtons.map(([x, y, width, label, icon]) => (
-        <div className="btn" key={label} style={{ left: x, top: y, width, height: 23 }}>
-          <div className="bf" />
-          <div className="bt">
-            <Icon name={icon} size={9} weight={2.4} />
-            <span>{label}</span>
+      {textLayout
+        .filter(({ y }) => !inPlan(y))
+        .map(({ key, text, style }) => (
+          <div className="tx" key={key} style={style} aria-hidden="true">
+            {text}
           </div>
-        </div>
-      ))}
+        ))}
       {railIcons.map(([name, y]) => (
         <ArtworkIcon
           key={name}
@@ -282,41 +405,27 @@ export function InterfaceArtwork() {
         />
       ))}
       <ArtworkIcon name="search" x={142} y={44} size={10} color="#8d8d8d" />
-      <ArtworkIcon name="updown" x={689} y={44} size={10} color="#a5a5a5" />
+      <ArtworkIcon name="updown" x={685} y={44} size={10} color="#a5a5a5" />
       <ArtworkIcon name="chev" x={782} y={45} size={9} color="#a5a5a5" />
       <ArtworkIcon name="sliders" x={811} y={44} size={10} />
       {filterIcons.map(([name, x]) => (
         <ArtworkIcon key={name} name={name} x={x} y={84} size={9} color="#bdbdbd" />
-      ))}
-      <ArtworkIcon name="shield" x={147} y={196} size={10} color="#fff" />
-      <ArtworkIcon name="laptop" x={575} y={196} size={10} color="#fff" />
-      {detailIcons.map(([name, x, y]) => (
-        <ArtworkIcon key={x + ',' + y} name={name} x={x} y={y} size={9} />
-      ))}
-      {avatars.map(([x, y, gradient]) => (
-        <div
-          className="fill"
-          key={x}
-          data-icon
-          style={{
-            left: x - 7,
-            top: y - 7,
-            height: 14,
-            width: 14,
-            borderRadius: '50%',
-            background: 'radial-gradient(circle at 40% 35%,' + gradient + ')',
-            border: '1.5px solid #141414'
-          }}
-        />
       ))}
       {[54, 407].map((y) => (
         <div
           className="badge"
           data-icon
           key={y}
+          aria-hidden="true"
           style={{ left: 18.5, top: y, width: 9, height: 9, transformOrigin: '50% 50%' }}>
           2
+          <div className="c" style={{ background: GREEN, color: '#fff' }}>
+            2
+          </div>
         </div>
+      ))}
+      {plans.map((plan) => (
+        <Plan key={plan.card} plan={plan} onPress={onPress} />
       ))}
       <div className="proc-ripple" style={{ left: 482, top: 455 }} />
       <div className="proc-cur">

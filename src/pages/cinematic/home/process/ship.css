@@ -5,92 +5,111 @@
   height: 900px;
   pointer-events: none;
   transform: scale(var(--grow));
-  /* The counter keeps the size and height of the build's, across from it; this is its place seen from inside the
-     grown pipeline. */
-  --edge: calc(720px - (672px + var(--bleed)) / var(--grow));
-  --rise: calc(450px - 354px / var(--grow));
 }
-[data-experience='cinematic'] .cin-process .proc-tnum {
-  left: var(--edge);
-  top: var(--rise);
-  font: 400 calc(58px / var(--grow)) / 1 var(--process-disp);
-  font-variant-numeric: tabular-nums;
+/* Between the two repositories, whose tests it counts. */
+[data-experience='cinematic'] .cin-process .proc-tests {
+  left: 48px;
+  top: 462px;
+  font: 400 17px/1.5 var(--process-text);
+  white-space: nowrap;
+  color: #fff;
+  pointer-events: none;
 }
-[data-experience='cinematic'] .cin-process .proc-tlab {
-  left: var(--edge);
-  top: calc(var(--rise) + 64px / var(--grow));
-  font: 400 15px/1.4 var(--process-text);
-  color: var(--process-mute);
+[data-experience='cinematic'] .cin-process .proc-tests > :is(.proc-tnum, .proc-tlab) {
+  position: relative;
+  visibility: hidden;
 }
+/* Each step is a key, as the modules of the build are: dark and low while it waits, lit while it runs, and white and
+   raised once it has passed. */
 [data-experience='cinematic'] .cin-process .sc {
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9px;
-  background: linear-gradient(160deg, #171717, #0a0a0a);
+  --ink: #e0e0e0;
+  --quiet: #9a9a9a;
+  --rail: #3d3d3d;
+  --face: #1b1b1b;
+  --side: #0c0c0c;
+  --tall: 2px;
+  border-radius: 10px;
+  background: var(--face);
+  color: var(--ink);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 18px 40px -20px rgba(0, 0, 0, 0.9);
+    0 var(--tall) 0 var(--side),
+    0 calc(var(--tall) * 3) 18px rgb(0 0 0 / 0.8);
+}
+[data-experience='cinematic'] .cin-process .sc.is-running {
+  --ink: #fff;
+  --quiet: #c4c4c4;
+  --rail: #6b6b6b;
+  --face: #3c3c3c;
+  --side: #1f1f1f;
+  --tall: 4px;
+}
+[data-experience='cinematic'] .cin-process .sc.is-passed {
+  --ink: #000;
+  --quiet: #4c4c4c;
+  --rail: #bdbdbd;
+  --face: #ececec;
+  --side: #8f8f8f;
+  --tall: 5px;
 }
 [data-experience='cinematic'] .cin-process .sc > svg:first-child {
-  left: 12px;
-  top: 9px;
+  left: 14px;
+  top: 13px;
 }
 [data-experience='cinematic'] .cin-process .sc.trig > svg:first-child {
   top: 12px;
 }
 [data-experience='cinematic'] .cin-process .sc b {
-  left: 38px;
-  top: 8px;
-  font: 600 14px/1.4 var(--process-text);
-  color: #fff;
+  --line: 20.3px;
+  left: 40px;
+  top: 11px;
+  font: 600 14.5px/1.4 var(--process-text);
   white-space: nowrap;
 }
 [data-experience='cinematic'] .cin-process .sc.gate b {
   font-weight: 500;
-  color: #dcdcdc;
 }
 /* The caption only: a card's count may hold rolling digits of its own. */
 [data-experience='cinematic'] .cin-process .sc > span {
-  left: 38px;
-  top: 28px;
+  --line: 18.2px;
+  left: 40px;
+  top: 30px;
   font: 400 13px/1.4 var(--process-text);
-  color: var(--process-mute);
+  color: var(--quiet);
   white-space: nowrap;
 }
 [data-experience='cinematic'] .cin-process .sc .trk,
 [data-experience='cinematic'] .cin-process .sc .fil {
-  right: 12px;
-  top: 16px;
-  width: 44px;
-  height: 2px;
-  background: #262626;
-  border-radius: 1px;
+  right: 14px;
+  top: 19px;
+  width: 48px;
+  height: 4px;
+  background: var(--rail);
+  border-radius: 2px;
 }
 [data-experience='cinematic'] .cin-process .sc .fil {
-  background: #fff;
+  background: var(--ink);
   transform-origin: 0 50%;
   transform: scaleX(0);
 }
 [data-experience='cinematic'] .cin-process .sc .num {
-  right: 12px;
-  top: 8px;
-  font: 600 14px/1.4 var(--process-text);
+  right: 14px;
+  top: 11px;
+  font: 600 14.5px/1.4 var(--process-text);
   font-style: normal;
-  color: #fff;
   font-variant-numeric: tabular-nums;
 }
 [data-experience='cinematic'] .cin-process .sc.dep > svg:first-child {
-  top: 11px;
+  top: 14px;
 }
 [data-experience='cinematic'] .cin-process .sc.dep b {
-  top: 10px;
-  font-size: 13px;
+  top: 11px;
 }
 [data-experience='cinematic'] .cin-process .sc .hr {
   left: 12px;
   right: 12px;
   top: 38px;
   height: 1px;
-  background: #222;
+  background: var(--rail);
 }
 [data-experience='cinematic'] .cin-process .step {
   left: 12px;
@@ -106,7 +125,6 @@
   top: 0;
   font: 400 13px/20px var(--process-text);
   font-style: normal;
-  color: #c4c4c4;
   white-space: nowrap;
 }
 
@@ -116,42 +134,98 @@
   transition: opacity 0.25s;
 }
 
+[data-experience='cinematic'] .cin-process .sti .xx {
+  opacity: 0;
+}
+[data-experience='cinematic'] .cin-process .is-broken .sti :is(.dn, .ck, .arc) {
+  transition: none;
+}
+[data-experience='cinematic'] .cin-process .sc.is-passed .sti .dn {
+  fill: #000;
+}
+[data-experience='cinematic'] .cin-process .sc.is-passed .sti .ck {
+  stroke: #fff;
+}
+/* A failed check goes dark, with a cross where its light was. */
+[data-experience='cinematic'] .cin-process .sc.gate.is-broken {
+  --face: #000;
+  --side: #000;
+  --ink: #fff;
+}
+[data-experience='cinematic'] .cin-process .is-broken .sti > circle:first-child {
+  opacity: 0;
+}
+/* The keyboard's way to break a check. The card itself takes the pointer. */
+[data-experience='cinematic'] .cin-process .brk {
+  inset: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process .proc-report {
+  visibility: visible;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 [data-experience='cinematic'] .cin-process .sc {
-  transition: border-color 0.3s;
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s,
+    translate 0.12s,
+    color 0.25s;
   pointer-events: auto;
 }
 
-[data-experience='cinematic'] .cin-process .sc:hover {
-  border-color: rgba(255, 255, 255, 0.55);
+/* Pointed at, a card comes up, and one line of it turns over to what is behind it: the command a check runs, the file
+   or the address of the rest. It happens in the line's own place, so nothing round it is covered. */
+[data-experience='cinematic'] .cin-process .gate:hover:not(.is-broken) {
+  --face: #4a4a4a;
 }
-
-[data-experience='cinematic'] .cin-process .sc[data-tip]::after {
-  content: attr(data-tip);
+[data-experience='cinematic'] .cin-process .sc.is-passed:hover:not(.is-broken) {
+  --face: #fff;
+}
+/* A check is a key that can be pressed. */
+[data-experience='cinematic'] .cin-process .gate:active {
+  --tall: 1px;
+  translate: 0 3px;
+}
+[data-experience='cinematic'] .cin-process .sc [data-behind] {
+  right: 14px;
+  height: 1.4em;
+  overflow: clip;
+}
+[data-experience='cinematic'] .cin-process .sc [data-behind] > i,
+[data-experience='cinematic'] .cin-process .sc [data-behind]::after {
   position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translate(-50%, 4px);
-  padding: 6px 9px;
-  border-radius: 6px;
-  background: #fff;
-  color: #000;
-  font: 500 11px/1 var(--process-mono);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    opacity 0.2s,
-    transform 0.2s;
+  left: 0;
+  top: 0;
+  font-style: normal;
+  transition: transform 0.45s cubic-bezier(0.76, 0, 0.24, 1);
 }
-
-[data-experience='cinematic'] .cin-process .sc[data-tip]:hover::after {
-  opacity: 1;
-  transform: translate(-50%, 0);
+[data-experience='cinematic'] .cin-process .sc [data-behind]::after {
+  content: attr(data-behind);
+  top: 100%;
+  font: 500 11.5px / var(--line) var(--process-mono);
+}
+[data-experience='cinematic'] .cin-process .sc:hover [data-behind] > i,
+[data-experience='cinematic'] .cin-process .sc:hover [data-behind]::after {
+  transform: translateY(-100%);
+}
+[data-experience='cinematic'] .cin-process .backend-gate :is(.trk, .fil) {
+  transition: opacity 0.2s;
+}
+[data-experience='cinematic'] .cin-process .backend-gate:hover :is(.trk, .fil) {
+  opacity: 0;
 }
 
 [data-experience='cinematic'] .cin-process .sc .ft {
-  left: 12px;
-  top: 194px;
-  font: 400 11px/1.4 var(--process-text);
-  color: var(--process-mute);
+  left: 14px;
+  top: 201px;
+  font: 400 12px/1.4 var(--process-text);
+  color: var(--quiet);
 }

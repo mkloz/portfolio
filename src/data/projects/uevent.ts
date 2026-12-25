@@ -1,14 +1,10 @@
-import { Bell, Building, CreditCard, MapPin, QrCode, Search } from 'lucide-react';
-
 import { technologies } from '../technologies';
-import type { Project } from './index';
+import { type Project, summaryOf } from './project';
 
 export const ueventProject: Project = {
-  // Basic info
-  title: 'UEvent',
-  slug: 'uevent',
-  description:
-    'An event platform where people find events on a map and buy tickets, and organisers get paid through their own Stripe accounts.',
+  ...summaryOf('uevent'),
+  status: 'Completed',
+  website: 'https://uevent.mkloz.com',
   image: {
     dark: '/project-media/uevent/uevent-dark.webp',
     light: '/project-media/uevent/uevent-light.webp'
@@ -16,63 +12,36 @@ export const ueventProject: Project = {
 
   highlights: [
     {
-      title: 'Payouts with Stripe Connect',
-      description: 'Organisers connect their own Stripe account, so ticket money goes straight to them',
-      icon: CreditCard,
-      stats: 'Stripe Connect'
+      title: 'Organisers get paid directly',
+      description: 'Each organiser connects a Stripe account, and ticket money goes into it. UEvent never holds it.'
     },
     {
-      title: 'QR-code tickets',
-      description: 'Tickets are issued once Stripe confirms the payment, each with a QR code for the door',
-      icon: QrCode,
-      stats: 'Verified'
+      title: 'QR tickets',
+      description:
+        "The QR code on a ticket opens a page that marks it as used. Only the organiser's own account can do that."
     },
     {
       title: 'Events on a map',
-      description: 'Google Maps shows events nearby, and organisers pin each venue with a location picker',
-      icon: MapPin,
-      stats: 'Google Maps'
+      description:
+        'Events can be a grid, a list or pins on Google Maps. Organisers set the venue by searching for its address.'
     },
     {
       title: 'Organiser pages',
-      description: 'Companies publish events and news, run promo codes, and build a following',
-      icon: Building,
-      stats: 'Promo codes'
+      description: "An organiser's page has its events, news and followers. They can also give out promo codes."
     },
     {
-      title: 'Search that narrows fast',
-      description: 'Filter by text, format, theme, date range, and price, with filters kept in the URL',
-      icon: Search,
-      stats: 'Shareable'
+      title: 'Search',
+      description:
+        'Filter by text, date, price, format and theme. You can send someone a link to exactly what you found.'
     },
     {
-      title: 'Notifications that matter',
-      description: 'In-app and email updates for news, event changes, and replies, plus a reminder before each event',
-      icon: Bell,
-      stats: 'In-app + email'
+      title: 'Notifications',
+      description:
+        'News from an organiser, changes to an event, replies to a comment. You choose the app, email, both or neither.'
     }
   ],
 
   technologies: ['NestJS', 'React', 'PostgreSQL', 'TypeScript', 'Prisma', 'Stripe', 'Redis', 'AWS S3', 'Docker'],
-  liveDemo: 'https://uevent.mkloz.com',
-  github: [
-    { name: 'Frontend', link: 'https://github.com/mkloz/uevent-frontend' },
-    { name: 'Backend', link: 'https://github.com/mkloz/uevent-backend' }
-  ],
-  website: 'https://uevent.mkloz.com',
-  featured: true,
-  year: 2025,
-  progress: 100,
-
-  // Detailed info
-  tagline: 'Events, tickets, and payouts in one place.',
-  longDescription:
-    'UEvent helps people find events on a map, buy tickets, and follow organisers. Organisers connect their own Stripe account, publish events and news, run promo codes, and manage attendees in the same product.',
-  status: 'Completed',
-  category: 'Full-Stack',
-  duration: '1 month',
-
-  // Technical details
   detailedTechnologies: [
     technologies.react,
     technologies.vite,
@@ -106,179 +75,123 @@ export const ueventProject: Project = {
     technologies.zod
   ],
 
-  developmentJourney: {
-    steps: [
-      {
-        id: 'planning',
-        title: 'Planning the product',
-        duration: 'Week 1',
-        technologies: ['System design', 'Database design', 'API design'],
-        decisions: [
-          {
-            decision: 'Pay organisers through Stripe Connect',
-            reasoning: 'Ticket money goes to each organiser’s own account, so the platform never holds their funds'
-          },
-          {
-            decision: 'Put discovery on a map',
-            reasoning: 'People usually choose events by where they are, so location comes first'
-          },
-          {
-            decision: 'Offer Google sign-in',
-            reasoning: 'One click removes the biggest barrier before someone can buy a ticket'
-          }
-        ],
-        achievements: [
-          'Designed the schema for users, companies, events, tickets, payments, comments, and notifications',
-          'Planned a NestJS API behind Nginx with PostgreSQL, Redis, S3, and Stripe'
-        ]
-      },
-      {
-        id: 'database',
-        title: 'Organising data and payments',
-        duration: 'Weeks 1–2',
-        technologies: ['PostgreSQL', 'Prisma', 'Redis', 'AWS S3', 'Stripe'],
-        decisions: [
-          {
-            decision: 'Trust Stripe webhooks, not the browser',
-            reasoning: 'Tickets are issued only after a signed checkout webhook confirms the payment'
-          },
-          {
-            decision: 'Store images in AWS S3',
-            reasoning: 'Event and company images stay durable and off the application server'
-          },
-          {
-            decision: 'Keep sessions in Redis',
-            reasoning: 'Refresh tokens expire on their own, and signing out of every device takes one delete'
-          }
-        ],
-        achievements: [
-          'Modelled the platform in Prisma on PostgreSQL',
-          'Synced organiser promo codes with Stripe coupons and promotion codes',
-          'Tracked organiser onboarding through Stripe account webhooks'
-        ]
-      },
-      {
-        id: 'backend',
-        title: 'Building the API',
-        duration: 'Weeks 1–4',
-        technologies: ['NestJS', 'Prisma', 'JWT', 'Google OAuth', 'React Email', 'Swagger'],
-        decisions: [
-          {
-            decision: 'Separate modules per domain',
-            reasoning: 'Events, companies, tickets, payments, comments, and notifications evolve independently'
-          },
-          {
-            decision: 'Build emails with React Email',
-            reasoning: 'Templates are typed components, so emails stay consistent and easy to change'
-          }
-        ],
-        achievements: [
-          'Event search by text, format, theme, date range, and price',
-          'In-app and email notifications, with scheduled reminders before each event',
-          'Rate limiting, Helmet headers, health checks, and Swagger documentation'
-        ]
-      },
-      {
-        id: 'frontend',
-        title: 'Building the interface',
-        duration: 'Weeks 1–4',
-        technologies: ['React', 'TanStack Query', 'Zustand', 'React Hook Form', 'ShadCN', 'Google Maps API'],
-        decisions: [
-          {
-            decision: 'Keep search filters in the URL',
-            reasoning: 'A filtered search can be shared, bookmarked, and restored with the back button'
-          },
-          {
-            decision: 'Build on a shared component system',
-            reasoning: 'ShadCN and Tailwind keep every page consistent across phone, tablet, and desktop'
-          }
-        ],
-        achievements: [
-          'Event pages, an events map, QR-code tickets, and profiles',
-          'Company pages with news, followers, and promo codes',
-          'Organiser tools to create events and manage attendees'
-        ]
-      },
-      {
-        id: 'deployment',
-        title: 'Launch',
-        duration: 'Week 5',
-        technologies: ['Docker', 'Nginx', 'Vercel'],
-        decisions: [
-          {
-            decision: 'Containerise the API with Docker',
-            reasoning: 'The same image runs locally and in production'
-          },
-          {
-            decision: 'Serve the API through Nginx over HTTPS',
-            reasoning: 'Nginx terminates TLS and routes traffic to the NestJS server'
-          }
-        ],
-        achievements: [
-          'Deployed the frontend to Vercel at uevent.mkloz.com',
-          'Ran lint and format checks on every commit with Husky'
-        ]
-      }
-    ]
-  },
-
-  gallery: [
+  developmentJourney: [
     {
-      title: 'UEvent (light)',
-      image: '/project-media/uevent/uevent-light.webp'
+      id: 'planning',
+      title: 'The plan',
+      duration: 'Week 1',
+      technologies: ['System design', 'Database design', 'API design'],
+      decisions: [
+        {
+          decision: 'Stripe Connect',
+          reasoning: 'Without it, UEvent would have to collect the ticket money and pay it out itself.'
+        },
+        {
+          decision: 'A map',
+          reasoning: 'People look for something near them, so every venue is stored with its coordinates.'
+        },
+        { decision: 'Google sign-in', reasoning: 'Nobody has to make up another password to buy a ticket.' }
+      ],
+      achievements: [
+        'The schema: 15 tables for people, organisers, events, tickets, payments and comments',
+        'The plan of the API: NestJS behind Nginx, with PostgreSQL, Redis, S3 and Stripe'
+      ]
     },
     {
-      title: 'Introduction',
-      image: '/project-media/uevent/introduction.webp'
+      id: 'database',
+      title: 'Data and payments',
+      duration: 'Weeks 1 to 2',
+      technologies: ['PostgreSQL', 'Prisma', 'Redis', 'AWS S3', 'Stripe'],
+      decisions: [
+        {
+          decision: 'Stripe has to confirm first',
+          reasoning:
+            "The browser's word isn't enough. The attendee, the ticket and the payment are saved in one transaction, after a signed webhook from Stripe."
+        },
+        {
+          decision: 'Images in S3',
+          reasoning: 'Event posters and logos are uploaded there, and the database keeps only their addresses.'
+        },
+        {
+          decision: 'Sessions in Redis',
+          reasoning:
+            'Refresh tokens expire by themselves. Resetting a password deletes all of them, which signs you out on every device.'
+        }
+      ],
+      achievements: [
+        'Promo codes that are Stripe coupons underneath',
+        'Organisers marked as verified once Stripe lets them take payments'
+      ]
     },
     {
-      title: 'Authentication',
-      image: '/project-media/uevent/auth.webp'
+      id: 'backend',
+      title: 'The API',
+      duration: 'Weeks 1 to 4',
+      technologies: ['NestJS', 'Prisma', 'JWT', 'Google OAuth', 'React Email', 'Swagger'],
+      decisions: [
+        {
+          decision: 'A module for each subject',
+          reasoning: 'Events, companies, tickets, payments, comments and notifications each have their own.'
+        },
+        {
+          decision: 'Emails in React',
+          reasoning: 'All nine of them are React components, written like the rest of the interface.'
+        }
+      ],
+      achievements: [
+        'Event search, including by distance from a point',
+        '72 routes, documented in Swagger',
+        'Rate limiting, Helmet headers and a health check'
+      ]
     },
     {
-      title: '404 Page',
-      image: '/project-media/uevent/404.webp'
+      id: 'frontend',
+      title: 'The interface',
+      duration: 'Weeks 1 to 4',
+      technologies: ['React', 'TanStack Query', 'Zustand', 'React Hook Form', 'shadcn/ui', 'Google Maps API'],
+      decisions: [
+        { decision: 'Filters in the URL', reasoning: 'Reload the page or press back, and the search is still there.' },
+        {
+          decision: 'shadcn/ui and Tailwind',
+          reasoning: 'The same buttons, forms and dialogs are used on every page, on a phone and on a desktop.'
+        }
+      ],
+      achievements: [
+        'Event pages, the map, tickets with QR codes and profiles',
+        'Organiser pages with news, followers and promo codes',
+        'Forms for creating an event, and the list of who is coming'
+      ]
     },
     {
-      title: 'Event Page',
-      image: '/project-media/uevent/event.webp'
-    },
-    {
-      title: 'User Profile',
-      image: '/project-media/uevent/profile.webp'
-    },
-    {
-      title: 'Company Page',
-      image: '/project-media/uevent/company.webp'
-    },
-    {
-      title: 'Database Schema',
-      image: '/project-media/uevent/db-schema.webp'
-    },
-    {
-      title: 'Company News',
-      image: '/project-media/uevent/company-news.webp'
-    },
-    {
-      title: 'Deployment Diagram',
-      image: '/project-media/uevent/deployment-diagram.webp'
-    },
-    {
-      title: 'Interactive Map',
-      image: '/project-media/uevent/map.webp'
-    },
-    {
-      title: 'Use Case Diagram',
-      image: '/project-media/uevent/use-case-diagram.webp'
+      id: 'deployment',
+      title: 'Going live',
+      duration: 'Week 5',
+      technologies: ['Docker', 'Nginx', 'Vercel'],
+      decisions: [
+        {
+          decision: 'Vercel and Docker',
+          reasoning:
+            "The frontend is static files, so it's on Vercel. The API runs in Docker next to PostgreSQL and Redis, with Nginx in front for HTTPS."
+        }
+      ],
+      achievements: ['Live at uevent.mkloz.com', 'Lint and formatting on every commit, with Husky']
     }
   ],
 
-  stats: {
-    linesOfCode: '28.7k',
-    commits: '100+',
-    features: '35+',
-    technologies: '30'
-  },
+  gallery: [
+    { title: 'Home page', image: '/project-media/uevent/uevent-light.webp' },
+    { title: 'Cover', image: '/project-media/uevent/introduction.webp' },
+    { title: 'Sign in', image: '/project-media/uevent/auth.webp' },
+    { title: '404 page', image: '/project-media/uevent/404.webp' },
+    { title: 'An event', image: '/project-media/uevent/event.webp' },
+    { title: 'Profile settings', image: '/project-media/uevent/profile.webp' },
+    { title: 'An organiser', image: '/project-media/uevent/company.webp' },
+    { title: 'Database schema', image: '/project-media/uevent/db-schema.webp' },
+    { title: 'Organiser news', image: '/project-media/uevent/company-news.webp' },
+    { title: 'Deployment diagram', image: '/project-media/uevent/deployment-diagram.webp' },
+    { title: 'Events on the map', image: '/project-media/uevent/map.webp' },
+    { title: 'Use case diagram', image: '/project-media/uevent/use-case-diagram.webp' }
+  ],
   demo: [
     {
       link: 'https://mkloz-portfolio.s3.us-east-1.amazonaws.com/uevent/uevent-desktop-demo.mp4',

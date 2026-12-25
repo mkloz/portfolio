@@ -1,12 +1,14 @@
 import './recordings.css';
 
 import { ArrowUpRight, Play } from 'lucide-react';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 
+import { developPrint } from '@/components/motion/develop-print';
 import { RollText } from '@/components/motion/roll-text';
 import { StepTitle } from '@/components/motion/step-title';
 import { getResponsiveImageSrcSet } from '@/data/project-summaries';
 import type { Demo, Project } from '@/data/projects';
+import { MotionContext } from '@/experience/experience-context';
 
 import { RecordingPlayer } from './recording-player';
 
@@ -20,6 +22,7 @@ interface ProjectDemoSectionProps {
 const deviceOrder = ['desktop', 'laptop', 'tablet', 'mobile'];
 
 export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDemoSectionProps) => {
+  const motion = useContext(MotionContext);
   const [selected, setSelected] = useState<Demo | null>(null);
   const recordings = [...demos].sort((a, b) => deviceOrder.indexOf(a.device) - deviceOrder.indexOf(b.device));
   const single = recordings.length === 1;
@@ -50,20 +53,23 @@ export const ProjectDemoSection = ({ project, demos, fallbackPoster }: ProjectDe
                 data-cursor="Play"
                 aria-haspopup="dialog"
                 onClick={() => setSelected(demo)}>
-                <span className="recording-print">
-                  <img
-                    src={src}
-                    srcSet={getResponsiveImageSrcSet(src)}
-                    sizes={
-                      single
-                        ? '100vw'
-                        : demo.device === 'mobile'
-                          ? '(max-width: 760px) 25vw, 16vw'
-                          : '(max-width: 760px) 100vw, 50vw'
-                    }
-                    loading="lazy"
-                    alt=""
-                  />
+                <span className="board recording-print">
+                  <span className="board-inside" data-glass="shape">
+                    <img
+                      ref={motion ? developPrint : undefined}
+                      src={src}
+                      srcSet={getResponsiveImageSrcSet(src)}
+                      sizes={
+                        single
+                          ? '100vw'
+                          : demo.device === 'mobile'
+                            ? '(max-width: 760px) 25vw, 16vw'
+                            : '(max-width: 760px) 100vw, 50vw'
+                      }
+                      loading="lazy"
+                      alt=""
+                    />
+                  </span>
                 </span>
                 <span className="recording-caption">
                   <span className="sr-only">Play recording, </span>

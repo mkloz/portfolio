@@ -40,7 +40,7 @@ export interface FrameTiming {
   readonly reducedMotion: boolean;
 }
 
-export interface HomeFrame<HandOff> extends FrameTiming {
+export interface HomeFrame extends FrameTiming {
   readonly targetUnits: number;
   readonly scrollUnits: number;
   /** Outer scene time. Focus holds and reduced-motion keys use this clock. */
@@ -54,19 +54,6 @@ export interface HomeFrame<HandOff> extends FrameTiming {
     readonly smoothed: Point;
     readonly on: boolean;
   };
-  readonly handOff: HandOff | null;
   /** The loader still covers the film: intros that play in time wait for it to land. */
   readonly covered?: boolean;
-}
-
-export interface ProjectFrame extends FrameTiming {
-  readonly progress: number;
-  readonly screens: number;
-  readonly direction: -1 | 0 | 1;
-  readonly geometry: StageGeometry;
-  readonly pointer: {
-    readonly stage: Point | null;
-    readonly smoothed: Point;
-  };
-  readonly intro: number;
 }

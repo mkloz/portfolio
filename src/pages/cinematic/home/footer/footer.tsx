@@ -3,29 +3,37 @@ import './footer.css';
 import type { MouseEvent, PointerEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
+import { lookAgain } from '@/components/motion/look-again';
 import { RollText } from '@/components/motion/roll-text';
+import { NegativeSwitch } from '@/components/secrets/negative-switch';
+import { RainButton } from '@/components/secrets/rain-button';
+import { SecretsCounter } from '@/components/secrets/secrets-counter';
+import { StepText } from '@/components/secrets/step-text';
+import { useCopyEmail } from '@/components/secrets/use-copy-email';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/easing';
-import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
+import { HOME_TIMELINE as K, homeExternalTime } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
+import { LOST_PAGE, NAME_PAGE } from '@/lib/secrets';
 
 import { type Chapter, chapterTime } from '../chapters';
-import { content, opacity, style } from '../frame-dom';
+import { opacity, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
+import { FooterClock } from './footer-clock';
+
+/** Where the tables hang and can be taken, where the build’s checks run, and where the paragraph has been read to its full stop. */
+const TABLES_T = homeExternalTime(2.15);
+const BUILD_T = homeExternalTime(6.8);
+const STOP_T = homeExternalTime(12.46);
+
+/** How far the footer's letters shift with the pointer, in the stage's units. */
+const MARK_GIVES = 22;
 
 export type FooterSection = Exclude<Chapter, 'contact'>;
-const COPIED_MS = 1800;
-const clock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/London',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hour12: false
-});
 
 export interface FooterHandle {
-  paint(frame: HomeFrame<unknown>): void;
+  paint(frame: HomeFrame): void;
   /** The email link under "Let's talk", where the contact skip link puts focus. */
   talkLink(): HTMLAnchorElement | null;
 }
@@ -35,46 +43,27 @@ interface FooterProps {
   readonly onSeek: (outerTime: number, section: FooterSection | null) => void;
   /** Keyboard and touch keep the letters behind the photo shown; a mouse simply hovers. */
   readonly onPortraitLock: (locked: boolean) => void;
+  readonly onLeave: () => void;
 }
 
-export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ onSeek, onPortraitLock }, ref) {
+export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ onSeek, onPortraitLock, onLeave }, ref) {
   const root = useRef<HTMLElement>(null);
   const talk = useRef<HTMLAnchorElement>(null);
   const items = useRef<(HTMLElement | null)[]>([]);
   const mark = useRef<HTMLSpanElement>(null);
   const visible = useRef(false);
   const pointerType = useRef('mouse');
-  const timeText = useRef<HTMLSpanElement>(null);
-  const [firstTime] = useState(() => clock.format(new Date()));
-  const [copied, setCopied] = useState(false);
+  const { status, times, run, copy } = useCopyEmail();
+  const copied = status === 'copied';
+  const answer = times > 1 ? 'And again' : 'Copied';
+  const [keyed, setKeyed] = useState(false);
+  // The pointer rests on the address while its word changes.
+  useEffect(lookAgain, [copied, answer]);
   const [locked, setLocked] = useState(false);
-
-  // The clock ticks by writing its own text: as state, each second re-rendered the whole footer and its links.
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (visible.current && timeText.current) content(timeText.current, clock.format(new Date()));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), COPIED_MS);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
 
   const lock = (next: boolean) => {
     setLocked(next);
     onPortraitLock(next);
-  };
-
-  const copyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(footer.email);
-      setCopied(true);
-    } catch {
-      window.location.href = `mailto:${footer.email}`;
-    }
   };
 
   const go = (event: MouseEvent, section: FooterSection) => {
@@ -85,7 +74,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
 
   useImperativeHandle(ref, () => ({
     talkLink: () => talk.current,
-    paint({ t }) {
+    paint({ t, pointer, reducedMotion }) {
       const node = root.current;
       if (!node) return;
       const shown = segmentProgress(t, K.desc[0], K.desc[1]);
@@ -102,7 +91,9 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
       });
       if (mark.current) {
         const up = easeOutCubic(segmentProgress(t, K.wm[0], K.wm[1]));
-        style(mark.current, 'transform', `translateY(${((1 - up) * 104).toFixed(1)}%) scaleX(1.32)`);
+        // The letters stand behind the portrait, and shift against it with the pointer.
+        const x = reducedMotion ? 0 : -pointer.smoothed.x * MARK_GIVES;
+        style(mark.current, 'transform', `translate(${x.toFixed(1)}px,${((1 - up) * 104).toFixed(1)}%) scaleX(1.32)`);
       }
     }
   }));
@@ -113,36 +104,50 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
 
   return (
     <footer id={READING_IDS.footer} ref={root} className="cin-foot">
-      <h2 ref={item(0)} className="cin-foot-talk">
-        <a ref={talk} href={`mailto:${footer.email}`} title={`Email ${footer.email}`} aria-label={footer.heading}>
+      <h2 ref={item(0)} className="cin-foot-talk" data-reach>
+        <a
+          ref={talk}
+          href={`mailto:${footer.email}`}
+          title={`Email ${footer.email}`}
+          aria-label={footer.heading}
+          data-glass="caps">
           <RollText text={footer.heading} hover />
           <i aria-hidden="true">↗</i>
         </a>
       </h2>
       <div ref={item(1)} className="cin-foot-info">
-        <div className="cin-foot-group">
+        <div className="cin-foot-group" data-links>
           <span className="cin-foot-label">Reach me</span>
-          <button
-            type="button"
-            className="cin-foot-mail"
-            data-copied={copied}
-            data-cursor={copied ? 'Copied' : 'Copy'}
-            title="Copy the email address"
-            aria-label={footer.email}
-            onClick={() => void copyEmail()}>
-            <span className="cin-foot-value">
+          <div className="cin-foot-copy">
+            <button
+              type="button"
+              className="cin-foot-mail cin-foot-value"
+              // The pointer says what a press does here, and then that it is done.
+              data-cursor={copied ? answer : 'Copy'}
+              title="Copy the email address"
+              aria-label={`Copy ${footer.email}`}
+              onClick={(event) => {
+                setKeyed(event.detail === 0);
+                void copy();
+              }}>
               <RollText text={footer.email} hover />
+              {/* The block that shows what was copied; a new one for each press. */}
+              {copied && <span key={times} className="copy-sweep" aria-hidden="true" />}
+            </button>
+            {/* Without a pointer there, the page says it itself. */}
+            <span className="cin-foot-copied" data-shown={copied && keyed} aria-hidden="true">
+              <StepText key={run} text={answer} />
             </span>
-            <span className="cin-foot-copied" aria-live="polite">
-              {copied ? 'Copied to the clipboard' : ''}
-            </span>
-          </button>
+          </div>
+          <span className="cin-sr" role="status">
+            {copied ? `${footer.email} copied${times > 1 ? ' again' : ''}` : ''}
+          </span>
           <a className="cin-foot-value" href={footer.phoneHref} aria-label={footer.phone}>
             <RollText text={footer.phone} hover />
           </a>
-          <span className="cin-foot-value">{footer.location}</span>
+          <RainButton city={footer.location} className="cin-foot-value" />
         </div>
-        <div className="cin-foot-group">
+        <div className="cin-foot-group" data-links>
           <span className="cin-foot-label">Elsewhere</span>
           {footer.elsewhere.map(([label, href]) => (
             <a key={href} className="cin-foot-value" href={href} target="_blank" rel="noreferrer" aria-label={label}>
@@ -157,6 +162,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
       <button
         type="button"
         className="cin-foot-reveal"
+        data-glass="drop"
         aria-pressed={locked}
         aria-label={locked ? 'Show the photo again' : 'Show the portrait in letters'}
         onPointerDown={(event: PointerEvent) => {
@@ -170,7 +176,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
           if (locked && pointerType.current === 'mouse') lock(false);
         }}
       />
-      <nav ref={item(2)} className="cin-foot-nav" aria-label="Sections">
+      <nav ref={item(2)} className="cin-foot-nav" aria-label="Sections" data-links>
         <span className="cin-foot-label">On this page</span>
         {footer.navigation.map(([label, section]) => (
           <a
@@ -183,12 +189,24 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer({ on
           </a>
         ))}
       </nav>
-      <div ref={item(3)} className="cin-foot-bottom">
-        <span>{footer.copyright}</span>
+      <div ref={item(3)} className="cin-foot-bottom" data-reach>
+        <NegativeSwitch line={footer.copyright} />
         <ExperienceSwitch className="cin-foot-switch" />
-        <span>
-          Manchester <span ref={timeText}>{firstTime}</span>
-        </span>
+        <FooterClock visible={visible} />
+        <SecretsCounter
+          version="film"
+          onReach={() => onSeek(chapterTime.contact, null)}
+          onLeave={onLeave}
+          places={{
+            name: () => onSeek(chapterTime.top, null),
+            table: () => onSeek(TABLES_T, null),
+            build: () => onSeek(BUILD_T, null),
+            stop: () => onSeek(STOP_T, null),
+            names: NAME_PAGE,
+            turn: LOST_PAGE,
+            idle: () => undefined
+          }}
+        />
       </div>
     </footer>
   );

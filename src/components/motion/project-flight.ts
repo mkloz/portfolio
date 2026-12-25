@@ -5,23 +5,28 @@ import { clamp, easeInOutCubic, lerp } from '@/lib/cinematic/easing';
 import { projectHeading, waitForProject } from '@/lib/project-hero';
 
 /**
- * Opening a project in the animated version. The picture that was clicked grows until it fills the window, the page
- * is put in place behind it, and the picture is drawn up off the page like a blind while the project's name travels
- * from where it was read to the page's heading. The reel and the next-project link at the end of a page open the
- * same way. Everything that moves is a transform or an opacity, so the page can mount in the meantime.
+ * Opening a project in the animated version. The film goes dark round the picture that was clicked, which is picked up
+ * and put down again as the picture of the page, while the project's name travels from where it was read to the page's
+ * heading. The reel, the strips and the next-project link at the end of a page open the same way. Everything that
+ * moves is a transform or an opacity, so the page can mount in the meantime.
  */
 
-const GROW_MS = 620;
-/** The black behind the picture is opaque by now, so the page can change under it. */
-const COVERED_MS = 260;
-const REVEAL_MS = 680;
+/** The black round the picture is opaque by now, so the page can change under it. */
+const COVERED_MS = 240;
+/** The picture is picked up: this much larger, over this long. */
+const LIFT = 1.035;
+const LIFT_MS = 320;
+const LAND_MS = 820;
 /** After this the page's own loader shows instead. */
 const PAGE_WAIT_MS = 2500;
+/** The page's picture is on its way at least as long as this before the flight lands without waiting for it. */
+const PICTURE_WAIT_MS = 600;
+const BOARD_MS = 420;
 const STEPS = 30;
-/** The picture gives way more slowly than its frame, so it seems to be drawn up from behind the page. */
-const DRAG = 0.6;
-/** How far the page rises into place as the picture leaves it, in pixels. */
-const RISE = 64;
+/** What stands round the picture on the page rises into place, in pixels, one part after another, in ms. */
+const PARTS = '#hero header, .project-tagline, .project-description, .project-links, .project-facts';
+const RISE = 36;
+const RISE_GAP_MS = 55;
 const EASE = 'cubic-bezier(0.76, 0, 0.24, 1)';
 
 interface Box {
@@ -31,18 +36,22 @@ interface Box {
   readonly height: number;
 }
 
-export interface FlightPicture {
+interface FlightPicture {
   /** The flight starts from the box of this element. */
   readonly frame: Element;
   /** The picture shown there; the project's cover fades in over the frame when it holds something else. */
   readonly image?: HTMLImageElement | null;
   /** Which part `object-fit: cover` keeps, 0 to 1 across and down. */
   readonly focus?: readonly [number, number];
+  /** How much closer the picture is drawn there than its frame needs. */
+  readonly zoom?: number;
+  /** What the page lays over the picture, as a CSS background; it clears as the picture is picked up. */
+  readonly veil?: string;
 }
 
 export interface Flight {
   readonly project: ProjectSummary;
-  /** Where to start from; without one, the project's cover opens from the middle of the window. */
+  /** Where to start from; without one, a small print of the project's cover appears in the middle of the window. */
   readonly picture?: FlightPicture | null;
   /** The project's name as it stands on the page. */
   readonly name?: HTMLElement | null;
@@ -52,6 +61,22 @@ export interface Flight {
 let flying = false;
 /** While a project opens, its page leaves the heading to the name on its way there. */
 export const isFlying = () => flying;
+
+/** What the page being opened starts once the picture begins to give way to it. */
+const waiting = new Set<() => void>();
+export function whenRevealed(run: () => void) {
+  if (!flying) {
+    run();
+    return () => undefined;
+  }
+  waiting.add(run);
+  return () => void waiting.delete(run);
+}
+const reveal = () => {
+  const ready = [...waiting];
+  waiting.clear();
+  for (const run of ready) run();
+};
 
 const onScreen = (box: Box) =>
   box.width > 8 &&
@@ -79,29 +104,51 @@ const element = (className: string, parent?: HTMLElement) => {
   return node;
 };
 
-/** Where the frame and the picture in it stand at each step of the growth, as keyframes. */
-function growth(from: Box, width: number, height: number, ratio: number, focus: readonly [number, number]) {
-  const full = Math.max(width, height * ratio);
+interface Crop {
+  readonly focus: readonly [number, number];
+  readonly zoom: number;
+}
+/** Where the frame, laid out at the end of its way, and the picture in it stand at each step, as keyframes. */
+function travel(from: Box, to: Box, ratio: number, crop: Crop, landed: Crop) {
+  const full = Math.max(to.width, to.height * ratio);
   const frame: Keyframe[] = [];
   const picture: Keyframe[] = [];
   for (let i = 0; i <= STEPS; i++) {
     const p = i / STEPS;
-    // The sides open a little ahead of the top and bottom.
-    const across = easeInOutCubic(clamp(p * 1.12));
-    const down = easeInOutCubic(clamp(p * 1.12 - 0.12));
-    const w = lerp(from.width, width, across);
-    const h = lerp(from.height, height, down);
-    const sx = w / width;
-    const sy = h / height;
-    const cover = Math.max(w, h * ratio);
+    // The sides go a little ahead of the top and bottom.
+    const across = easeInOutCubic(clamp(p * 1.1));
+    const down = easeInOutCubic(clamp(p * 1.1 - 0.1));
+    const width = lerp(from.width, to.width, across);
+    const height = lerp(from.height, to.height, down);
+    const [sx, sy] = [width / to.width, height / to.height];
+    const closer = lerp(crop.zoom, landed.zoom, across);
+    const cover = Math.max(width, height * ratio) * closer;
+    const [x, y] = [
+      (width - cover) * lerp(crop.focus[0], landed.focus[0], across),
+      (height - cover / ratio) * lerp(crop.focus[1], landed.focus[1], down)
+    ];
     frame.push({
-      transform: `translate(${lerp(from.left, 0, across)}px, ${lerp(from.top, 0, down)}px) scale(${sx}, ${sy})`
+      transform: `translate(${lerp(from.left, to.left, across)}px, ${lerp(from.top, to.top, down)}px) scale(${sx}, ${sy})`
     });
     picture.push({
-      transform: `translate(${((w - cover) * focus[0]) / sx}px, ${((h - cover / ratio) * focus[1]) / sy}px) scale(${cover / full / sx}, ${cover / full / sy})`
+      transform: `translate(${x / sx}px, ${y / sy}px) scale(${cover / full / sx}, ${cover / full / sy})`
     });
   }
-  return { frame, picture };
+  return { frame, picture, full };
+}
+/** The page shows its picture from the top, as wide as its frame. */
+const LANDED: Crop = { focus: [0.5, 0], zoom: 1 };
+
+/** The picture of the page that has opened, once it can be drawn or has taken too long. */
+async function pageCover(slug: string) {
+  const cover = document.querySelector<HTMLElement>(`#hero[data-project="${slug}"] .project-cover`);
+  const image = cover?.querySelector('img');
+  if (!cover || !image) return null;
+  await Promise.race([
+    image.decode().catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, PICTURE_WAIT_MS))
+  ]);
+  return cover;
 }
 
 export async function flyToProject({ project, picture, name, navigate }: Flight) {
@@ -110,113 +157,130 @@ export async function flyToProject({ project, picture, name, navigate }: Flight)
   const { slug, title } = project;
   const root = document.documentElement;
   root.dataset.viewTransition = 'route';
-  const width = root.clientWidth;
-  const height = innerHeight;
+  const [width, height] = [root.clientWidth, innerHeight];
   const layer = element('flight');
   layer.setAttribute('aria-hidden', 'true');
   const ground = element('flight-ground', layer);
-  const frame = element('flight-frame', layer);
+  const lift = element('flight-lift', layer);
+  const frame = element('flight-frame', lift);
   const image = new Image();
   image.alt = '';
   const known = picture?.image?.naturalWidth ? picture.image : null;
   image.src = known ? known.currentSrc || known.src : getProjectCover(project);
   frame.append(image);
-  const shade = element('flight-shade', frame);
 
   const box = picture?.frame.getBoundingClientRect();
   const start = box && onScreen(box) ? box : null;
-  // Without a picture to start from, a small print opens in the middle of the window.
   const from: Box = start ?? { left: width * 0.34, top: height * 0.32, width: width * 0.32, height: height * 0.36 };
   const ratio = known ? known.naturalWidth / known.naturalHeight : 16 / 9;
-  const cover = Math.max(width, height * ratio);
-  Object.assign(image.style, {
-    width: `${cover}px`,
-    height: `${cover / ratio}px`,
-    objectFit: 'cover',
-    objectPosition: 'top'
-  });
+  const crop: Crop = { focus: picture?.focus ?? LANDED.focus, zoom: picture?.zoom ?? 1 };
+  /** Lay the frame and the picture in it out for a place, and give the way there from where they started. */
+  const layOut = (to: Box) => {
+    const way = travel(from, to, ratio, crop, LANDED);
+    Object.assign(frame.style, { width: `${to.width}px`, height: `${to.height}px` });
+    Object.assign(image.style, { width: `${way.full}px`, height: `${way.full / ratio}px` });
+    return way;
+  };
 
-  const label = element('flight-name project-hero-type', layer);
+  const label = element('flight-name', layer);
   label.textContent = title;
   document.body.append(layer);
 
   const nameBox = name ? textBox(name) : null;
   const natural = label.getBoundingClientRect();
-  const nameFrom = nameBox && {
-    x: nameBox.left,
-    y: nameBox.top + nameBox.height / 2 - (natural.height * nameBox.width) / natural.width / 2,
-    scale: nameBox.width / natural.width
-  };
-  const nameStart = nameFrom && `translate(${nameFrom.x}px, ${nameFrom.y}px) scale(${nameFrom.scale})`;
+  const nameStart =
+    nameBox &&
+    `translate(${nameBox.left}px, ${nameBox.top + nameBox.height / 2 - (natural.height * nameBox.width) / natural.width / 2}px) scale(${nameBox.width / natural.width})`;
   if (nameStart) label.style.transform = nameStart;
   else label.style.opacity = '0';
   const hidden = nameBox && name ? name.style.opacity : null;
   if (hidden !== null && name) name.style.opacity = '0';
 
-  const steps = growth(from, width, height, ratio, picture?.focus ?? [0.5, 0]);
-  const grow = { duration: GROW_MS, fill: 'both' } as const;
-  ground.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVERED_MS, easing: 'ease-out', fill: 'both' });
-  if (!start || !known) {
-    frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out', fill: 'both' });
+  const both = { fill: 'both' } as const;
+  const waits = layOut(from);
+  Object.assign(frame.style, waits.frame[0]);
+  Object.assign(image.style, waits.picture[0]);
+  ground.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVERED_MS, easing: 'ease-out', ...both });
+  if (!start || !known) frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out', ...both });
+  lift.style.transformOrigin = `${from.left + from.width / 2}px ${from.top + from.height / 2}px`;
+  const lifted = lift.animate([{ scale: 1 }, { scale: LIFT }], { duration: LIFT_MS, easing: 'ease-out', ...both });
+  if (picture?.veil) {
+    const veil = element('flight-veil', frame);
+    veil.style.background = picture.veil;
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LIFT_MS, easing: 'ease-in-out', ...both });
   }
-  image.animate(steps.picture, grow);
-  // The reel shows its pictures in grey until they are pointed at and lift off as cloth, in colour.
-  const inColour = picture?.frame.classList.contains('is-sheet');
-  if (known && !inColour && Number(getComputedStyle(known).opacity) < 0.5) {
-    image.animate([{ filter: 'grayscale(1)' }, { filter: 'grayscale(0)' }], { duration: 360, easing: 'ease-out' });
-  }
-  // White on a bright screenshot would be lost, so the picture dims a little as it grows under the name.
-  shade.animate([{ opacity: 0 }, { opacity: 0.38 }], { duration: GROW_MS, fill: 'both' });
-  const grown = frame.animate(steps.frame, grow).finished;
+  // A picture that has not finished developing does so on its way, and one of the reel's gets the rest of its colour.
+  const look = known ? getComputedStyle(known).filter : 'none';
+  if (look !== 'none') image.animate([{ filter: look }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });
+  const missing = known ? 1 - Number(getComputedStyle(known).opacity) : 0;
+  if (missing > 0.02)
+    image.animate([{ filter: `grayscale(${missing.toFixed(2)})` }, { filter: 'grayscale(0)' }], {
+      duration: 360,
+      easing: 'ease-out'
+    });
 
-  const settle = () => {
-    layer.remove();
-    flying = false;
-    if (root.dataset.viewTransition === 'route') delete root.dataset.viewTransition;
-    if (hidden !== null && name) name.style.opacity = hidden;
-  };
-
+  let cover: HTMLElement | null = null;
   try {
     await new Promise((resolve) => setTimeout(resolve, COVERED_MS));
     navigate();
-    await Promise.all([grown, waitForProject(slug, PAGE_WAIT_MS)]);
+    await Promise.all([lifted.finished, waitForProject(slug, PAGE_WAIT_MS)]);
     const heading = projectHeading(slug);
-    if (!heading) {
+    cover = await pageCover(slug);
+    if (!heading || !cover) {
       // Gone back meanwhile, or the page is still on its way: uncover whatever is there.
-      await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'both' }).finished;
+      await layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, ...both }).finished;
       return;
     }
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    // Let the page be laid out and drawn once behind the picture before anything moves over it.
+    // Let the page be laid out and drawn once behind the black before anything moves over it.
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const way = layOut((cover.querySelector('.board-inside') ?? cover).getBoundingClientRect());
     const target = heading.getBoundingClientRect();
-    const reveal = { duration: REVEAL_MS, easing: EASE, fill: 'both' } as const;
-    ground.remove();
+    const size = parseFloat(getComputedStyle(heading).fontSize) / parseFloat(getComputedStyle(label).fontSize);
+    const land = { duration: LAND_MS, ...both } as const;
     heading.style.opacity = '0';
-    frame.animate([{ transform: 'none' }, { transform: `translateY(${-height}px)` }], reveal);
-    const last = steps.picture[steps.picture.length - 1].transform as string;
-    image.animate([{ transform: last }, { transform: `translateY(${height * DRAG}px) ${last}` }], reveal);
-    shade.animate([{ opacity: 0.38 }, { opacity: 0.75 }], reveal);
-    heading
-      .closest('#hero')
-      ?.firstElementChild?.animate([{ transform: `translateY(${RISE}px)` }, { transform: 'none' }], {
-        duration: REVEAL_MS,
-        easing: EASE
-      });
-    const place = `translate(${target.left}px, ${target.top}px)`;
+    cover.style.visibility = 'hidden';
+    reveal();
+    ground.animate([{ opacity: 1 }, { opacity: 0 }], { ...land, easing: 'ease-in-out' });
+    document.querySelectorAll(PARTS).forEach((part, i) =>
+      part.animate(
+        [
+          { opacity: 0, transform: `translateY(${RISE}px)` },
+          { opacity: 1, transform: 'none' }
+        ],
+        { duration: LAND_MS * 0.6, delay: LAND_MS * 0.55 + i * RISE_GAP_MS, easing: 'ease-out', fill: 'backwards' }
+      )
+    );
+    frame.animate(way.frame, land);
+    frame.animate([{ borderRadius: '0px' }, { borderRadius: '9px' }], land);
+    lift.animate([{ scale: LIFT }, { scale: 1 }], { ...land, easing: EASE });
+    image.animate(way.picture, land);
+    const place = `translate(${target.left}px, ${target.top}px) scale(${size})`;
     if (!nameStart) label.style.opacity = '';
     await label.animate(
       nameStart
-        ? [{ transform: nameStart }, { transform: `${place} scale(1)` }]
+        ? [{ transform: nameStart }, { transform: place }]
         : [
-            { opacity: 0, transform: `${place} translateY(${RISE}px)` },
+            { opacity: 0, transform: `translateY(${RISE}px) ${place}` },
             { opacity: 1, transform: place }
           ],
-      reveal
+      { ...land, easing: EASE }
     ).finished;
   } finally {
     const heading = projectHeading(slug);
     if (heading) heading.style.opacity = '';
-    settle();
+    if (cover) {
+      cover.style.visibility = '';
+      // The picture is there; the board it lies in closes round it.
+      cover.animate([{ backgroundColor: 'transparent', boxShadow: '0 0 0 transparent' }, {}], {
+        duration: BOARD_MS,
+        easing: 'ease-out'
+      });
+    }
+    layer.remove();
+    flying = false;
+    reveal();
+    if (root.dataset.viewTransition === 'route') delete root.dataset.viewTransition;
+    if (hidden !== null && name) name.style.opacity = hidden;
   }
 }

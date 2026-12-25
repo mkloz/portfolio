@@ -82,9 +82,11 @@ for (const [path, section] of [
     const image = (name: string) => panel.locator(`[role="tabpanel"] img[src*="system-${name}"]`).first();
     const loaded = (name: string) => image(name).evaluate((img: HTMLImageElement) => img.naturalWidth > 0);
     try {
-      await pending;
       await expect.poll(() => loaded('frontend')).toBe(true);
+      // On a phone a picture is fetched when its tab is opened.
+      await expect(image('database')).toHaveCount(0);
       await panel.getByRole('tab', { name: 'Database' }).click();
+      await pending;
       await expect(panel.getByRole('heading', { name: 'Database' })).toBeVisible();
       await expect(image('frontend')).toHaveCSS('opacity', '1');
       await panel.getByRole('tab', { name: 'Backend' }).click();
@@ -92,7 +94,6 @@ for (const [path, section] of [
     } finally {
       release();
     }
-    await expect.poll(() => loaded('database')).toBe(true);
     await expect(image('backend')).toHaveCSS('opacity', '1');
     await panel.getByRole('tab', { name: 'Database' }).click();
     await expect(image('database')).toHaveCSS('opacity', '1');
@@ -112,7 +113,7 @@ test('recordings load on request and return focus after switching devices', asyn
   expect(requests).toHaveLength(0);
   await start.press('Enter');
   const player = page.getByRole('dialog', { name: /UEvent screen recordings/i });
-  await expect(player.getByRole('alert')).toContainText('Recording unavailable');
+  await expect(player.getByRole('alert')).toContainText("The recording didn't load");
   expect(requests.at(-1)).toContain('uevent-tablet-demo.mp4');
   await player.getByRole('button', { name: /^Mobile$/i }).click();
   await expect.poll(() => requests.at(-1)).toContain('uevent-mobile-demo.mp4');
@@ -132,12 +133,12 @@ test('the screenshot wall follows the hero and returns to the same tile on Back'
   await page.goto('/projects/uevent#gallery');
   const gallery = page.locator('#hero + #gallery');
   const tile = gallery.locator('.gallery-tile').first();
-  await expect(tile).toHaveAccessibleName(/UEvent/);
+  await expect(tile).toHaveAccessibleName(/Home page/);
   await expect(gallery.locator('.gallery-grid')).toHaveCSS('grid-template-columns', /^\S+ \S+$/);
   await tile.click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('img', { name: 'Introduction' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Cover', exact: true })).toBeVisible();
   await page.goBack();
   await expect(tile).toBeFocused();
   await expect(page).toHaveURL(/uevent#gallery$/);
@@ -149,19 +150,35 @@ test('the gallery keeps the selection and zoom in sync with the active filter', 
   await page.goto('/projects/uevent');
   const gallery = page.locator('#gallery');
   await gallery.getByRole('button', { name: /^Diagrams/ }).click();
-  const first = gallery.getByRole('button', { name: /Database Schema/ });
+  const first = gallery.getByRole('button', { name: /Database schema/ });
   await first.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Image gallery' });
   await expect(dialog.getByRole('group', { name: 'Gallery thumbnails' }).getByRole('button')).toHaveCount(3);
   await dialog.getByRole('button', { name: 'Zoom in' }).click();
   await expect(dialog.getByRole('button', { name: /Reset zoom/ })).toContainText('150%');
   await page.keyboard.press('ArrowLeft');
-  await expect(dialog.getByRole('img', { name: 'Use Case Diagram' })).toBeVisible();
+  await expect(dialog.getByRole('img', { name: 'Use case diagram' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: /Reset zoom/ })).toContainText('100%');
-  await expect(dialog.getByRole('button', { name: 'View Use Case Diagram' })).toHaveAttribute('aria-current', 'true');
+  await expect(dialog.getByRole('button', { name: 'View Use case diagram' })).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Escape');
   await expect(first).toBeFocused();
   await expect(gallery.getByRole('button', { name: /^Diagrams/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the next picture comes at a click of the arrow, and the viewer stays where it is', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/projects/uevent');
+  await page.locator('.gallery-tile').nth(6).click();
+  const dialog = page.getByRole('dialog', { name: 'Image gallery' });
+  const next = dialog.getByRole('button', { name: 'Next image' });
+  const place = await next.boundingBox();
+  for (const picture of ['Database schema', 'Organiser news']) {
+    // Where the arrow was, not where it may have gone.
+    await page.mouse.click((place?.x ?? 0) + 20, (place?.y ?? 0) + 20);
+    await expect(dialog.getByRole('button', { name: `View ${picture}` })).toHaveAttribute('aria-current', 'true');
+    await page.waitForTimeout(700);
+    expect(await dialog.evaluate((viewer) => viewer.scrollLeft)).toBe(0);
+  }
 });
 
 test('project footer supports the next case study, top and work index', async ({ page }) => {
@@ -177,5 +194,31 @@ test('project footer supports the next case study, top and work index', async ({
   await page.getByRole('link', { name: 'All projects' }).click();
   await expect(page.locator('#projects')).toBeInViewport();
   // The projects open on the one just read.
-  await expect(page.getByRole('link', { name: 'View case study for Citywheels' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View project, Citywheels' })).toBeVisible();
+});
+
+test('the footer counts what has been found and says how to find the rest', async ({ page }) => {
+  await page.goto('/');
+  const footer = page.locator('footer');
+  await footer.getByRole('button', { name: /things to find/ }).click();
+  await expect(footer.getByText('Press the © at the foot of the page.')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const negative = footer.getByRole('button', { name: /negative/i });
+  await negative.click();
+  await expect(page.locator('html')).toHaveAttribute('data-negative', '');
+  await expect(footer.getByRole('button', { name: /^1 of \d found$/ })).toBeVisible();
+  await negative.click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-negative');
+});
+
+test('printed, any page is a CV on one sheet, A4 or Letter', async ({ page }) => {
+  await page.goto('/projects/usof');
+  await expect(page.getByRole('heading', { level: 1, name: 'Usof' })).toBeVisible();
+  // The sheet is fetched once the page has settled.
+  for (const format of ['A4', 'Letter']) {
+    await expect
+      .poll(async () => (await page.pdf({ format })).toString('latin1').match(/\/Type \/Page\b(?!s)/g)?.length)
+      .toBe(1);
+  }
 });

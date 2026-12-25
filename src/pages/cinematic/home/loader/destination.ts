@@ -10,7 +10,7 @@ import {
 } from '@/lib/cinematic/timeline';
 import type { StageGeometry } from '@/lib/cinematic/types';
 
-export type LoaderDestinationKind = 'hero' | 'process' | 'reel' | 'skills' | 'footer' | 'findafew';
+type LoaderDestinationKind = 'hero' | 'process' | 'reel' | 'skills' | 'footer' | 'findafew';
 
 export interface LoaderRect {
   readonly x: number;
@@ -90,7 +90,7 @@ const SKILLS_REST = 15.3;
 /**
  * A reload in the middle of the bridge from the projects to the skills lands on a section on either side of it
  * rather than on half a transition: back on the last project while the drop falls and the projects pass, on the
- * skills once the title card has opened. A reload while the footer portrait turns into the photo lands once it has,
+ * skills once the full stop is on its way. A reload while the footer portrait turns into the photo lands once it has,
  * as the loader's last picture is that photo. Any other place is kept.
  */
 export function restingHomeScroll(scrollTop: number): number {
@@ -98,15 +98,9 @@ export function restingHomeScroll(scrollTop: number): number {
   if (t > HOME_TIMELINE.gather[1] && t < HOME_TIMELINE.toPhoto[1]) {
     return Math.round(homeSceneToScroll(homeExternalTime(HOME_TIMELINE.toPhoto[1])) * HOME_SCROLL_UNIT);
   }
-  if (t <= HOME_TIMELINE.dropGather[0] || t >= HOME_TIMELINE.bridgeClose[1]) return scrollTop;
-  const rest = t < HOME_TIMELINE.bridgeGrow[0] ? homeExternalTime(HOME_TIMELINE.dropGather[0]) : SKILLS_REST;
+  if (t <= HOME_TIMELINE.dropGather[0] || t >= HOME_TIMELINE.wordBack[0]) return scrollTop;
+  const rest = t < HOME_TIMELINE.bridgeWord[0] ? homeExternalTime(HOME_TIMELINE.dropGather[0]) : SKILLS_REST;
   return Math.round(homeSceneToScroll(rest) * HOME_SCROLL_UNIT);
-}
-
-/** Read only after the scene has committed, never in a scheduled paint. */
-export function loaderRectOf(element: Element, radius = 0): LoaderRect {
-  const { left, top, width, height } = element.getBoundingClientRect();
-  return { x: left + width / 2, y: top + height / 2, width, height, radius };
 }
 
 /** The focus row is the measurable image closest to the client viewport center. */

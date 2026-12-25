@@ -4,6 +4,268 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 24 Dec 2026 (nearly midnight): The portrait in letters, a CV on paper, thinner edges, Back
+
+Asked for, on screenshots: the portrait in letters, "improve the look"; "polish the print version to look like cv and on single page"; on the frames and keys of a project's page, "like the frame but not the lift off effect(it is too big)"; on its facts, "maybe se should remove titles and leave only the labels"; "bubble too tight in the bottom"; "there is no "go back button" on the project page"; "sometimes I can see even the noncinematic loader during navigation on the cinematic page"; and "when person types the name - wrap typed letters into the bubble".
+
+| Decision | Reason | Source |
+|---|---|---|
+| The portrait is set in running lines of the skills' names, and the letters carry the photo's own tones, over a faint copy of the photo (`portrait-letters.ts`, `portrait-art.ts`). A letter that lands takes its own piece of the finished picture. | One tone to a letter was too coarse for a face, and narrow letters in a square grid read as stripes. | User report, my tests |
+| The glass on it is close to the figure, bends only at its rim, hardly tints it, and goes on below the window. | It bent the letters of half the face, and ended in a flat edge above the foot of the page. | User report |
+| Printed, any page is a CV on one sheet of A4 or Letter, laid out as his résumé is: a centred head, then summary, skills, projects and education, each under a rule. A project has its name, what it is and its address in one line, two or three points and its technologies (`src/data/cv.ts`). The page's margin is 0 and the sheet has its own, so the browser prints no date or address. The file is named "Mykhailo Kloz CV". The list of finds says so. | It ran onto a second page and had the browser's lines round it. "Layout should be closer to this one", with the résumé attached. | User request |
+| The points are the facts of the projects' own pages. The résumé's measurements (frames a second, load times, percentages) are not taken over, and neither is its job outside software. His degree is. | Nothing here can confirm the measurements. | Résumé, standing rules |
+| Keys and boards stand 2 to 3 px off the page instead of 4 to 9, with a smaller shadow. The build's two buttons too. | "It is too big." | User request |
+| In the animated version a project's facts are only the values: Full-stack, 2025, Completed, 28.7k lines of code. The names stay for screen readers. The simple version keeps its table. | They say what they are. | User request |
+| Where a mark beside a word stands counts in the key of its outline, how far a word stands under the middle of its line is read from the face, and outlines are traced from a finer drawing. | The arrow beside the next project's name moves on hover, and the outline kept from before that lay 8 px too high. | Found with numbers |
+| A project's page has Back at the left of its header. It goes back in the history, and from a page opened by its address to the projects. | There was only the browser's own. | User request |
+| The simple version's loader never shows in the animated one: a page is fetched before the way to it opens, and until then it is black. The finds that are on other pages open like any other link, and Back from there comes back to the same place in the film. | They loaded the whole site again, with the simple version's intro. | User report |
+| The simple version's intro plays once in a tab, not on every load. On a touch screen a Skills tab's picture is fetched when the tab is opened; with a mouse, which opens tabs in passing, they are still fetched as the panel comes near. | On a phone the intro stood between the visitor and the name each time, and five pictures came for one tab. | My suggestion, user request |
+| The covers in the galleries say the project's own tagline in place of a paragraph. | "Comprehensive", "robust" and "state-of-the-art" were still drawn into them. | My suggestion, user request |
+| The two links from the pipeline to the app's window are drawn under it and go on a little way behind (`ShipBehind`). | They ended on the window, as its edge stands at a slant and sways. | User report |
+| From the projects to the paragraph: the last project's picture beads up into a drop with the picture still in it, and falls. Where it lands, the pictures of all the projects splash out of it, up and down into the two strips, clear at first and printed in dots as they arrive. The words come with the rings, the middle ones first. The white drop, the spinning plus and the strips' fade are gone, and the splash comes some 250 px sooner. | "Improve the animation between the projects and next section": for over 1,000 px there was a small white shape on an empty screen, and the strips came from nowhere. | User request, my design |
+| The idle screen comes after 10 seconds, not 20. | User request | User request |
+| Letters of the name typed one after another are in one drop, which flows on over each next one, across the space too, and lets go 4 s after the last (`typed-glass.ts`). K and then L is taken for the last name. | "Wrap typed letters into the bubble." | User request |
+
+## 24 Dec 2026 (after that): Glass in the shape of the thing, the idle screen, the build in the side menu, links to every find
+
+Asked for: "make my portrait wrap into buble as well. aslo slow down the wraping animation a bit and apply the same non rectengular wrap where it fits"; on the screen after 20 seconds without a mouse, "I dont like the colors and how it looks"; "fix the progressbar overlap with the navigation pannel(maybe make it part of it, but expandable)"; and "work on the hints so it was lituraly a direct link to the thing. with highlight if needed".
+
+| Decision | Reason | Source |
+|---|---|---|
+| The glass can take any outline. The thing is drawn small, everything within some room of it is the glass, its inner corners are filled as a drop would fill them, and the line round that is traced (`glass/outline.ts`). Any two outlines have the same number of points, so one flows into the other. | A box round a portrait or a word in capitals is not its shape. | User request, my design |
+| The footer's portrait has it round its silhouette. So do each letter of the hero's name, the parts of the build, a project's name, the next project's name with its arrow, and "Let's talk". Small links and buttons keep the pill. | At 16 px a traced outline looks like a ragged pill. | User request, my tests |
+| The glass closes round a thing from where the pointer is, and more slowly than before. | "Slow down the wrapping animation a bit." | User request |
+| The idle screen has no colours of its own. The page dims, and the two letters drift over it as clear glass that lights and bends the page inside them. In a corner, the easter egg of the old DVD logo, white rings go out from it. | The project colours were laid over a page they had nothing to do with. | User request, my design |
+| The glass there is moved by hand in each frame. | Chrome drops a backdrop filter while the browser itself animates the element's or its parent's transform. | Found in a test page |
+| The build's ruler is gone. Its five parts open out in the side menu under "The build" while the build is on, and close after it. The names can be pressed, the marks beside them dragged, and the percentage stands left of the names (`chapter-parts.tsx`). | It stood on the same edge as the side menu, and the percentage was cut off. | User request |
+| Every line in the list of finds is a link to its thing, found or not. The links have addresses (`/#find-table`), so they open in a new tab or from outside too. The address is an ordinary one again once the page is there. | "Literally a direct link to the thing." Found lines went nowhere before. | User request |
+| On arrival everything but the thing goes dark for 1.7 s. The words stand beside a line of text and under anything larger. | "With highlight if needed." The ring alone was easy to miss, and its words lay on the letters of the name. | User request, my design |
+| What is still to find is white, and what was found is grey. | Both looked the same. | User screenshot |
+| "Close" takes the keyboard's focus only when the list was opened with the keyboard, and its outline is thinner and round. | A thick square stood round it after a click. | User screenshot |
+
+Not done: the glass on the portrait in the simple version, where the portrait is cut and not wrapped.
+
+## 24 Dec 2026 (last thing at night): Glass on everything, a way to every find, better tables
+
+Asked for: the liquid glass "extend it to wherever is posible"; the list of easter eggs should "show a direct path to finding them if needed"; the Manchester time "should work just as other manchester rain buttons"; micro-interactions and polish; and, on a screenshot of the map of tables, "those cards can be better looking, especialy on bg"; on the footer's email, "Fix "copied"".
+
+| Decision | Reason | Source |
+|---|---|---|
+| The glass lies on things that are turned in space: it takes their four corners (`glass/quad.ts`), and its map, outline and rim are drawn from those. Keys, routes and tables of the stack, the reel's neighbouring pictures and a project's cover give it their shape. A key that the routes' board partly covers keeps the drop, as the glass would lie over the board. | Until now only what was flat had a shape, and the rest a drop. | User request, my design |
+| It also goes round each letter of the hero's name, each word of the paragraph, its full stop, a project's name, the next project's name, and the tools as they run by. White letters have it round them, never over them. | Over white on black the bend squared the O. | My tests |
+| The pointer goes into an open dialog and comes back out (`Cursor.stand`), so the gallery and the recordings have it too. Over a playing recording it goes away after 1.6 s at rest. | They were the only place with the system pointer. | User request |
+| What of the glass would be over the left or the top edge of the window is cut off. | On a dense screen Chrome shows the page mirrored in a backdrop filter that begins outside the window. It did so before, too, on any picture scrolled half out. | Found in a test page |
+| A clue is pressed and shows its thing: the film or the page goes there, a dot flies from the list to it and rings, with two or three words beside it (`secrets/lead.ts`; things carry `data-secret`). On another page the dot comes down from the top. Leaving the mouse alone counts down in its line, and the console's line says which key opens it. | "Direct path": before, some lines went somewhere and some did nothing. | User request, my design |
+| The footer's clock is a `RainButton`. | It says Manchester, and the others that do make it rain. | User request |
+| The small tables are the read ones made small: header, name, number of fields, a field and a type in each row, round corners, light on the upper edge. The names and numbers are the schema's own (`table-headers.ts`). In the dark the farthest is drawn first, they are less out of focus, lighter as they face the light, and near the pointer they turn to it and lighten. The simple version's data board is a new still of them. | They were grey rectangles with a bar, and blurred in the background. | User request, my design |
+| "Copied" takes the place of the pointer's "Copy". In the page the word appears only for the keyboard, clear of any glass. | It stood under the glass and was dimmed with the rest of the list. | User report |
+
+Not done: a glass on tables while they fly to the map (their places change every frame and nothing there can be pressed), and one round the footer portrait, which is larger than the glass takes.
+
+## 24 Dec 2026 (late evening): The skills' word, and the simple version as it was
+
+Asked for: "text is too technical and specific. also lets put huge "skills" text behind the skills section as bg. and also lets change the transition from previus section to skills"; then "as for the non cinematic version I like the previus design, but the "build" visuals of the current one".
+
+| Decision | Reason | Source |
+|---|---|---|
+| The paragraph after the projects says that the screens are only the part one sees, and leads to the skills. It names no project, no tool and no number. | "Too technical and specific." | User request |
+| Its full stop makes the transition. It jumps off the sentence, comes down where the next word begins, and is thrown on by each letter of "SKILLS" as that shoots up under it, to stand at the end as the word's own full stop (`skills-word.ts`). It replaces the white card that opened and shut. | "Change the transition." The full stop was already the thing on that screen that can be kicked. | User request, my design |
+| The word stands in the middle, with capitals 320 high on a stage of 900. It was as wide as the window at first: "too big". It goes dark as the ribbons come over it, stays behind them, shifts a little with the pointer, and sinks through its floor as they fall. | "Huge skills text behind the skills section as bg." One word is the title and the background, so nothing is said twice. | User request, my design |
+| The strips of pictures move apart, up and down, and the words of the paragraph go one after another from the full stop, instead of all fading. | They make room for the word. | My design |
+| The simple version is again the one of 4ea2d83: rows between thin lines, a white block and a bar for the chosen one, square frames, dotted guides, the frame round the portrait, no dust. In "The build" the drawings stay the boards of the film, in the old frame. | "I like the previous design, but the build visuals of the current one." It replaces keys, boards and rounded corners there, and with them this evening's corners of the projects. | User request |
+| A project's page is shared, so its two looks are told apart by `html[data-version='motion']`: `simple:` in the markup, and the ends of `material.css`, `gallery.css`, `recordings.css` and `project-opening.css`. The simple one has no opening picture and does not load it. | The animated version keeps its keys and boards. | My design |
+| Kept from the newer version: pictures in their own colours, the texts, the things to find, how the rows and the portrait answer, and the skills' list without squares before each name. | Each was asked for by itself. | Earlier user requests |
+
+## 24 Dec 2026 (late): Links that answer from the first touch, and corners
+
+Four reports: the glass "not wrapped ... until the certain position", worst in the footer and the menus; "fix corners on non cinematic projects items"; "there should be separation between them" (the four stages of the build, simple version); and the list of finds lying over the footer's menu.
+
+| Decision | Reason | Source |
+|---|---|---|
+| On a window wider than 16:10 the film's stage does not clip at all, and the window does. With `overflow: visible clip` Chrome paints what stands off to the sides and gives it no pointer, so "Simple view", the first letters of the footer's links and most of its menu could be neither pointed at nor pressed. | The cause of the report. It was live too. | User report |
+| A link in a list (`data-links`, `data-reach`) answers as far out as its glass reaches: 18 px, or half the way to the next link (`--reach`). It is a pseudo-element in `cursor.css`, so hover, press, glass and letters all agree. | The glass was wider than the link and came only once the pointer was on the letters. | User report |
+| The side menus of the film and of the project pages have the glass as well, round the name (`data-glass="word"`) and not the mark. The glass goes along while the name slides into place. | They were the only links without it. | User report, my design |
+| The rows of a list count as neighbours for the glass even when they are not links. | It lay over the line above. | My review |
+| In the simple version's row of projects each board reaches a corner's width under the next, so a round corner stands on a board and not on a gap. Only left corners are round; the row cuts the last board off, and its lower right corner is drawn to match. The colour of the open one follows both corners and thins out along them. | There were bright lines and dark notches where two corners met, and the colour stopped short of the corner. | User report |
+| One thin line between the stages of the build: upright between columns, level between rows. | "There should be separation between them." | User request |
+| The list of finds takes the place of "On this page", from the same line and in the same type, and the button that opens it stands under it at the end of the row. One line runs down the column: above it the list, below it the menu. | With everything found the list has 14 lines and ran into the menu. | User report, my design |
+
+## 24 Dec 2026 (night): The words
+
+Asked for: "work on the text across the pages, projects etc. in the same way (loop) ... make sure it doesn't sound like ai". Every line about a project was read against that project's code, rewritten, and read again on the page.
+
+| Decision | Reason | Source |
+|---|---|---|
+| A line says what the thing does, with a number or a name from the code, and stops. It gives no opinion of itself (clear, reliable, thoughtful), and needs no dash, no "this, not that" and no third example for the rhythm. A line that would fit anybody's portfolio is cut. | "Doesn't sound like ai." He has "always valued actions over words". | User request, my design |
+| One fact, one place on a page. The tagline says what the project is, the description what you do in it, "What it does" the features and "How I built it" the reasons. | UEvent said four times on one page where the ticket money goes. | My review |
+| `project-summaries.ts` holds the tagline, the description and the line for lists. A project's page, both home pages, search results, paper and `llms.txt` all take them from there. The line in the film's reel had been a second copy. | Three versions of the same sentence had drifted apart. | My design |
+| Claims that the code does not bear out are gone: Findafew's groups are scored on personality and interests, and distance and age only decide who can be in one (it has 28 modules, not 30); UEvent has no working reminder and only lists attendees; Chronos has no count for repeats, and holidays for 115 countries and not "any"; Citywheels has no themes; Express is a framework. | Read against the repositories. | My review |
+| The paragraph after the projects names three things from UEvent, Usof and Findafew that no screenshot shows, in place of "the quiet satisfaction of making something complicated feel perfectly ordinary". | It could have been about anything. | User request, my design |
+| He is a full-stack engineer everywhere: the first screen, the page's title, the link preview and what machines read, as on his CV. | "I am full stack engineer." There had been three titles. | User |
+| British spelling, straight quotes, "to" in ranges, no comma before the last "and" of a list. | Each page had its own habits. | My design |
+| Text that nothing showed is deleted (the timeline, the second descriptions, a page about this site), and so is a design brief that was left as a comment in the page's source. | It was public in the repository and the page, and partly wrong. | My review |
+
+## 24 Dec 2026 (evening): Pictures in their own colours, and light that parts in motion
+
+The user liked the version of the afternoon and asked for some colour, "similar to hero card motion colors", "for images and motion of them", without it being "overly colourful". A first try kept everything grey and let colour in only while a picture moved. The answer: "I meant the way it used to. I don't want everything to be gray-scale."
+
+| Decision | Reason | Source |
+|---|---|---|
+| Colour belongs to pictures, and they have it at rest: the hero's floating cards, the loader's row, the neighbours on the reel's drum, the pictures that hang behind a page, the photographs beside skills and tools, diagrams, and the closed projects of the simple version. The page, the type, the controls and the ribbons stay black and white. | "I don't want everything to be gray-scale"; the palette was to stay. | User request |
+| What is not looked at is dimmed, not drained: far cards of the hero have 65% of their colour and near ones 90%, the reel's neighbours 70%, a closed project 80% and half its light. | It keeps the page dark, and the picture in the middle the brightest. | My design |
+| The hero's cards part into the colours of the spectrum when they move or are far off, as on 23 Dec (`cards-gl.ts`). The loader's cards do so a little as they slide out and fly, and the pictures behind a page as they go by with the scroll (`stir.ts`). | "Similar to hero card motion colors", "the way it used to". | User request |
+| On the reel only the edges show a thread of red and blue while the drum turns: each colour is pushed 16% more or less than the next. Nothing parts that is text, nor in the pointer's glass. | Parting on what is read was "too distractive and unreadable"; the glass "should not have blue/red sides". | Earlier user requests |
+| The strips after the reel are printed in dots of the pictures' own colours. | They were printed in one grey. | User request, my design |
+| A picture of a project develops out of the dark in its colours, not in grey first. | On a quick scroll the whole wall was grey. | My review |
+| Still black and white: the portraits, and Findafew's window while it is being built. It turns to colour when it goes live, which is what that scene is about. | The change to colour says that it is live. | My design |
+
+## 24 Dec 2026 (later in the afternoon): The liquid glass as it was, without the colours
+
+The user was told what had changed in the glass since the evening before, and answered: "I like how it was before". So the glass of 23 Dec is back in place of the drop, lens and pane of this morning. Its red and blue sides, which the user had asked to remove, are not.
+
+| Decision | Reason | Source |
+|---|---|---|
+| One drop again, which takes the shape of what the pointer is on: a pill round a word, the whole of a picture, a table, a pair of the matching, a skill on its ribbon. It gets there quickly and a little past it, and lets go into a large drop when it crosses pictures fast. The lens over large type and the pane that spread from the touch are gone. | "I like how it was before." | User request |
+| It bends as much as it did: 18 px at the rim of a picture, which shows what lies farther in. It bends round corners in one sweep; before, there was a crease in each. | As above, and one repair. | User request, my design |
+| No colours, at rest or on the move. Both sides are a little lighter instead. | "Should not have blue/red sides." | Earlier user request |
+| Round a link the glass keeps to its own half of the way to the next one, and bends only the room round the letters (`roomBeside` in `cursor.ts`). | It had covered two links at once and cut the letters. | Earlier user report |
+| A key or a round button has the glass round its own corners, 8 px away at most, and not a pill. The tabs and the steps of a project have it too, now that they are keys. | The glass takes the shape of the thing. | My design |
+| A floating picture of the hero keeps its glass in its own shader, bent as much as elsewhere, and the pointer has no drop there. What leans on a string (`data-glass=""`) gives no shape, only a larger drop. | Glass beside a thing that turns was a user report. | Earlier user report |
+| The glass follows what moves under it by itself: the picture wall's depth, the scroll, and a skill list that opens under a resting pointer. | It was up to 2 px off. | My review |
+
+## 24 Dec 2026 (afternoon): The same material and the same dark on every page
+
+Asked for, after the build was redone and the main page had its space: "next do the same for the whole app".
+
+| Decision | Reason | Source |
+|---|---|---|
+| The site is built of two things, and they are the ones of the film's build. A **key** is something to press: it stands on the page with an edge under it, dark while it waits, white while it is the chosen one, and goes down under the finger. A **board** holds something: a picture, a recording, a screen. Both are in `styles/material.css`, for both versions. | One material for the whole site. The rows with lines between them, the square white bars and the thin frames were three others. | User request, my design |
+| Keys are the steps of how a project was built, the groups of tools and skills, the projects on a phone, the three projects of the 404 page, "Copy email", and the film's "Run again" and its person. Boards are a project's opening picture, its recordings, and the picture beside the tools and skills. Links and things to read stay as they are: not everything is a card. | What can be pressed looks it. | My design |
+| The engine of the space moved to `components/space/`, and the pages of the animated version have it too: dust that goes by with the scroll and gives to the pointer, and things that hang beside a part of the page (`page-scene.ts`). A project has its own pictures in the empty column beside "What it does" and behind its opening picture, and loose keys beside how it was built. The 404 page has keys with an arrow on each, and each points another way. | "The content floating in the darkness." | User request, my design |
+| A picture in the dark is never lighter than a dark screen would be, and nothing hangs behind words. For the projects whose pages are mostly white, `project-scene.ts` names the four that can still be told apart. | White screenshots shone through the text, and when held down they were blank grey sheets. | My review |
+| The sheets of the picture wall lie at different depths and move past each other with the pointer (`data-depth`). | "Layers on hover move, images float like a sheet of paper." | User request |
+| The simple version has dust too, in two depths, from two small drawings that the browser moves by itself. It falls by the clock and does not answer the scroll, and on a phone it moves in small steps, so that most frames have nothing to draw. It has no parallax and nothing that hangs. | The simple version has no motion of the scroll. | Earlier user rule |
+| The build of the simple version shows the film's boards, dark and then lit, as eight stills of the film's own engine (`assets/build/`, about 140 KB, loaded when they are near). The line drawings with dashed links are gone. | "Layers look ugly", and phones only ever see this version. | User request, my design |
+| The six projects of the simple version are six boards that lie on each other and throw a shadow on the next. | They were flat sheets with dotted lines between them. | My design |
+| The dotted guides are gone everywhere. The lines between the sections stay. | Dots and dashes were everywhere; the section lines were asked to stay. | User report, earlier user rule |
+
+## 24 Dec 2026 (noon): Solid boards, and a space behind every section
+
+Asked for: "you have heavily overused the dashed lines in the build section. also layers look ugly", "our backgrounds across the main page look too empty. I really like the hero section with its elements for decorations but others are just the content floating in the darkness, but at the same time it should not be overwhelming", with eugenetkv.com as the example of the feeling: things that float in depth, layers that move with the pointer, sheets of paper, snow, and background words that are not huge. Not to be copied.
+
+| Decision | Reason | Source |
+|---|---|---|
+| There is one dashed line in the whole build: a request on its way through the boards. Relations between tables, the interface before its content and the pipeline are plain. This replaces "what is dashed joins two parts, or is only planned yet" of this morning, and `dashes.ts` is gone. | "Heavily overused." One dashed line says something; forty are a texture. | User report |
+| The stack is four solid boards with thick round edges that throw a shadow on the one under them. On them lie thin sheets of paper (the 127 tables), white keys (the 29 modules), studs (each of the 287 routes) and the screen itself. No posts, wires, frames, pins or glass hold them together. | "Layers look ugly." They were outlines of layers, and each had lines of its own. | User report, my design |
+| It is drawn with WebGL (`components/space/`, `process/stack-scene.ts`), in one light, and not from two and a half thousand elements. A key falls into its place, comes up when it is asked for, and the others go dark. What is solid comes out of the dark and goes back into it; it is never see-through on the way. | Thickness, shadows and print on a tilted face are what makes a thing look real, and the page's own layers have none. | My design |
+| The camera looks a little more from above, the boards stand farther apart, and the guided requests go to modules that can be seen. | The routes' board covered most of the names. | My review |
+| Fine dust falls through the whole film at three depths. It goes by with the scroll, leans with the pointer and gives way to it. Six flakes fall in front of the page, in a grey that is seen on the dark and on the white. | "This snow gives the background a vibe without overwhelming it." | User request |
+| Behind each section hangs something of its own, dim and out of focus, as the pictures do round the name: the other 115 tables, which then fly to their places on the map; loose keys round the stack; the pairs not yet looked at round the matching; Findafew's own pictures round its window, grey until the app is live. They sit at the sides, clear of the words. | "I really like the hero section with its elements for decorations." A section's own things, so that no two sections have the same. | User request, my design |
+| Every test that passes becomes a speck in the dark round the pipeline: 3,116 at the end. | The number can be seen. | My design |
+| "Six projects, 2023 to now" goes round the drum of projects, far behind it and under the middle picture, and turns with it. It used to stand in the corner. It is the only background text on the page, and no text lies over it. | Background text "which is not too huge", where the example has it, without the contrast problem of last night. | User request, my design |
+| The drum is seen from the side the pointer is on, and the footer's letters shift behind the portrait. | "Layers on hover move." | User request |
+| A step of the pipeline is a key like the modules': dark and low, then grey, then white and raised. A check goes down when it is pressed. The pipeline is taller, and stands in the middle of its room. | One material for the whole build. | My design |
+| What moves by itself has a clock of its own (`pile.time`). It stops 45 seconds after the last movement of the visitor, with reduced motion, and in a hidden tab. Drift is drawn 30 times a second. A slow machine draws the space with fewer pixels. | It should cost nothing while nobody looks. | My design |
+| Without WebGL 2 the simple version takes the film's place. | The build cannot be drawn in it. | My design |
+
+## 24 Dec 2026 (later in the morning): Hovers, in clear glass
+
+Asked for: "I want you to heavily work on the hover effect across the whole app. also since we removed the color layering effect the liquid glass drop should not have blue/red sides." With four screenshots of the hero's cards and a recording: the glass stood beside a card that drifts and turns, covered and cut small links, and had one red and one blue side.
+
+| Decision | Reason | Source |
+|---|---|---|
+| Nothing on the site splits into colours any more: not the glass, not the hero's cards, not the reel's wave. The glass bends what is under it and is a little lighter at its edge all the way round. The hero's cards are soft along a line instead, as in a photograph. | "Should not have blue/red sides." It was the last of the colour layering. | User request |
+| Pointing is looking. What is pointed at comes into focus and, if it is a picture, into its colours; what stands beside it steps back. The thing itself answers, in its own place, and nothing is laid beside or over it that has to catch up with it. | The glass had to follow things that move, and was always a little late. | My design |
+| The glass has three forms. On its own it is a drop round the dot, and the dot never leaves it. Over large type and the dotted strips it is a lens. Over a flat picture it is a pane: exactly the picture's shape from the first frame, and spreading over it from where it was touched. No glass loses anything of what is under it: the bend comes back to nothing at the edge. | Clear liquid glass that takes the shape of the thing, as in the references. | User request, my design |
+| A card of the hero has its glass in its own shader, so it turns and drifts with the card. | It cannot come apart from it. | User report |
+| Over small words there is no glass, and the dot steps down and slides along under the word. The letters roll over from the one that was touched, outward, and a roll that has begun is always finished (`roll-hover.ts`). In a list of links the others go to 42% (`data-links`). In both versions. | The glass covered two links at once and cut the letters; a quick pointer left words half rolled. | User report |
+| The drop also steps aside for text to read and for what answers by itself: tables, modules, checks, ribbons. The ruler and the grid of pairs draw a pointer of their own and get none (`data-glass="none"`). | Two answers to one pointer. | My design |
+| The word for a click (View, Open, Play) opens out of the dot and closes into it. It hangs from the lens, and stands beside a small link. "Next", and "Open" on the steps of a project, are gone: the words are already there. | It used to pop up over what it named. | My design |
+| Only filled buttons lean to the pointer. Links stay on their line. | A list of leaning words was restless. | My design |
+| A check of the pipeline turns over in its own row to the command it runs; the other cards do the same with one line. The tips that floated over the row above are gone, and a passed check gets lighter under the pointer, not darker. | The tip covered its neighbour, and grey read as disabled. | My review |
+
+## 24 Dec 2026 (morning): The build as a thing taken apart
+
+| Decision | Reason | Source |
+|---|---|---|
+| One rule for the whole build: what is solid is a part of the app, and what is dashed joins two parts, or is only planned yet. Dashes run while something passes along them (`process/dashes.ts`). It holds for the relations between tables, the posts and requests of the stack, the interface before its words and pictures come, and the pipeline before its checks have passed. | "I liked how we used to use dashed lines." The solid posts had made the stack a glass tank. | User request, my design |
+| Each layer of the stack has a material of its own: the tables are low dark tiles, the modules white blocks with their names, the API a sheet with a pin standing for each of its 287 routes, the interface a dashed plan. Three sheets of the same grey cards could not be told apart. | "How can we visually improve the layers." | User request, my design |
+| A module that is asked for is lifted out of its sheet, its pins grow, and the others step back to grey. What the interface calls comes up to meet it. The dots that ran along the lines are gone: the dashes run instead. | The stack shows which part answers. | My design |
+| In the pipeline a step is a dashed outline while it waits, grey while it runs, and a white block once it has passed. A check that is broken falls back to its outline. | The same rule, and the state can be read from across the room. | My design |
+
+## 24 Dec 2026 (night): Names at the things, a reel with a click, things to take in the hand
+
+| Decision | Reason | Source |
+|---|---|---|
+| Every part of the build has its name where the part is: DATA over the tables and then at its sheet, MODULES, API and INTERFACE at theirs, MATCHING over the grid, SHIP between the two repositories, FINDAFEW over the live window. There is no title in a corner and no count at the side: how much of the app is built stands in the app's own address bar until it has an address. | "Looks boring and maybe even annoying." | User report |
+| The film has one Skills title, the one the box reveals. The ribbons have none. | "De facto duplicate of the one before." | User report |
+| The reel's pictures are 560 by 330 on the stage, about a quarter smaller, and nothing stands behind them. | "Make the projects section images smaller." | User request |
+| The reel is a dial with a click for each project (`detent.ts`): one notch of a wheel, one swipe or one key turns it by one, a long push by more, and it never stands between two. After a push the scroll is put in the middle of the project's part, so the next push always has the same way to go. A scroll bar is left alone, and so is a scroll on its way past the reel. | "Fix its scroll and snap." | User request |
+| A project's page opens on the picture it came out of: the name as wide as its column, the picture beside it, and the clicked picture flies into its place while the rest goes black. This replaces the picture that filled the window and was drawn off like a blind. | The page used to open without the picture that had just filled the screen. | My review |
+| Fewer marks: ticks for the sections in both versions, no brackets round the portrait, no square bullets or nodes, one weight of line. The film's section marks stand under the middle of the window. | They ran into the hero's menu on a maximised 1920 window. | My review |
+| What looks as if it could be moved can be: a table is pulled out of the schema and its relations follow it, the stack of sheets turns, the reel is drawn and thrown by its pictures, the hero's cards as before. All of it goes through `lib/cinematic/grab.ts`, and swings back on the same springs (`pulled.ts`). A press that does not move is still a click. | "Fill the app with microinteractions, easter eggs, effects." | User request, my design |
+| Pressed, a project's name does for a moment what the project does (`name-tricks.ts`): FIND A FEW comes apart into its groups, UEvent's stub tears off, Webster is edited and undone, Chronos turns its leaves, Usof is voted up and down, Citywheels drives round. In both versions, a different idea for each. | No pattern is used twice. | User request, my design |
+| On a project page the picture turns to the pointer, in the animated version only. The marks beside the one pointed at in the section navigation come out part of the way. | Tactile, as the hero's cards are. | My design |
+| Printed, any page is one sheet of paper: the name, the contacts, the six projects and the skills, black on white, from the same data as the site (`secrets/paper.tsx`). | A film prints as a black mess, and a portfolio does get printed. | My design |
+| Three more things to find: a table thrown out of the data, a name pressed, the page printed. | As above. | My design |
+| Removed as unused: the service class, the button primitive and the unstyled switch on links, the theme store, eight packages (Zustand, two Radix packages, class-variance-authority, usehooks-ts, PostCSS as a direct dependency, two Tailwind plugins), dead tokens and styles. The readme describes the site as it is. | "Polish the codebase." | User request |
+
+## 24 Dec 2026: nothing splits that is read, the stack is one app again, an idea of its own for each section
+
+Asked for: "color layering on move makes it too discructive and unreadable, secondly you are reuing the same patterns instead of coming up with the new ones ... (for example text as bg) also build animation is no longer feels like layers and connected system of the same app whose layer then goes into view from above and become a project and it has contrast issues with the text behind it. also I dont like that skills lines have different height across the path".
+
+| Decision | Why |
+| --- | --- |
+| Colours come apart only on the hero's floating cards and in the glass pointer's rim. `HomeFrame.rush`, which bent and split the build, the skills, the bridge, the footer and the project pages with the scroll, is gone. The reel's picture still waves, less, with a thread of colour at its edges. | It made the page unreadable while it moved. |
+| No huge words behind anything (`film-words.ts` is gone, from the reel too). | They were in every section, and in each there was something to read in front of them. |
+| The stack is four see-through sheets of one app, joined: posts at the corners, a thread from each module up to its routes, a web down to its tables. `drawConnections` draws from the lowest sheet up, and each sheet dims what runs under it. | It has to read as one system, not as separate plates. |
+| The interface comes down from above along the posts, being drawn as it comes, and its search, its first plan and its chat plug into the routes they call; calls run through all four sheets. | It belongs to the same app from the first moment it is seen. |
+| Then the camera rises (`K.above`) until it looks straight down on the four sheets, one inside the other, and they close up (`K.flat`) into the app that is shipped, goes live and is the reel's first project. This part has 600 px more scroll; everything after it moved on by the same. | Asked for: the layer that comes into view from above becomes the project. |
+| Going in on the matching, the API's sheet goes first and the modules round it last. The title and the count stand on dark while something passes under them (`.proc-shade`). | There used to be nothing on the screen for a moment, or two texts on one another. |
+| Ribbons are one height, all of them and all the way. They are strings (`ribbon-string.ts`): the pointer catches one and draws it along, it slips off and rings, and a quick pointer or a closing list plucks it. | Asked for, and an answer to the pointer that no other section has. |
+
+## 23 Dec 2026, late evening: floating pictures, liquid glass, a prism on movement, no shine
+
+Asked for: the layered colours and the tactile pieces of two reference sites; "I dont like the shine, I want to get rid of it at all"; "liquid glass should take a shape of the object it is hovered over and can be used in more cases"; secrets that are easier to find. A larger colour concept was turned down ("you have gone too far. I liked only those ideas"), with four screenshots of what was meant and the rule that the font and the black and white palette stay.
+
+| Decision | Why |
+| --- | --- |
+| The page stays black and white in its own fonts. Colour appears where a product is looked at, and where something moves: its light comes apart as in a prism, and is whole again at rest. | The user's rule, and it gives the colour a cause. |
+| No shine anywhere: no light behind the name, no washes behind the build and the live window, no wave or glare on it, no glow on the drop, the cards or the strips, no light under the reel, no sheen on the loader's cards. | Asked for. |
+| Nine project pictures float round the name (`hero/floating-cards.tsx`). Near ones are sharp, far and moving ones smear into the spectrum. They give to the pointer, can be thrown, and open their projects; spelling the name gathers them round it. | They fill the empty middle of the first screen with the work itself. |
+| The pointer is a drop of clear glass (`cursor.ts`, `glass.ts`). It takes the shape of what it is over, a word, a button, a picture, a tilted card, and bends what is under it at the rim. Quick over pictures, it lets go and is drawn out along its way. Chromium bends the page; other browsers get the same shapes as a thin clear sheet. | It replaces the ring, the cloth that lifted pictures and the separate WebGL drop over the strips: one material, everywhere. |
+| The strips pass as dots (`bridge/dots.ts`) and are clear only inside the glass. | From the reference. It keeps the paragraph between them the brightest thing. |
+| The reel's pictures bend in a wave with the drum's speed and settle to the plain picture. (Until 24 Dec they also split into colours, with the project's name large behind them.) | From the reference. An SVG filter does it, and it is taken off at rest. |
+| The clues say what to do, and the ones that are elsewhere go there. The count is in the film's side menu too. The letters of the name, the full stop and one check each give themselves away once until they have been tried. The idle screen comes after 20 seconds, not 45. | "Some of the easter eggs are too hard to discover." |
+
+### The same evening, second pass: one style for the whole film
+
+Asked for: "the build section doesnt seem to fit the style anymore. also a lot of hover effects are broken or not working. also hero and projects are now in the same style but not the rest of the sections".
+
+| Decision | Why |
+| --- | --- |
+| The build is made of things: tables are solid cards that fly in and settle, the stack is glass, the matching is a grid of solid squares, the pipeline is cards, the app is a tilted window. The thing pointed at turns white. No frames, no grey outlines, no leaders. | It was a wireframe between a hero and a reel made of pictures. |
+| The section's title stands top left and its number at the left middle, in the build as in the reel; Skills has the title too. The build's fine ruler shows only when it is pointed at. | The furniture stays where it is while the film changes. |
+| A click on a ribbon, or a rest of 120 ms, unrolls its list. | It opens out of the thing pointed at. |
+| The glass stands round words, in the room outside them, so they stay sharp; it lies over pictures only. The pointer's dot steps aside there. What a click does is said beside a word. Rows with a hover of their own have no glass. | It used to bend the letters it was pointing at. |
+| Glass over a turned thing is drawn turned, in an upright box with a clip path. | Chromium bends the backdrop along the window's axes, whatever the element's rotation. |
+| Text that changes as the film runs is written into the text node that is there (`content` in `frame-dom.ts`). | As a new node it restyled the whole page through its `:has()` rules, 21 ms a frame in Ship. |
+
+## 23 Dec 2026, evening: things to find, and colour
+
+Asked for: "pack app with microinteractions, easter eggs, hints, make it super interactive and attentive to details. But at the same time it should fit", and "a bit more colourful".
+
+| Decision | Why |
+| --- | --- |
+| The site stays black and white. Colour belongs to the products and comes on when a visitor looks at one: the Findafew build turns to colour as it goes live, the reel's middle picture is in colour, each project's page is in its product's colours. Portraits, skills and the interface stay black and white. | One rule for where colour goes, so it means something. It replaces "colour only when pointed at". |
+| The live Findafew window is built from the product's own screens: the rest of each photo, blurred, behind the words, its green (#36826d) with white text, its people. The photographs no longer carry their labels, so the drawn ones are the only ones. | "Fix colours": the card bodies were a brown and grey blur, the buttons a different teal, the people two-tone balls, and an amber light stood behind the window. |
+| Each project has one colour of its own, taken from its screens (`project-accent.ts`), used in a few small places: selected text, the mark in the side navigation, the recording's progress. | Enough to know which project it is, without tinting the page. |
+| Nine things to find (`secrets.ts`). The footer counts them and says how to find each of the rest; what cannot be done in the version or on the device in hand is not asked for. | Rewards for looking closer, with a way in for visitors who like to be told that there is something. |
+| Hints are two or three words beside the resting pointer, shown at most four times and never after the visitor has done it. The portrait on the simple home shows its own trick once instead. | Nobody would guess these, and a hint that stays is over-explaining. |
+| No single-letter shortcut turns the site to its negative; the © in the footer does. | Speech input types letters (WCAG 2.1.4). |
+| A closed project on the simple home is a name on black. Its picture appears when it is pointed at. | Six slivers of screenshots at rest read as noise. |
+| A page whose code is already here renders at once (`lazy-page.ts`). | React showed the loader for 300 ms in the middle of a project opening. |
+
 ## 23 Dec 2026: One project page for both versions, and a way in
 
 | Decision | Reason | Source |

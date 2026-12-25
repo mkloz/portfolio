@@ -1,12 +1,12 @@
-import { clamp, lerp } from './easing';
+import { clamp, lerp, segmentProgress } from './easing';
 
-export const HOME_SCENE_END = 17.4;
+const HOME_SCENE_END = 17.4;
 // One scroll unit is 1,000 CSS pixels along the pin, independent of viewport size.
 export const HOME_SCROLL_UNIT = 1000;
-export const HOME_SCROLL_END = 33.76;
+export const HOME_SCROLL_END = 32.24;
 
 // The logical timeline holds at the first value while the outer scene clock traverses this range.
-export const HOME_WARP = [3.55, 3.85] as const;
+const HOME_WARP = [3.55, 3.85] as const;
 const HOME_WARP_LENGTH = HOME_WARP[1] - HOME_WARP[0];
 // The backend focus changes during the warp and therefore uses outer time.
 export const HOME_OUTER_FOCUS = [3.56, 3.94] as const;
@@ -30,11 +30,14 @@ export const HOME_TIMELINE = {
   matchIn: [3.72, 3.96],
   match: [3.98, 4.42],
   matchOut: [4.42, 4.6],
-  uiDrop: [4.6, 4.84],
-  flat: [4.84, 5.12],
-  bar: [4.98, 5.08],
-  wires: [5, 5.4],
-  texts: [5.42, 5.68],
+  // The interface comes down onto the other layers, already being drawn. Then the camera rises until it looks down on
+  // all four, one inside the other, and they close up into one.
+  uiDrop: [4.6, 4.88],
+  wires: [4.66, 4.98],
+  above: [5, 5.26],
+  flat: [5.17, 5.43],
+  bar: [5.36, 5.46],
+  texts: [5.44, 5.69],
   fills: [5.64, 5.88],
   btn: [5.78, 5.9],
   icons: [5.84, 5.98],
@@ -50,29 +53,25 @@ export const HOME_TIMELINE = {
   hudOut: [8.06, 8.28],
   toRow: [8.12, 8.76],
   workIn: [8.41, 8.86],
-  list: [
-    [8.95, 9.33],
-    [9.41, 9.79],
-    [9.87, 10.25],
-    [10.33, 10.71],
-    [10.79, 11.17]
-  ],
-  reelExit: [11.25, 11.95],
-  reelOut: [11.62, 11.95],
-  // The bridge from the projects to the skills. The last project's picture gathers into a white drop as the reel
-  // rolls away. The spinning mark gives way to the text, whose full stop becomes the Skills card.
-  dropGather: [11.25, 11.58],
-  dropFall: [11.58, 11.8],
-  bridgeIn: [11.88, 12.02],
-  bridgeMorph: [12.02, 12.1],
-  bridgeStrip: [11.96, 12.72],
-  bridgeTextIn: [12.04, 12.2],
-  bridgeRead: [12.2, 12.363],
+  // The first and the last project stand in the middle of the reel, and the others at even steps between.
+  rows: [8.91, 11.21],
+  reelExit: [11.25, 11.82],
+  reelOut: [11.44, 11.62],
+  // The bridge from the projects to the skills. The last project's picture gathers into a drop as the reel rolls away,
+  // and falls. Where it lands, the pictures of all the projects splash out of it into their two strips, and the text
+  // comes with the rings. The strips part, and its full stop jumps off and throws up the word of the skills, letter by
+  // letter (skills-word.ts), which goes dark as the ribbons come over it.
+  dropGather: [11.25, 11.5],
+  dropFall: [11.5, 11.62],
+  bridgeSplash: [11.62, 12.04],
+  bridgeStrip: [11.62, 12.72],
+  bridgeTextIn: [11.74, 12.06],
+  bridgeRead: [12.12, 12.363],
   bridgeEnding: [12.375, 12.415],
   bridgeTextOut: [12.512, 12.57],
-  bridgeStop: [12.55, 12.74],
-  bridgeGrow: [12.65, 12.9],
-  bridgeClose: [13.06, 13.3],
+  bridgePart: [12.52, 12.66],
+  bridgeWord: [12.55, 13.06],
+  wordBack: [13.28, 13.8],
   thIn: [13.26, 14.8],
   desc: [15.82, 16.4],
   fall: [15.42, 15.9],
@@ -90,6 +89,9 @@ export const HOME_ACTS = [
   ['Ship', 6.12, 7.64],
   ['Live', 7.64, 8.18]
 ] as const;
+
+/** How much of the build is done, from its first table to the live app. */
+export const buildProgress = (t: number) => segmentProgress(t, 1, HOME_TIMELINE.live);
 
 export const HOME_REDUCED_KEYS = [
   0, 1.12, 2.2, 2.86, 3.6, 3.72, 3.86, 4.72, 6.34, 7.7, 8.06, 9.2, 9.67, 10.13, 10.59, 11.05, 11.51, 12.47, 13.25, 15.3,
@@ -109,21 +111,24 @@ export const HOME_SCROLL_MAP = [
   // Leave the finished group on screen long enough to choose another player.
   [8.85, 4.72],
   [9.4, 4.74],
+  // The interface lands on the stack, and is looked down on.
   [9.65, 4.9],
-  [12.05, 6.42],
-  [14.25, 7.94],
-  [15.05, 8.42],
-  [16.15, 9.2],
-  [20.04, 11.61],
-  [21.2, 12.25],
-  // Change pace before the text fades so the full stop travels and opens on one continuous scroll scale.
-  [21.6, 12.45],
-  [23.6, 12.81],
-  [25.48, 13.36],
-  [26.06, 13.65],
-  [28.96, 15.1],
-  [30.16, 15.7],
-  [33.16, 17.15],
+  [11.65, 5.72],
+  [12.65, 6.42],
+  [14.85, 7.94],
+  [15.65, 8.42],
+  // One project of the reel takes the next one's place every 320 pixels.
+  [16.75, 9.2],
+  [18.36, 11.51],
+  [19.68, 12.25],
+  // Change pace before the text goes, so the full stop makes all its way at one pace.
+  [20.08, 12.45],
+  [22.08, 12.81],
+  [23.96, 13.36],
+  [24.54, 13.65],
+  [27.44, 15.1],
+  [28.64, 15.7],
+  [31.64, 17.15],
   [HOME_SCROLL_END, HOME_SCENE_END]
 ] as const;
 

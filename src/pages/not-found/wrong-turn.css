@@ -1,0 +1,47 @@
+/* The second line of the 404 page's heading: the word that takes a wrong turn, and the full stop that can be kicked. */
+.wrong-turn {
+  white-space: nowrap;
+}
+.wrong-turn-word .roll-ch {
+  pointer-events: none;
+}
+/* Its letters leave the line, which otherwise clips them. */
+.wrong-turn-word[data-driving] .roll {
+  clip-path: none;
+}
+.wrong-turn-place {
+  position: relative;
+  display: inline-block;
+}
+/* The page has its full stop as text; the shape over it is what is seen and kicked. */
+.wrong-turn-text {
+  color: transparent;
+}
+/* Exactly the font's own full stop: 0.187 by 0.156 of an em on the line the letters stand on. White over black and
+   black over the white letters it rolls past. */
+.wrong-turn-stop {
+  position: absolute;
+  left: 0.0235em;
+  bottom: 0.0365em;
+  z-index: 2;
+  width: 0.172em;
+  height: 0.172em;
+  background: var(--foreground);
+  mix-blend-mode: difference;
+  transform: scale(1.087, 0.907);
+  transform-origin: 50% 100%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* A finger needs more than a full stop to aim at. */
+.wrong-turn-stop::after {
+  content: '';
+  position: absolute;
+  inset: min(0px, (0.172em - 48px) / 2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrong-turn-stop {
+    cursor: auto;
+    pointer-events: none;
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { SystemEffectVariant } from '@/data/system-effects';
+import { cn } from '@/lib/utils';
 
 import { SystemCanvasEffect } from './canvas-effects';
 
@@ -23,7 +24,13 @@ function source(image: string) {
 
 export function SystemArtwork({ items, active }: { items: readonly Artwork[]; active: Artwork }) {
   const selectedRef = useRef<HTMLImageElement>(null);
-  const [visible, setVisible] = useState<string | null>(null);
+  // A mouse opens a tab in passing, so its picture is there already. A finger waits for one picture, not for five.
+  const [warm] = useState(() => window.matchMedia('(hover: hover)').matches);
+  // The slide in the projector, and the one it took the place of.
+  const [{ visible, previous }, setSlide] = useState<{ visible: string | null; previous: string | null }>({
+    visible: null,
+    previous: null
+  });
 
   useEffect(() => {
     const image = selectedRef.current;
@@ -37,7 +44,10 @@ export function SystemArtwork({ items, active }: { items: readonly Artwork[]; ac
       } catch {
         if (!image.naturalWidth) return;
       }
-      if (!cancelled) setVisible(active.image);
+      if (cancelled) return;
+      setSlide((slide) =>
+        slide.visible === active.image ? slide : { visible: active.image, previous: slide.visible }
+      );
     };
     if (image.complete && image.naturalWidth) void reveal();
     image.addEventListener('load', reveal);
@@ -49,28 +59,35 @@ export function SystemArtwork({ items, active }: { items: readonly Artwork[]; ac
 
   return (
     <>
-      {/* Fetch the initial picture early and warm the others as the panel approaches. */}
-      {items.map(({ image }, index) => (
-        <img
-          key={image}
-          ref={image === active.image ? selectedRef : null}
-          {...source(image)}
-          alt=""
-          loading={index === 0 ? 'eager' : 'lazy'}
-          fetchPriority="low"
-          decoding="async"
-          className="absolute inset-0 size-full object-cover grayscale"
-          style={{ opacity: image === (visible ?? items[0]?.image) ? 1 : 0 }}
-        />
-      ))}
+      {items.map(({ image }, index) => {
+        const shown = image === (visible ?? items[0]?.image);
+        if (!warm && !shown && image !== active.image && image !== previous) return null;
+        return (
+          <img
+            key={image}
+            ref={image === active.image ? selectedRef : null}
+            {...source(image)}
+            alt=""
+            loading={warm && index === 0 ? 'eager' : 'lazy'}
+            fetchPriority="low"
+            decoding="async"
+            className={cn(
+              'absolute inset-0 size-full object-cover',
+              previous && image === visible && 'slide-in',
+              image === previous && 'slide-out'
+            )}
+            style={{ opacity: shown ? 1 : 0 }}
+          />
+        );
+      })}
       {active.image === visible && (
         <SystemCanvasEffect
           key={active.image}
           variant={active.effect}
           tint={active.canvasTint}
           color={active.color}
-          className="absolute inset-0 size-full">
-          <img {...source(active.image)} alt="" className="size-full object-cover grayscale" />
+          className={cn('absolute inset-0 size-full', previous && 'slide-settled')}>
+          <img {...source(active.image)} alt="" className="size-full object-cover" />
         </SystemCanvasEffect>
       )}
     </>

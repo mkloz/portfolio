@@ -10,6 +10,8 @@ export interface CinematicProps {
   reducedMotion: boolean;
   returnPosition?: { top: number; row?: number };
   onOpenProject: (slug: string, row?: number) => void;
+  /** Another page is about to open: Back comes back to where the film is now. */
+  onLeave: () => void;
 }
 
 type CinematicModule = { default: ComponentType<CinematicProps> };
@@ -99,6 +101,10 @@ export const ExperienceGate = ({
   const CinematicRoot = loaded && loaded !== 'failed' ? loaded.default : undefined;
   if (showCinematic) {
     if (!CinematicRoot) return null;
+    const leave = (row?: number) => {
+      setOrigin({ key, top: window.scrollY, row });
+      setSkipIntro(true);
+    };
 
     return (
       <ExperienceSwitchContext.Provider
@@ -119,10 +125,10 @@ export const ExperienceGate = ({
               reducedMotion={reducedMotion}
               returnPosition={origin?.key === key ? origin : undefined}
               onOpenProject={(slug, row) => {
-                setOrigin({ key, top: window.scrollY, row });
-                setSkipIntro(true);
+                leave(row);
                 navigate(`/projects/${slug}`);
               }}
+              onLeave={() => leave()}
             />
           </SkipIntroContext.Provider>
         </CinematicBoundary>

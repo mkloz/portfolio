@@ -1,21 +1,18 @@
+import { projectSummaries } from '../project-summaries';
+
+/** What a project is, as the lists of projects say it. */
+const line = (slug: string) => projectSummaries.find((project) => project.slug === slug)?.cardSummary ?? '';
+
 // Values from the approved 01-process prototype. Tuple order is preserved.
 
 export const projectRows = [
-  [
-    'Findafew',
-    'Sep 2025 to now',
-    'A social planning app that forms small groups of 3 to 8 around a plan.',
-    null,
-    -58,
-    [],
-    'https://findafew.today'
-  ],
+  ['Findafew', 'Sep 2025 to now', line('findafew'), null, -100, [], 'https://findafew.today'],
   [
     'UEvent',
     '2025',
-    'Find events on a map and buy tickets. Organisers get paid through their own Stripe accounts.',
+    line('uevent'),
     'img/uevent-app.jpg',
-    57,
+    -56,
     ['uevent-frontend', 'uevent-backend'],
     'https://uevent.mkloz.com',
     'img/c-uevent.jpg'
@@ -23,9 +20,9 @@ export const projectRows = [
   [
     'Webster',
     '2025',
-    'A design studio in a browser tab: draw, edit and export to PNG, JPG and PDF, with undo and redo.',
+    line('webster'),
     'img/webster-app.jpg',
-    -58,
+    -100,
     ['webster-frontend', 'webster-backend'],
     'https://webster.mkloz.com',
     'img/c-webster.jpg'
@@ -33,9 +30,9 @@ export const projectRows = [
   [
     'Chronos',
     '2025',
-    'A shared calendar with drag and drop, recurring events, roles and public holidays for any country.',
+    line('chronos'),
     'img/chronos-app.jpg',
-    -171,
+    -144,
     ['chronos-frontend', 'chronos-backend'],
     'https://chronos.mkloz.com',
     'img/c-chronos.jpg'
@@ -43,9 +40,9 @@ export const projectRows = [
   [
     'Usof',
     '2024',
-    'A forum on a hand-built Express API, with karma kept consistent by MySQL triggers.',
+    line('usof'),
     'img/usof-app.jpg',
-    -58,
+    -100,
     ['usof-frontend', 'usof-backend'],
     'https://usof.mkloz.com',
     'img/c-usof.jpg'
@@ -53,9 +50,9 @@ export const projectRows = [
   [
     'Citywheels',
     '2023',
-    'An online shop for city scooters and bikes. Each release ships only after tests pass against a real MySQL database.',
+    line('citywheels'),
     'img/citywheels-app.jpg',
-    57,
+    -56,
     ['citywheels-frontend', 'citywheels-backend'],
     'https://citywheels.mkloz.com',
     'img/c-citywheels.jpg'

@@ -11,13 +11,14 @@ import {
   type DiscoveryRoute,
   discoveryRoutes,
   getDiscoveryStructuredData,
+  imageAlt,
   notFoundDiscoveryRoute,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_URL
 } from './src/data/discovery.ts';
 import { ME } from './src/data/me.ts';
-import { projectSummaries } from './src/data/project-summaries.ts';
+import { aboutProject, projectSummaries } from './src/data/project-summaries.ts';
 
 const rootDirectory = fileURLToPath(new URL('.', import.meta.url));
 const outputDirectory = path.join(rootDirectory, 'dist');
@@ -45,12 +46,12 @@ const renderDiscoveryHead = (route: DiscoveryRoute) => {
   <meta property="og:description" content="${escapeHtml(route.description)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta property="og:image" content="${escapeHtml(route.image)}" />
-  <meta property="og:image:alt" content="${escapeHtml(route.kind === 'project' ? `${route.title} interface` : 'Mykhailo Kloz portfolio')}" />${route.kind === 'project' ? '' : '\n  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />'}
+  <meta property="og:image:alt" content="${escapeHtml(imageAlt(route))}" />${route.kind === 'project' ? '' : '\n  <meta property="og:image:width" content="1200" />\n  <meta property="og:image:height" content="630" />'}
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${escapeHtml(route.title)}" />
   <meta name="twitter:description" content="${escapeHtml(route.description)}" />
   <meta name="twitter:image" content="${escapeHtml(route.image)}" />
-  <meta name="twitter:image:alt" content="${escapeHtml(route.kind === 'project' ? `${route.title} interface` : 'Mykhailo Kloz portfolio')}" />
+  <meta name="twitter:image:alt" content="${escapeHtml(imageAlt(route))}" />
   <script id="portfolio-structured-data" type="application/ld+json">${structuredData}</script>
   <!-- discovery:end -->`;
 };
@@ -69,10 +70,10 @@ const renderProjectFallback = (route: DiscoveryRoute) => {
   return `<main data-discovery-fallback>
       <p>${project.year} / ${escapeHtml(project.category)}</p>
       <h1>${escapeHtml(project.title)}</h1>
-      <p>${escapeHtml(project.description)}</p>
+      <p>${escapeHtml(aboutProject(project))}</p>
       <p>Technologies: ${escapeHtml(project.technologies.join(', '))}</p>
       <ul>${repositories}</ul>
-      <p><a href="/">Return to ${SITE_NAME}'s portfolio</a></p>
+      <p><a href="/">All projects by ${SITE_NAME}</a></p>
     </main>`;
 };
 
@@ -84,7 +85,7 @@ const renderFallback = (route: DiscoveryRoute) => {
       .map(
         (project) => `<li>
           <a href="/projects/${escapeHtml(project.slug)}">${escapeHtml(project.title)}</a>
-          <p>${escapeHtml(project.description)}</p>
+          <p>${escapeHtml(aboutProject(project))}</p>
         </li>`
       )
       .join('');
@@ -93,7 +94,7 @@ const renderFallback = (route: DiscoveryRoute) => {
       <h1>${SITE_NAME}</h1>
       <p>${escapeHtml(ME.title)}</p>
       <p>${escapeHtml(SITE_DESCRIPTION)}</p>
-      <h2>Selected projects</h2>
+      <h2>Selected work</h2>
       <ul>${projects}</ul>
     </main>`;
   }
@@ -101,7 +102,7 @@ const renderFallback = (route: DiscoveryRoute) => {
   return `<main data-discovery-fallback>
       <h1>${escapeHtml(route.title)}</h1>
       <p>${escapeHtml(route.description)}</p>
-      <p><a href="/">Return to the portfolio</a></p>
+      <p><a href="/">Back to the start</a></p>
     </main>`;
 };
 
@@ -148,24 +149,24 @@ ${rows}
 
 const renderLlmsTxt = () => {
   const projectLinks = projectSummaries
-    .map((project) => `- [${project.title}](${SITE_URL}/projects/${project.slug}): ${project.description}`)
+    .map((project) => `- [${project.title}](${SITE_URL}/projects/${project.slug}): ${aboutProject(project)}`)
     .join('\n');
 
   return `# ${SITE_NAME}
 
 > ${SITE_DESCRIPTION}
 
-This is the public portfolio of ${ME.name}, a ${ME.title}. It presents selected full-stack projects, their implementation decisions, technology stacks, and source repositories.
+The portfolio of ${ME.name}. Each project has a page with what it does, how it was built, what it was built with and where the code is.
 
 ## Main pages
 
-- [Portfolio home](${SITE_URL}/): Overview, experience, working system, selected projects, and contact details.
+- [Home](${SITE_URL}/): one project built from its first table to the live app, then the projects, the skills and the contacts.
 ${projectLinks}
 
-## Additional context
+## More
 
-- [Expanded portfolio context](${SITE_URL}/llms-full.txt)
-- [Machine-readable portfolio data](${SITE_URL}/portfolio.json)
+- [The same with more detail](${SITE_URL}/llms-full.txt)
+- [The projects as JSON](${SITE_URL}/portfolio.json)
 - [Sitemap](${SITE_URL}/sitemap.xml)
 `;
 };
@@ -179,14 +180,14 @@ const renderLlmsFullTxt = () => {
 URL: ${SITE_URL}/projects/${project.slug}
 Year: ${project.year}
 Category: ${project.category}
-Summary: ${project.description}
+Summary: ${aboutProject(project)}
 Technologies: ${project.technologies.join(', ')}
 Repositories:
 ${repositories}`;
     })
     .join('\n\n');
 
-  return `# ${SITE_NAME} — expanded portfolio context
+  return `# ${SITE_NAME}: the projects in more detail
 
 ${SITE_DESCRIPTION}
 
@@ -195,13 +196,13 @@ Location: ${ME.location.city}, ${ME.location.country}
 GitHub: ${ME.social.github}
 LinkedIn: ${ME.social.linkedin}
 
-The portfolio is a public, evidence-led overview of selected software projects. Project descriptions and technology lists below are sourced from the same repository data used by the website.
+The text below comes from the same files as the website.
 
 ${projectSections}
 
-## Access boundary
+## Private repositories
 
-This file describes only public portfolio information. It does not provide private contact submissions, unpublished project material, credentials, or personal account data.
+Findafew's repositories are named here but can't be opened.
 `;
 };
 
@@ -222,7 +223,7 @@ const renderPortfolioJson = () =>
         url: `${SITE_URL}/projects/${project.slug}`,
         year: project.year,
         category: project.category,
-        description: project.description,
+        description: aboutProject(project),
         technologies: project.technologies,
         repositories: project.github
       }))

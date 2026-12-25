@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clientToStage, createViewport, fitStage, intoGrown, stageToClient } from '@/lib/cinematic/stage';
+import { clientToStage, createViewport, fitStage, intoGrown } from '@/lib/cinematic/stage';
 
 describe('stage geometry', () => {
   it('fits both reference viewports and supports a narrow viewport', () => {
@@ -13,7 +13,7 @@ describe('stage geometry', () => {
       offsetY: 0,
       transform: 'translate(0.0px,0.0px) scale(1.0000)'
     });
-    expect(stageToClient(reference, { x: 720, y: 450 })).toEqual({ x: 720, y: 450 });
+    expect(clientToStage(reference, { x: 720, y: 450 })).toEqual({ x: 720, y: 450 });
 
     const wide = fitStage(createViewport(1920, 1080, 3));
     expect(wide).toMatchObject({ scale: 1.2, offsetX: 96, offsetY: 0, viewport: { dpr: 2 } });
@@ -38,11 +38,8 @@ describe('stage geometry', () => {
       transform: 'translate(0.0px,5.3px) scale(0.9882)',
       viewport: { width: 1423 }
     });
-    expect(stageToClient(stage, { x: 720, y: 450 })).toEqual({ x: 711.504, y: 449.99 });
     const browserRect = { left: 20, top: 7, width: 1423.008, height: 889.38 };
-    const client = stageToClient(stage, { x: 360, y: 675 }, browserRect);
-    expect(client).toEqual({ x: 375.752, y: 674.035 });
-    expect(clientToStage(stage, client, browserRect)).toEqual({ x: 360, y: 675 });
+    expect(clientToStage(stage, { x: 375.752, y: 674.035 }, browserRect)).toEqual({ x: 360, y: 675 });
   });
 
   it('measures the room beside the stage and grows the build into it', () => {
@@ -71,6 +68,5 @@ describe('stage geometry', () => {
     const collapsed = fitStage(createViewport(NaN, -100, NaN));
     expect(collapsed).toMatchObject({ scale: 0, viewport: { width: 0, height: 0, dpr: 1 } });
     expect(clientToStage(collapsed, { x: 999, y: -20 })).toEqual({ x: 720, y: 450 });
-    expect(stageToClient(collapsed, { x: 720, y: 450 })).toEqual({ x: 0, y: 0 });
   });
 });

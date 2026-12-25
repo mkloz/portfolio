@@ -1,8 +1,7 @@
 /* A project opening in the animated version; see project-flight.ts. The page's grain and the pointer stay above it. */
 .flight,
 .flight-ground,
-.flight-frame,
-.flight-shade {
+.flight-lift {
   position: fixed;
   inset: 0;
 }
@@ -12,11 +11,13 @@
   contain: strict;
   color: var(--foreground);
 }
-.flight-ground,
-.flight-shade {
+.flight-ground {
   background: #000;
 }
 .flight-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
   overflow: hidden;
   background: #111;
   transform-origin: 0 0;
@@ -31,13 +32,21 @@
   transform-origin: 0 0;
   will-change: transform;
 }
-/* The heading it lands on, at the size the page gives it: while the film is still up, a rem is not yet the page's. */
+.flight-veil {
+  position: absolute;
+  inset: 0;
+}
+/* The project's name on its way; the page's heading is a size of its own, which it takes as it lands. */
 .flight-name {
-  font-size: clamp(5 * var(--page-rem), 11vw, 12 * var(--page-rem));
   position: absolute;
   left: 0;
   top: 0;
+  font: 400 10rem / 0.9 var(--font-display);
+  text-transform: uppercase;
   white-space: nowrap;
+  /* The heading is set in letters of their own, without kerning, so the name lands exactly on them. */
+  font-kerning: none;
+  font-variant-ligatures: none;
   transform-origin: 0 0;
   will-change: transform;
 }

@@ -1,251 +1,76 @@
-<p align="center">
-  <img src="./public/logo.png" width="100" />
-</p>
-<p align="center">
-    <h1 align="center">Portfolio</h1>
-</p>
-<p align="center">
-  <a href="https://www.mkloz.com">🌐 Website</a> |
-  <a href="https://github.com/mkloz/portfolio">💻 Source Code</a> |
-  <a href="mailto:mykhailo.kloz@gmail.com">📧 Contact</a>
-</p>
-<p align="center">
-    <em>Showcasing creativity through code - A comprehensive portfolio website built with modern web technologies</em>
-</p>
-<p align="center">
-    <img src="https://img.shields.io/github/license/mkloz/portfolio?style=flat&color=0080ff" alt="license">
-    <img src="https://img.shields.io/github/last-commit/mkloz/portfolio?style=flat&logo=git&logoColor=white&color=0080ff" alt="last-commit">
-    <img src="https://img.shields.io/github/languages/top/mkloz/portfolio?style=flat&color=0080ff" alt="repo-top-language">
-    <img src="https://img.shields.io/github/languages/count/mkloz/portfolio?style=flat&color=0080ff" alt="repo-language-count">
-<p>
-<p align="center">
-        <em>Developed with the software and tools below.</em>
-</p>
-<p align="center">
-    <img src="https://img.shields.io/badge/TypeScript-3178C6.svg?style=flat&logo=TypeScript&logoColor=white" alt="TypeScript">
-    <img src="https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=white" alt="React">
-    <img src="https://img.shields.io/badge/Vite-B73BFE?style=flat&logo=vite&logoColor=white" alt="Vite">
-    <img src="https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat&logo=tailwind-css&logoColor=white" alt="Tailwind-CSS">
-    <img src="https://img.shields.io/badge/shadcn/ui-000000?style=flat&logo=ui&logoColor=white" alt="shadcn/ui">
-    <img src="https://img.shields.io/badge/Zustand-000000.svg?style=flat&logo=Zustand&logoColor=white" alt="Zustand">
-    <img src="https://img.shields.io/badge/React_Router-CA4245?style=flat&logo=react-router&logoColor=white" alt="React Router">
-    <img src="https://img.shields.io/badge/ESLint-4B32C3.svg?style=flat&logo=ESLint&logoColor=white" alt="ESLint">
-    <img src="https://img.shields.io/badge/Prettier-F7B93E.svg?style=flat&logo=Prettier&logoColor=white" alt="Prettier">
-    <img src="https://img.shields.io/badge/Cloudflare_Pages-F38020?style=flat&logo=cloudflare&logoColor=white" alt="Cloudflare Pages">
-    <img src="https://img.shields.io/badge/Git-F05032?style=flat&logo=git&logoColor=white" alt="Git">
-</p>
-<hr>
+# mkloz.com
 
-## 🔗 Quick Links
+The portfolio of Mykhailo Kloz: [www.mkloz.com](https://www.mkloz.com)
 
-> - [📋 Overview](#-overview)
-> - [🚀 Tech Stack](#-tech-stack)
-> - [💻 Getting Started](#-getting-started)
->   - [⚙️ Installation](#️-installation)
->   - [🕜 Running Portfolio](#-running-portfolio)
-> - [📂 Project Structure](#-project-structure)
-> - [🎨 Features](#-features)
-> - [🤝 Contributing](#-contributing)
-> - [📄 License](#-license)
+The home page comes in two versions. On a desktop with a mouse it is a film that the scroll plays: a real product,
+Findafew, is built from its first table to the live app, and then the projects, the skills and the contacts follow. On
+a phone, a small window, or with reduced motion it is a plain page with the same content. Anyone on a desktop can switch
+between the two. The project pages are one page for both, with the film's pointer and transitions added to it for the
+animated version.
 
----
+There are also things to find. The footer counts them and says where to look.
 
-## 📋 Overview
+## Built with
 
-Portfolio is a modern, responsive portfolio website showcasing my development skills and projects with stunning animations and interactive elements. Built with cutting-edge web technologies, it demonstrates advanced React patterns, TypeScript implementation, and creative UI/UX design principles.
+TypeScript, React 19, Vite 8, React Router 7 and Tailwind CSS 4. The film has no animation library: one scheduler
+(`src/lib/cinematic/scheduler.ts`) runs its scenes, which are DOM, SVG, 2D canvas and WebGL 2. Vitest, Playwright and axe
+check it, and GitHub Actions deploys it to Cloudflare Pages.
 
-### Key Features
-
-- **Modern Design**: Clean, modern interface with smooth animations and micro-interactions
-- **Responsive Layout**: Fully responsive design optimized for all device sizes and orientations
-- **Interactive Elements**: Engaging animations and interactive components.
-- **Dark Mode**: Seamless dark/light theme switching with smooth transitions and persistence
-- **Performance Optimized**: Optimized for speed with lazy loading, code splitting, and efficient rendering
-- **Accessibility**: Built with accessibility in mind using semantic HTML and ARIA attributes
-- **Project Showcases**: Detailed project presentations with interactive demos and technical insights
-- **Contact Integration**: Professional contact form with social media integration
-
-### Project Statistics
-
-- **12+ Technologies** used across the stack
-- **10+ Features** implemented
-- **12.6k+ Lines of Code** written
-- **20+ Commits** to the repository
-- **95+ Performance Score** achieved
-
----
-
-## 🚀 Tech Stack
-
-- **Core**: [TypeScript](https://www.typescriptlang.org/), [React](https://reactjs.org/), [React DOM](https://reactjs.org/docs/react-dom.html), [React Router DOM](https://reactrouter.com/), [Vite](https://vitejs.dev/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/), [shadcn/ui](https://ui.shadcn.com/), [Radix UI](https://www.radix-ui.com/), [Tailwind CSS Animate](https://github.com/jamiebuilds/tailwindcss-animate)
-- **Animations**: [Framer Motion](https://www.framer.com/motion/)
-- **State Management**: [Zustand](https://zustand-demo.pmnd.rs/)
-- **Icons**: [Lucide React](https://lucide.dev/), [React Icons](https://react-icons.github.io/react-icons/)
-- **UI Components**: [Vaul](https://vaul.emilkowal.ski/) (Drawer), [Sonner](https://sonner.emilkowal.ski/) (Toasts)
-- **Development**: [ESLint](https://eslint.org/), [Prettier](https://prettier.io/), [Husky](https://typicode.github.io/husky/), [lint-staged](https://github.com/okonet/lint-staged)
-- **Deployment**: [Cloudflare Pages](https://pages.cloudflare.com/) through GitHub Actions and Wrangler
-
----
-
-## 💻 Getting Started
-
-### ⚙️ Installation
-
-1. Clone the portfolio repository:
+## Run it
 
 ```sh
 git clone https://github.com/mkloz/portfolio
-```
-
-2. Change to the project directory:
-
-```shellscript
 cd portfolio
-```
-
-3. Install the dependencies:
-
-```shellscript
 npm install
+npm run dev        # http://localhost:3000
 ```
 
-### 🕜 Running Portfolio
+| Command                        | What it does                                                           |
+| ------------------------------ | ---------------------------------------------------------------------- |
+| `npm run build`                | Production build in `dist/`, with route shells and discovery files     |
+| `npm run preview`              | Serves that build                                                      |
+| `npm run pages:dev`            | Serves it through the Cloudflare Pages runtime                         |
+| `npm run check`                | Formatting, lint, types and unit tests                                 |
+| `npm run check:release`        | The same with the build, the audit and the size budgets, as CI runs it |
+| `npm run test:e2e`             | Browser tests, with accessibility checks                               |
+| `npm run test:visual <folder>` | Compares screenshots of the main screens with an earlier build         |
 
-Use the following command to run the portfolio in development mode:
-
-```shellscript
-npm run dev
-```
-
-The application will be available at `http://localhost:5173` (or the port specified in your Vite configuration).
-
-### 📦 Building for Production
-
-To build the application for production:
-
-```shellscript
-npm run build
-```
-
-To preview the production build locally:
-
-```shellscript
-npm run preview
-```
-
-### 🔧 Development Commands
-
-```shellscript
-# Lint the code
-npm run lint
-
-# Fix linting issues
-npm run lint:fix
-
-# Format code with Prettier
-npm run format
-
-# Check formatting without modifying files
-npm run format:check
-
-# Type-check the project
-npm run typecheck
-
-# Check only files changed in Git
-npm run check:changed
-
-# Run the normal local quality gate
-npm run check
-
-# Run the full CI/release gate
-npm run check:release
-
-# Serve the production artifact with the Cloudflare Pages runtime
-npm run build && npm run pages:dev
-```
-
-### Cloudflare Pages CI/CD
-
-`.github/workflows/ci-cd.yml` builds and verifies one immutable `dist` artifact. Same-repository pull requests can deploy that artifact to a Pages preview, while pushes to `main` deploy it to production. Deployment requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` secrets plus the optional `CLOUDFLARE_PAGES_PROJECT_NAME` variable.
-
-The production build also creates route-specific HTML, a real 404 page, security headers, `robots.txt`, `sitemap.xml`, `llm.txt`, the standard `llms.txt`, `llms-full.txt`, `humans.txt`, and `portfolio.json`.
-
-Cloudflare Pages middleware redirects the legacy `me.mkloz.com`, `portfolio.mkloz.com`, and production `pages.dev` hostnames to the canonical `www.mkloz.com` origin while leaving certificate-validation requests untouched.
-
-## 📂 Project Structure
+## Where things are
 
 ```plaintext
 src/
-├── assets/           # Static assets and logo components
-│   └── logos/        # Technology logos and icons
-├── components/       # Reusable UI components
-│   ├── common/       # Common components (buttons, links, etc.)
-│   ├── dev/          # Development-only components
-│   └── ui/           # shadcn/ui components
-├── config/           # Application configuration
-├── data/             # Static data and content
-│   ├── projects/     # Project information and data
-│   └── technologies.ts # Technology definitions
-├── hooks/            # Custom React hooks
-├── lib/              # Utility functions and helpers
-├── pages/            # Page components and layouts
-│   ├── home/         # Home page sections
-│   ├── not-found/    # 404 page
-│   └── project-detail/ # Project detail pages
-├── services/         # Data services and API calls
-├── styles/           # Global styles and animations
-└── router.tsx        # Application routing
+├── pages/
+│   ├── cinematic/home/   The film: one folder for each scene
+│   ├── home/             The simple home page
+│   ├── project-detail/   The project pages, shared by both versions
+│   └── not-found/
+├── components/
+│   ├── common/           What the simple version and the project pages share
+│   ├── motion/           What the animated version adds: pointer, transitions, letter steps
+│   ├── glass/            The refraction behind the pointer
+│   ├── space/            The dark behind the pages, and what floats in it, in WebGL
+│   ├── secrets/          The things to find, and the page on paper
+│   └── canvasui/         Four canvas effects
+├── data/                 Every fact on the site: projects, skills, copy
+├── experience/           Which version a visitor gets
+├── lib/                  Timeline, scheduler, springs, easing
+└── styles/
+test/                     Unit, browser and parity tests
+scripts/                  Route shells, sitemap and size checks for the build
 ```
 
-## 🎨 Features
+`docs/redesign/DECISIONS.md` says why things are the way they are.
 
-### Core Features
+## Deployment
 
-- **Responsive Design**: Optimized for desktop, tablet, and mobile devices
-- **Dark/Light Theme**: Seamless theme switching with persistent preferences
-- **Interactive Elements**: Engaging hover effects and micro-interactions
-- **Performance Optimized**: Lazy loading, code splitting, and efficient rendering
-- **Accessibility**: WCAG 2.1 compliant with semantic HTML and ARIA attributes
+`.github/workflows/ci-cd.yml` builds and checks one `dist` artifact. Pull requests from this repository can deploy it as a
+preview, and a push to `main` deploys it to production. It needs the `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`
+secrets; `CLOUDFLARE_PAGES_PROJECT_NAME` is optional.
 
-### Project Showcase
+The build also writes HTML for every route, a real 404 page, security headers, `robots.txt`, `sitemap.xml`, `llms.txt`,
+`llms-full.txt`, `humans.txt` and `portfolio.json`. A Pages middleware redirects the older hostnames to
+`www.mkloz.com`.
 
-- **Detailed Project Pages**: Comprehensive project information with technical details
-- **Interactive Demos**: Live demonstrations of project functionality
-- **Technology Stack**: Visual representation of technologies used
-- **Project Gallery**: Screenshots and visual highlights
-- **Technical Architecture**: Step-by-step breakdown of project implementation
+## License
 
-### Contact & Social
-
-- **Contact Form**: Professional contact form with validation
-- **Social Links**: Integration with GitHub, LinkedIn, Telegram, and WhatsApp
-- **Location Information**: Current location and availability status
-- **Professional Stats**: Years of experience, projects completed, and lines of code
-
-## 🤝 Contributing
-
-Contributions are welcome! Here are several ways you can contribute:
-
-- **[Submit Pull Requests](https://github.com/mkloz/portfolio/pulls)**: Review open PRs, and submit your own PRs.
-- **[Join the Discussions](https://github.com/mkloz/portfolio/discussions)**: Share your insights, provide feedback, or ask questions.
-- **[Report Issues](https://github.com/mkloz/portfolio/issues)**: Submit bugs found or log feature requests.
-
-<details>
-<summary>Contributing Guidelines</summary>
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-Please ensure your code follows the existing style and includes appropriate tests.
-
-</details>
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
+[MIT](LICENSE)

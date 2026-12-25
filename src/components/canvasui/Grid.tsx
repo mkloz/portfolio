@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-export interface GridOptions {
+interface GridOptions {
   /** Size of each grid tile in CSS pixels. */
   tileSize?: number;
   /** Gap between tiles in CSS pixels. */
@@ -39,7 +39,7 @@ export interface GridOptions {
   idleRipples?: number;
 }
 
-export interface GridElements {
+interface GridElements {
   /** Canvas with layoutsubtree that hosts the HTML content. */
   source: HTMLCanvasElement;
   /** The element inside the source canvas that gets captured. */
@@ -790,5 +790,3 @@ export function Grid({ children, className, style, ...options }: GridProps) {
     </div>
   );
 }
-
-export default Grid;

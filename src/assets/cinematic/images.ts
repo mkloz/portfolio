@@ -1,4 +1,4 @@
-export type CinematicAssetRole =
+type CinematicAssetRole =
   'hero-portrait' | 'footer-portrait' | 'grain' | 'findafew-card' | 'reel-project' | 'findafew-loader';
 
 export interface CinematicImageAsset {
@@ -109,6 +109,18 @@ export const cinematicImages = {
       590
     )
   ],
+  // What the product shows round the two photos, cut from its own screens: the rest of each photo, blurred behind the
+  // plan's words, the tops of the next three plans, and four of its people side by side.
+  findafewBodies: [
+    new URL('./images/ff-body1.webp', import.meta.url).href,
+    new URL('./images/ff-body2.webp', import.meta.url).href
+  ],
+  findafewNext: [
+    new URL('./images/ff-next1.webp', import.meta.url).href,
+    new URL('./images/ff-next2.webp', import.meta.url).href,
+    new URL('./images/ff-next3.webp', import.meta.url).href
+  ],
+  findafewFaces: new URL('./images/ff-faces.webp', import.meta.url).href,
   reel: [
     reel(
       new URL('./images/uevent-app.avif', import.meta.url).href,

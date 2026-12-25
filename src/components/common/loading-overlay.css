@@ -163,12 +163,9 @@
     transform-origin: 49% 38%;
   }
 }
+/* The letters stand from the first paint, before the page's script has loaded (style.css), so they only ever leave. */
 @keyframes classic-blink {
-  0% {
-    clip-path: inset(44% 0);
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  13%,
+  0%,
   76% {
     clip-path: inset(0);
     animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);

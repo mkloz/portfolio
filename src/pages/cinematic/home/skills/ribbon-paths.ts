@@ -3,86 +3,138 @@ import { clamp, easeOutCubic, lerp, segmentProgress, smoothstep } from '@/lib/ci
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { Point } from '@/lib/cinematic/types';
 
-export const RIBBON_WIDTH = 46;
-const LANE_Y = [130, 300, 470, 640, 800];
-const LANE_CROSSING_WIDTH = 620;
-const SAMPLE_SPACING = 6;
-const POINTER_RADIUS = 260;
-const POINTER_GAIN = 0.6;
-const POINTER_FALLOFF = 75;
-const POINTER_SPREAD = 110;
+import { createString, type RibbonString } from './ribbon-string';
 
-// Back to front. Crossing lanes give the flat weave its shape and keep the type upright.
-const ribbonRoutes = [
-  { group: 1, fromRight: false, start: 1, crossings: [[0, 420]], phase: 0.4 },
+/**
+ * Five flat ribbons, woven: all of them one height from end to end, and where two cross, one passes over and the other
+ * under. Each is stretched like a string (ribbon-string.ts), and what is printed on it moves with it. Everything along
+ * a ribbon is counted in steps of its path.
+ */
+
+/** A ribbon's height, everywhere along it. */
+export const RIBBON_WIDTH = 54;
+/** The length of one step at rest, in stage units. */
+export const STEP = 6;
+const PATH = [-460, 1900] as const;
+
+/** Where a ribbon passes: how far across, how far down, and how high it lies in the weave. It runs level there. */
+type Place = readonly [x: number, y: number, over: number];
+interface Route {
+  readonly group: number;
+  readonly fromRight: boolean;
+  readonly places: readonly Place[];
+  readonly phase: number;
+}
+const ribbonRoutes: readonly Route[] = [
+  {
+    group: 1,
+    fromRight: false,
+    places: [
+      [-460, 296, 4],
+      [150, 288, 4],
+      [800, 118, 3.4],
+      [1900, 104, 1]
+    ],
+    phase: 0.4
+  },
   {
     group: 2,
     fromRight: true,
-    start: 3,
-    crossings: [
-      [2, 300],
-      [1, 900]
+    places: [
+      [-460, 648, 1],
+      [180, 636, 2],
+      [1180, 282, 1],
+      [1900, 262, 1]
     ],
     phase: 2.1
   },
   {
     group: 4,
     fromRight: false,
-    start: 2,
-    crossings: [
-      [3, 300],
-      [4, 1150]
+    places: [
+      [-460, 470, 2],
+      [130, 464, 3],
+      [960, 796, 3],
+      [1900, 812, 3]
     ],
     phase: 3.7
   },
-  { group: 3, fromRight: true, start: 4, crossings: [[3, 1150]], phase: 5.2 },
+  {
+    group: 3,
+    fromRight: true,
+    places: [
+      [-460, 822, 1],
+      [380, 812, 1],
+      [1220, 640, 2],
+      [1900, 628, 2]
+    ],
+    phase: 5.2
+  },
   {
     group: 0,
     fromRight: false,
-    start: 0,
-    crossings: [
-      [1, 420],
-      [2, 900]
+    places: [
+      [-460, 104, 2],
+      [140, 112, 2],
+      [1120, 456, 5],
+      [1900, 466, 5]
     ],
     phase: 1.3
   }
-] as const;
+];
 
 export const CORE_RIBBON = ribbonRoutes.findIndex(({ group }) => group === 0);
 export const ribbonForGroup = (group: number) => ribbonRoutes.findIndex((ribbon) => ribbon.group === group);
 
 interface RibbonGlyph {
-  readonly middle: number;
+  /** Its middle, in steps. */
+  readonly at: number;
   readonly char: string;
   readonly isTag: boolean;
-  readonly advance: number;
+  /** Half the room it takes, in steps. */
+  readonly half: number;
+}
+/** A skill, or the group's name, as it stands on the ribbon now, in steps. */
+export interface RibbonWord {
+  readonly from: number;
+  readonly to: number;
+  readonly isTag: boolean;
 }
 export interface RibbonSurface {
   readonly start: number;
   readonly end: number;
-  readonly width: number;
-  readonly grey: number;
   readonly dark: boolean;
   readonly textAlpha: number;
+}
+interface RibbonLetter {
+  readonly char: string;
+  readonly isTag: boolean;
+  /** Part of a word, and not of the space between two. */
+  readonly inWord: boolean;
 }
 export interface Ribbon {
   readonly group: number;
   readonly fromRight: boolean;
-  readonly width: number;
   readonly phase: number;
   readonly direction: number;
   readonly fallDelay: number;
   readonly fallDrift: number;
+  /** Its path at rest, and how high it lies in the weave there. */
   readonly baseX: Float32Array;
   readonly baseY: Float32Array;
-  readonly baseArc: readonly number[];
+  readonly over: Float32Array;
+  /** Its last step. */
+  readonly length: number;
+  /** Mean height in the weave, by which it is drawn. */
+  readonly level: number;
+  /** As it is now: its path, and half its height: the ribbon's own, until it opens into its list. */
   readonly x: Float32Array;
   readonly y: Float32Array;
-  readonly arc: Float32Array;
-  readonly text: readonly { char: string; isTag: boolean }[];
+  readonly half: Float32Array;
+  readonly string: RibbonString;
+  readonly text: readonly RibbonLetter[];
   readonly glyphs: RibbonGlyph[];
-  readonly tags: number[];
-  length: number;
+  readonly words: RibbonWord[];
   light: number;
   textOffset: number;
   period: number;
@@ -93,88 +145,78 @@ export interface PathSample {
   y: number;
   angle: number;
 }
+export const pathSample = (): PathSample => ({ x: 0, y: 0, angle: 0 });
 
-function controlPoints(route: (typeof ribbonRoutes)[number]): Point[] {
-  const points: Point[] = [];
-  for (let x = -460; x <= 1900; x += 40) {
-    let lane = route.start as number;
-    let y = LANE_Y[lane];
-    for (const [next, at] of route.crossings) {
-      y += (LANE_Y[next] - LANE_Y[lane]) * smoothstep(clamp((x - at) / LANE_CROSSING_WIDTH + 0.5));
-      lane = next;
-    }
-    points.push({ x, y: y + 9 * Math.sin((x / 760) * 6.2832 + route.phase) });
-  }
-  return points;
+/** Where a route passes at x, and how high it lies there. */
+function placeAt(places: readonly Place[], x: number): readonly [y: number, over: number] {
+  const next = places.findIndex(([at]) => at >= x);
+  if (next === 0) return [places[0][1], places[0][2]];
+  if (next < 0) return [places[places.length - 1][1], places[places.length - 1][2]];
+  const [x0, y0, over0] = places[next - 1];
+  const [x1, y1, over1] = places[next];
+  const f = smoothstep((x - x0) / (x1 - x0));
+  return [lerp(y0, y1, f), lerp(over0, over1, f)];
 }
 
-function resamplePath(points: readonly Point[]) {
-  const raw: Point[] = [];
-  const last = points.length - 1;
-  for (let i = 0; i < last; i++) {
-    const a = points[Math.max(0, i - 1)];
-    const b = points[i];
-    const c = points[i + 1];
-    const d = points[Math.min(last, i + 2)];
-    for (let k = 0; k < 28; k++) {
-      const u = k / 28;
-      const u2 = u * u;
-      const u3 = u2 * u;
-      const interpolate = (key: keyof Point) =>
-        0.5 *
-        (2 * b[key] +
-          (-a[key] + c[key]) * u +
-          (2 * a[key] - 5 * b[key] + 4 * c[key] - d[key]) * u2 +
-          (-a[key] + 3 * b[key] - 3 * c[key] + d[key]) * u3);
-      raw.push({ x: interpolate('x'), y: interpolate('y') });
-    }
-  }
-  raw.push(points[last]);
-  const arc = [0];
-  for (let i = 1; i < raw.length; i++) {
-    arc.push(arc[i - 1] + Math.hypot(raw[i].x - raw[i - 1].x, raw[i].y - raw[i - 1].y));
-  }
+/** Points at one step from each other along the route. */
+function walk({ places, phase }: Route) {
+  const at = (x: number) => placeAt(places, x)[0] + 9 * Math.sin((x / 760) * 2 * Math.PI + phase);
   const x: number[] = [];
   const y: number[] = [];
-  let i = 0;
-  for (let q = 0; q <= arc[arc.length - 1]; q += SAMPLE_SPACING) {
-    while (i < arc.length - 2 && arc[i + 1] < q) i++;
-    const f = (q - arc[i]) / (arc[i + 1] - arc[i] || 1);
-    x.push(lerp(raw[i].x, raw[i + 1].x, f));
-    y.push(lerp(raw[i].y, raw[i + 1].y, f));
+  let left = 0;
+  let [px, py] = [PATH[0] as number, at(PATH[0])];
+  x.push(px);
+  y.push(py);
+  for (let qx = PATH[0] + 1; qx <= PATH[1]; qx++) {
+    const qy = at(qx);
+    const way = Math.hypot(qx - px, qy - py);
+    left += way;
+    if (left >= STEP) {
+      const back = (left - STEP) / way;
+      x.push(lerp(qx, px, back));
+      y.push(lerp(qy, py, back));
+      left -= STEP;
+    }
+    [px, py] = [qx, qy];
   }
   return { baseX: Float32Array.from(x), baseY: Float32Array.from(y) };
 }
 
 export function createRibbons(): Ribbon[] {
   return ribbonRoutes.map((route, index) => {
-    const { baseX, baseY } = resamplePath(controlPoints(route));
-    const baseArc = [0];
-    for (let i = 1; i < baseX.length; i++) {
-      baseArc.push(baseArc[i - 1] + Math.hypot(baseX[i] - baseX[i - 1], baseY[i] - baseY[i - 1]));
-    }
+    const { baseX, baseY } = walk(route);
+    const count = baseX.length;
+    const over = baseX.map((x) => placeAt(route.places, x)[1]);
     const [name, technologies] = skillGroups[route.group];
+    const letters = (words: string, isTag: boolean, inWord: boolean) =>
+      Array.from(words.toUpperCase(), (char): RibbonLetter => ({ char, isTag, inWord }));
     return {
       group: route.group,
       fromRight: route.fromRight,
-      width: route.group === 0 ? RIBBON_WIDTH * 1.06 : RIBBON_WIDTH,
       phase: index * 1.7,
       direction: index % 2 ? -1 : 1,
       fallDelay: 0.04 * index,
       fallDrift: ((index % 3) - 1) * 70,
       baseX,
       baseY,
-      baseArc,
+      over,
+      length: count - 1,
+      level: over.reduce((sum, value) => sum + value, 0) / count,
       x: baseX.slice(),
       y: baseY.slice(),
-      arc: new Float32Array(baseX.length),
+      half: new Float32Array(count).fill(RIBBON_WIDTH / 2),
+      string: createString(count, STEP),
       text: [
-        ...Array.from(name.toUpperCase(), (char) => ({ char, isTag: true })),
-        ...Array.from(`      ${technologies.join('   ·   ').toUpperCase()}      `, (char) => ({ char, isTag: false }))
+        ...letters(name, true, true),
+        ...letters('      ', false, false),
+        ...technologies.flatMap((technology, i) => [
+          ...(i ? letters('   ·   ', false, false) : []),
+          ...letters(technology, false, true)
+        ]),
+        ...letters('      ', false, false)
       ],
       glyphs: [],
-      tags: [],
-      length: 1,
+      words: [],
       light: route.group === 0 ? 1 : 0,
       textOffset: 0,
       period: 1,
@@ -183,42 +225,61 @@ export function createRibbons(): Ribbon[] {
   });
 }
 
-function lowerSample(values: Float32Array, value: number) {
-  let low = 0;
-  let high = values.length - 1;
-  while (high - low > 1) {
-    const middle = (low + high) >> 1;
-    if (values[middle] < value) low = middle;
-    else high = middle;
-  }
-  return low;
-}
-
-export function samplePath(ribbon: Ribbon, distance: number, out: PathSample) {
-  const q = clamp(distance, 0, ribbon.arc[ribbon.arc.length - 1]);
-  const low = lowerSample(ribbon.arc, q);
-  const high = low + 1;
-  const f = (q - ribbon.arc[low]) / (ribbon.arc[high] - ribbon.arc[low] || 1);
-  const dx = ribbon.x[high] - ribbon.x[low];
-  const dy = ribbon.y[high] - ribbon.y[low];
-  out.x = ribbon.x[low] + dx * f;
-  out.y = ribbon.y[low] + dy * f;
+/** The ribbon at a place along it. */
+export function samplePath({ x, y, length }: Ribbon, at: number, out: PathSample) {
+  const place = clamp(at, 0, length);
+  const i = Math.min(Math.floor(place), length - 1);
+  const f = place - i;
+  const dx = x[i + 1] - x[i];
+  const dy = y[i + 1] - y[i];
+  out.x = x[i] + dx * f;
+  out.y = y[i] + dy * f;
   out.angle = Math.atan2(dy, dx);
   return out;
 }
 
-function interpolateAtX(ribbon: Ribbon, x: number, values: Float32Array) {
-  const px = ribbon.x;
-  const last = px.length - 1;
-  if (x <= px[0]) return values[0];
-  if (x >= px[last]) return values[last];
-  const low = lowerSample(px, x);
-  const f = (x - px[low]) / (px[low + 1] - px[low] || 1);
-  return lerp(values[low], values[low + 1], f);
+/** The step at x, not looking further back than `from`. */
+function stepAtX(ribbon: Ribbon, x: number, from = 0) {
+  const last = ribbon.length;
+  let i = from;
+  while (i < last - 1 && ribbon.x[i + 1] < x) i++;
+  return i + clamp((x - ribbon.x[i]) / (ribbon.x[i + 1] - ribbon.x[i] || 1));
+}
+const alongAt = (values: Float32Array, at: number) => {
+  const i = Math.min(Math.floor(at), values.length - 2);
+  return lerp(values[i], values[i + 1], at - i);
+};
+export const ribbonYAtX = (ribbon: Ribbon, x: number) => alongAt(ribbon.y, stepAtX(ribbon, x));
+/** Where x is along it, and how far down it would be there if nothing pulled at its string. */
+export function restAt(ribbon: Ribbon, x: number) {
+  const at = stepAtX(ribbon, x);
+  return { at, y: alongAt(ribbon.y, at) - alongAt(ribbon.string.off, at) };
 }
 
-export const ribbonYAtX = (ribbon: Ribbon, x: number) => interpolateAtX(ribbon, x, ribbon.y);
-export const ribbonArcAtX = (ribbon: Ribbon, x: number) => interpolateAtX(ribbon, x, ribbon.arc);
+export interface Crossing {
+  /** Where it is on each of the two, in steps, and which is in front. */
+  readonly a: number;
+  readonly b: number;
+  readonly aInFront: boolean;
+}
+const CROSSING_STEP = 8;
+/** Where two ribbons cross, and which of them lies over the other there. */
+export function crossings(a: Ribbon, b: Ribbon): Crossing[] {
+  const found: Crossing[] = [];
+  let [stepA, stepB, before] = [0, 0, 0];
+  for (let x = PATH[0]; x <= PATH[1]; x += CROSSING_STEP) {
+    const atA = stepAtX(a, x, Math.floor(stepA));
+    const atB = stepAtX(b, x, Math.floor(stepB));
+    const apart = alongAt(a.y, atA) - alongAt(b.y, atB);
+    if (x > PATH[0] && apart > 0 !== before > 0) {
+      const back = apart / (apart - before);
+      const [onA, onB] = [lerp(atA, stepA, back), lerp(atB, stepB, back)];
+      found.push({ a: onA, b: onB, aInFront: alongAt(a.over, onA) > alongAt(b.over, onB) });
+    }
+    [stepA, stepB, before] = [atA, atB, apart];
+  }
+  return found;
+}
 
 export function ribbonEntrance(t: number, index: number) {
   // The prototype's eo: an ease-out cubic.
@@ -227,11 +288,13 @@ export function ribbonEntrance(t: number, index: number) {
 
 export function poseRibbon(ribbon: Ribbon, t: number, now: number, reducedMotion: boolean) {
   const fall = segmentProgress(t, K.fall[0] + ribbon.fallDelay, K.fall[1] + ribbon.fallDelay) ** 2;
+  const { off } = ribbon.string;
+  ribbon.half.fill(RIBBON_WIDTH / 2);
   for (let i = 0; i < ribbon.x.length; i++) {
     let x = ribbon.baseX[i];
     let y = ribbon.baseY[i];
     if (!reducedMotion) {
-      y += Math.sin(i * 0.03 + now * 0.0009 + ribbon.phase) * 4;
+      y += Math.sin(i * 0.03 + now * 0.0009 + ribbon.phase) * 4 + off[i];
       x += Math.cos(i * 0.025 + now * 0.0007 + ribbon.phase) * 2;
     }
     if (fall > 0) {
@@ -243,73 +306,56 @@ export function poseRibbon(ribbon: Ribbon, t: number, now: number, reducedMotion
   }
 }
 
-export function straightenRibbon(ribbon: Ribbon, y: number, amount: number) {
-  const length = ribbon.baseArc[ribbon.baseArc.length - 1];
-  for (let i = 0; i < ribbon.x.length; i++) {
-    const straightX = lerp(-460, 1900, ribbon.baseArc[i] / length);
-    ribbon.x[i] = lerp(ribbon.x[i], straightX, amount);
-    ribbon.y[i] = lerp(ribbon.y[i], y, amount);
-  }
-}
+/** Room round a ribbon that still belongs to it, for the pointer. */
+const HIT_ROOM = 12;
 
-export function measureRibbon(ribbon: Ribbon, pointer: Point, pull: number) {
-  let nearest = -1;
-  let amplitude = 0;
-  let ux = 0;
-  let uy = 0;
-  if (pull > 0.01) {
+/** The ribbon at a point, and the step it is nearest to: the one on top where several lie there. */
+export function hitRibbon(
+  ribbons: readonly Ribbon[],
+  t: number,
+  { x, y }: Point,
+  skip: (index: number) => boolean
+): { readonly index: number; readonly at: number } | null {
+  let best: { index: number; at: number } | null = null;
+  let score = -Infinity;
+  ribbons.forEach((ribbon, index) => {
+    if (skip(index)) return;
+    const reach = ribbonEntrance(t, index) * ribbon.length;
+    const [start, end] = ribbon.fromRight ? [ribbon.length - reach, ribbon.length] : [0, reach];
+    let nearest = -1;
     let closest = 1e12;
-    for (let i = 0; i < ribbon.x.length; i += 2) {
-      const dx = ribbon.x[i] - pointer.x;
-      const dy = ribbon.y[i] - pointer.y;
-      const dist = dx * dx + dy * dy;
-      if (dist < closest) {
-        closest = dist;
+    for (let i = Math.ceil(start); i <= end; i++) {
+      const distance = (ribbon.x[i] - x) ** 2 + (ribbon.y[i] - y) ** 2;
+      if (distance < closest) {
+        closest = distance;
         nearest = i;
       }
     }
-    const distance = Math.sqrt(closest);
-    if (distance < POINTER_RADIUS && distance > 0.5) {
-      amplitude = POINTER_GAIN * distance * Math.exp((-distance * distance) / (2 * POINTER_FALLOFF ** 2)) * pull;
-      ux = (pointer.x - ribbon.x[nearest]) / distance;
-      uy = (pointer.y - ribbon.y[nearest]) / distance;
-    }
-  }
-  let length = 0;
-  for (let i = 0; i < ribbon.x.length; i++) {
-    let x = ribbon.x[i];
-    let y = ribbon.y[i];
-    if (amplitude > 0.05) {
-      const offset = (i - nearest) * SAMPLE_SPACING;
-      if (offset > -3 * POINTER_SPREAD && offset < 3 * POINTER_SPREAD) {
-        const bump = amplitude * Math.exp((-offset * offset) / (2 * POINTER_SPREAD ** 2));
-        x += ux * bump;
-        y += uy * bump;
-        ribbon.x[i] = x;
-        ribbon.y[i] = y;
-      }
-    }
-    if (i) length += Math.hypot(x - ribbon.x[i - 1], y - ribbon.y[i - 1]);
-    ribbon.arc[i] = length;
-  }
-  ribbon.length = length;
+    if (nearest < 0) return;
+    const out = Math.sqrt(closest) - ribbon.half[nearest];
+    if (out > HIT_ROOM) return;
+    // On it, the upper one wins; beside it, the one that is less far off, and only where nothing lies.
+    const next = out <= 0 ? 100 + ribbon.over[nearest] : -out;
+    if (next <= score) return;
+    score = next;
+    const other = Math.min(ribbon.length, nearest + 1);
+    const [dx, dy] = [ribbon.x[other] - ribbon.x[nearest], ribbon.y[other] - ribbon.y[nearest]];
+    const along = ((x - ribbon.x[nearest]) * dx + (y - ribbon.y[nearest]) * dy) / (dx * dx + dy * dy || 1);
+    best = { index, at: nearest + clamp(along, -0.5, 0.5) };
+  });
+  return best;
 }
 
-export function hitRibbon(ribbons: readonly Ribbon[], order: readonly number[], t: number, x: number, y: number) {
-  for (let layer = order.length - 1; layer >= 0; layer--) {
-    const index = order[layer];
-    const ribbon = ribbons[index];
-    const reach = ribbonEntrance(t, index) * (ribbon.length + 20);
-    const start = ribbon.fromRight ? Math.max(0, ribbon.length - reach) : 0;
-    const end = ribbon.fromRight ? ribbon.length : Math.min(ribbon.length, reach);
-    if (end - start < 20) continue;
-    const radius = (ribbon.width / 2 + 22) ** 2;
-    for (let i = 0; i < ribbon.x.length; i += 2) {
-      if (ribbon.arc[i] < start || ribbon.arc[i] > end) continue;
-      const dx = ribbon.x[i] - x;
-      const dy = ribbon.y[i] - y;
-      if (dx * dx + dy * dy < radius) return index;
+/** The word at a step, or the nearest one to it. */
+export function wordAt(words: readonly RibbonWord[], at: number): RibbonWord | null {
+  let best: RibbonWord | null = null;
+  let closest = Infinity;
+  for (const word of words) {
+    const away = Math.max(word.from - at, at - word.to, 0);
+    if (away < closest) {
+      closest = away;
+      best = word;
     }
   }
-  return -1;
+  return best;
 }

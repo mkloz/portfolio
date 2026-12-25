@@ -1,13 +1,12 @@
 [data-experience='cinematic'] .cin-process .proc-pUI {
   overflow: hidden;
-  background: #050505;
+  background: #101010;
 }
 [data-experience='cinematic'] .cin-process .proc-bar {
   left: 0;
   top: 0;
   width: 1040px;
   height: 36px;
-  border-bottom: 1px solid #1c1c1c;
 }
 [data-experience='cinematic'] .cin-process .proc-url {
   left: 360px;
@@ -15,11 +14,20 @@
   width: 320px;
   height: 22px;
   border-radius: 11px;
-  border: 1px solid #2a2a2a;
-  background: #0d0d0d;
-  font: 500 12px/20px var(--process-text);
+  background: #262626;
+  font: 500 12px/22px var(--process-text);
   color: #e6e6e6;
   text-align: center;
+  overflow: hidden;
+}
+/* How much of the app is built. */
+[data-experience='cinematic'] .cin-process .proc-url > i {
+  inset: 0;
+  background: #474747;
+  transform-origin: 0 50%;
+}
+[data-experience='cinematic'] .cin-process .proc-url > :is(svg, span) {
+  position: relative;
 }
 [data-experience='cinematic'] .cin-process .proc-live {
   right: 16px;
@@ -28,16 +36,25 @@
   color: #fff;
   padding-left: 14px;
 }
-[data-experience='cinematic'] .cin-process .proc-live:before {
-  content: '';
-  position: absolute;
+[data-experience='cinematic'] .cin-process .proc-live > i {
   left: 0;
   top: 5px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 8px 2px rgba(255, 255, 255, 0.5);
+}
+/* A layer of colour lies exactly over the grey it colours. */
+[data-experience='cinematic'] .cin-process .proc-pUI div.c,
+[data-experience='cinematic'] .cin-process .proc-live .c {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+[data-experience='cinematic'] .cin-process .proc-live .c {
+  background: #14b8a6;
 }
 [data-experience='cinematic'] .cin-process .proc-ui {
   left: 0;
@@ -57,11 +74,11 @@
 }
 [data-experience='cinematic'] .cin-process .fill {
   border-radius: 12px;
-  background: #151515;
+  background: #1f1f1f;
 }
 [data-experience='cinematic'] .cin-process .card {
   border-radius: 14px;
-  background: #131313;
+  background: #1c1c1c;
   overflow: hidden;
 }
 [data-experience='cinematic'] .cin-process .card img {
@@ -71,58 +88,111 @@
   height: 153px;
   object-fit: cover;
 }
-[data-experience='cinematic'] .cin-process .card .gr {
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 64px;
-  background: linear-gradient(rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0));
+[data-experience='cinematic'] .cin-process .avatar {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #141414;
+}
+[data-experience='cinematic'] .cin-process .avatar .face {
+  inset: 0;
+  border-radius: inherit;
+  background-size: 400% 100%;
+}
+[data-experience='cinematic'] .cin-process .avatar .face.grey {
+  filter: grayscale(1);
+}
+[data-experience='cinematic'] .cin-process .avatar .c {
+  inset: 0;
+}
+[data-experience='cinematic'] .cin-process .avatar.you svg {
+  position: absolute;
+  left: 1.5px;
+  top: 1.5px;
+}
+[data-experience='cinematic'] .cin-process .avatar.you {
+  opacity: 0;
+  scale: 0.3;
+  transition:
+    opacity 0.2s,
+    scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+[data-experience='cinematic'] .cin-process .avatar.you.is-in {
+  opacity: 1;
+  scale: 1;
+}
+[data-experience='cinematic'] .cin-process .proc-ui .n {
+  position: relative;
 }
 [data-experience='cinematic'] .cin-process .btn {
+  padding: 0;
+  border: 0;
   border-radius: 12px;
+  /* A trace of a fill of its own, by which the film's pointer knows its ring goes round the whole button. */
+  background: rgba(0, 0, 0, 0.01);
   overflow: hidden;
+  transition: scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+[data-experience='cinematic'] .cin-process .btn:active {
+  scale: 0.93;
+  transition-duration: 0.08s;
 }
 [data-experience='cinematic'] .cin-process .btn .bf {
   left: 0;
   top: 0;
   width: 100%;
   height: 100%;
-  background: #f2f2f2;
+  background: #717171;
   transform-origin: 0 50%;
+  transition: background-color 0.25s;
 }
+[data-experience='cinematic'] .cin-process .btn .bf.c {
+  background: #36826d;
+}
+/* Its two labels stand one over the other; pressed, the button rolls to the second and its light goes down. */
 [data-experience='cinematic'] .cin-process .btn .bt {
   left: 0;
   top: 0;
   width: 100%;
-  height: 100%;
+  height: 200%;
+  transition: translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[data-experience='cinematic'] .cin-process .btn .bt > span {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   font: 700 8.5px/1 var(--process-text);
-  color: #000;
+  color: #fff;
+}
+[data-experience='cinematic'] .cin-process .btn .bt > span + span {
+  top: 50%;
+}
+[data-experience='cinematic'] .cin-process .btn[aria-pressed='true'] .bt {
+  translate: 0 -50%;
+}
+[data-experience='cinematic'] .cin-process .btn[aria-pressed='true'] .bf {
+  background: #343434;
+}
+[data-experience='cinematic'] .cin-process .btn[aria-pressed='true'] .bf.c {
+  background: #1f463c;
 }
 [data-experience='cinematic'] .cin-process .btn .bt svg {
   position: relative;
 }
 [data-experience='cinematic'] .cin-process .ph {
-  background: #262626;
+  background: #4a4a4a;
   border-radius: 3px;
 }
-[data-experience='cinematic'] .cin-process .card img.c {
-  filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
+[data-experience='cinematic'] .cin-process .proc-ui img.grey {
+  filter: grayscale(1);
 }
 [data-experience='cinematic'] .cin-process .proc-ui .card.peek img {
-  height: 153px;
-  filter: grayscale(1) blur(1.2px) brightness(0.78);
-}
-[data-experience='cinematic'] .cin-process .proc-ui .card.peek img.c {
-  filter: blur(1.2px) brightness(0.82) contrast(1.05) saturate(0.7);
-}
-[data-experience='cinematic'] .cin-process .proc-ui .card.peek i {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.35));
+  height: 100%;
 }
 [data-experience='cinematic'] .cin-process .proc-ui .hl {
   background: rgba(255, 255, 255, 0.075);
@@ -137,23 +207,10 @@
   height: 155px;
   overflow: hidden;
   background: #0f0f0f;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 [data-experience='cinematic'] .cin-process .proc-ui .card .gl img {
-  left: -15%;
-  top: -60%;
-  width: 130%;
-  height: 200%;
-  object-fit: cover;
-  filter: blur(18px) brightness(0.3);
-}
-[data-experience='cinematic'] .cin-process .proc-ui .card .gl img.c {
-  filter: blur(18px) brightness(0.36) saturate(0.85);
-}
-[data-experience='cinematic'] .cin-process .proc-ui .card .gl i {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(rgba(10, 10, 10, 0.3), rgba(10, 10, 10, 0.62));
+  height: 100%;
+  object-fit: fill;
 }
 [data-experience='cinematic'] .cin-process .proc-ui .badge {
   border-radius: 50%;
@@ -177,58 +234,24 @@
   border-radius: 12px;
   border: 1.5px solid #fff;
 }
-[data-experience='cinematic'] .cin-process .proc-sweep {
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    105deg,
-    rgba(255, 255, 255, 0) 42%,
-    rgba(255, 255, 255, 0.16) 50%,
-    rgba(255, 255, 255, 0) 58%
-  );
+[data-experience='cinematic'] .cin-process :is(.proc-ripple, .proc-cur) {
   pointer-events: none;
 }
-[data-experience='cinematic'] .cin-process .vig {
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(ellipse 75% 80% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42));
-  pointer-events: none;
+/* A plan lifts whole, with its words and its button. */
+[data-experience='cinematic'] .cin-process .plan-lift {
+  transition: translate 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-[data-experience='cinematic'] .cin-process .proc-glare {
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.35s;
-  background: radial-gradient(circle 260px at 50% 50%, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 70%);
+[data-experience='cinematic'] .cin-process .plan .card {
+  transition: box-shadow 0.45s;
 }
-[data-experience='cinematic'] .cin-process .proc-pUI.hot .proc-glare {
-  opacity: 1;
+[data-experience='cinematic'] .cin-process .is-alive .plan:is(:hover, :focus-within) .plan-lift {
+  translate: 0 -4px;
 }
-
-[data-experience='cinematic'] .cin-process .card {
-  transition:
-    transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
-    box-shadow 0.45s;
-}
-
-[data-experience='cinematic'] .cin-process .card[data-hover]:hover {
-  transform: translateY(-4px);
+[data-experience='cinematic'] .cin-process .is-alive .plan:is(:hover, :focus-within) .card {
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
 }
-
-[data-experience='cinematic'] .cin-process .btn .bf {
-  transition: filter 0.25s;
-}
-
 [data-experience='cinematic'] .cin-process .btn:hover .bf {
-  filter: brightness(0.85);
+  filter: brightness(1.15);
 }
 
 [data-experience='cinematic'] .cin-process .proc-ui img {

@@ -2,7 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-export interface ParticleRevealOptions {
+interface ParticleRevealOptions {
   /** Reveal radius around the cursor in CSS pixels. */
   radius?: number;
   /** Feather of the reveal edge as a fraction of the radius (0 to 1). */
@@ -27,7 +27,7 @@ export interface ParticleRevealOptions {
   smoothing?: number;
 }
 
-export interface ParticleRevealElements {
+interface ParticleRevealElements {
   /** Canvas with layoutsubtree that hosts the HTML content. */
   source: HTMLCanvasElement;
   /** The element inside the source canvas that gets captured. */
@@ -563,5 +563,3 @@ export function ParticleReveal({ children, className, style, ...options }: Parti
     </div>
   );
 }
-
-export default ParticleReveal;

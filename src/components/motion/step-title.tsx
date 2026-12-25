@@ -12,9 +12,9 @@ const LETTER_GAP_MS = 34;
 
 /**
  * A heading's words. In the animated version its letters step up into their line, one after another, the first time
- * the heading comes into view; the simple version shows plain text.
+ * the heading comes into view; the simple version shows plain text, or, `split`, the same letters standing still.
  */
-export function StepTitle({ text }: { text: string }) {
+export function StepTitle({ text, split = false }: { text: string; split?: boolean }) {
   const motion = useContext(MotionContext);
   const root = useRef<HTMLSpanElement>(null);
 
@@ -47,7 +47,7 @@ export function StepTitle({ text }: { text: string }) {
     };
   }, [motion, text]);
 
-  if (!motion) return text;
+  if (!motion) return split ? <RollText text={text} /> : text;
   return (
     <span ref={root} className="step-title">
       {text.split(' ').map((word, i) => (

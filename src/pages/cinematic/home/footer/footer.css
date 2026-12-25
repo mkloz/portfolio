@@ -25,7 +25,8 @@
 [data-experience='cinematic'] .cin-foot-talk {
   left: var(--side);
   top: 52px;
-  margin: 0;
+  /* The L's own margin, taken back: its stem stands on the same line as the small type below. */
+  margin: 0 0 0 -4px;
   font:
     400 128px/0.9 'Cinematic Anton',
     sans-serif;
@@ -84,6 +85,7 @@
 [data-experience='cinematic'] .cin-foot-info :is(.cin-foot-value, .cin-foot-mail) {
   position: relative;
   display: block;
+  width: fit-content;
   min-height: 32px;
   font:
     400 17px/32px 'Cinematic DM Sans',
@@ -92,37 +94,55 @@
   white-space: nowrap;
 }
 
+/* The address stays where it is while it is copied, and the word for it steps in beside it, clear of any glass. */
+[data-experience='cinematic'] .cin-foot-copy {
+  display: flex;
+  gap: 30px;
+}
+
 [data-experience='cinematic'] .cin-foot-mail {
   height: 32px;
   padding: 0;
-  overflow: hidden;
   border: 0;
   background: none;
 }
 
-[data-experience='cinematic'] .cin-foot-mail > span {
-  position: relative;
-  display: block;
-  transition: transform 0.45s cubic-bezier(0.2, 0.75, 0.2, 1);
+[data-experience='cinematic'] .cin-foot-mail .copy-sweep {
+  inset: 3px -4px;
 }
 
-[data-experience='cinematic'] .cin-foot-mail .cin-foot-copied {
-  position: absolute;
-  left: 0;
-  top: 100%;
+[data-experience='cinematic'] .cin-foot-copied {
+  height: 32px;
+  overflow: hidden;
+  color: #9a9a9a;
+  font:
+    400 17px/32px 'Cinematic DM Sans',
+    sans-serif;
+  white-space: nowrap;
 }
 
-[data-experience='cinematic'] .cin-foot-mail[data-copied='true'] > span {
-  transform: translateY(-100%);
+[data-experience='cinematic'] .cin-foot-copied > span {
+  visibility: hidden;
+  transform: translateY(100%);
+  transition:
+    transform 0.45s cubic-bezier(0.76, 0, 0.24, 1),
+    visibility 0s 0.45s;
 }
 
+[data-experience='cinematic'] .cin-foot-copied[data-shown='true'] > span {
+  visibility: visible;
+  transform: none;
+  transition: transform 0.5s cubic-bezier(0.76, 0, 0.24, 1) 0.12s;
+}
+
+/* Its letters start level with the columns' labels, and it grows down from there. */
 [data-experience='cinematic'] .cin-foot-mark {
   left: 0;
-  top: 352px;
+  top: 316px;
   width: 1440px;
   height: 300px;
   transform: scale(var(--mark-grow));
-  transform-origin: 50% 100%;
+  transform-origin: 50% 22px;
   overflow: hidden;
   pointer-events: none;
   color: #fff;
@@ -158,6 +178,12 @@
   white-space: nowrap;
 }
 
+/* A hair wider than its letters: a short word as wide as its line is high would get a round glass. */
+[data-experience='cinematic'] .cin-foot-nav .roll {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
 [data-experience='cinematic'] .cin-foot-reveal {
   left: 442px;
   top: 300px;
@@ -185,10 +211,6 @@
     sans-serif;
 }
 
-[data-experience='cinematic'] .cin-foot-bottom span:not(.selection-copy) {
-  position: relative;
-}
-
 /* The switch sits in the small print beside the copyright, clear of the portrait; padding gives it a
    full-size target without moving the row. */
 [data-experience='cinematic'] .cin-foot-switch {
@@ -198,6 +220,71 @@
   color: inherit;
   font: inherit;
   background: none;
+}
+
+/* The count of finds ends the row, right under its list. It keeps its room, so the clock stays put when it says
+   "Close". */
+[data-experience='cinematic'] .cin-foot-bottom .secrets--film {
+  min-width: 100px;
+  margin-left: 34px;
+  text-align: right;
+}
+
+[data-experience='cinematic'] .cin-foot-bottom .secrets--film > button {
+  margin: -12px 0;
+  padding: 12px 0;
+}
+
+/* The list of finds takes the menu's place: one line runs down the column, the menu above it is gone and the list is
+   there. */
+[data-experience='cinematic'] .cin-foot-nav {
+  clip-path: inset(-10px -30px);
+  transition:
+    clip-path 0.5s cubic-bezier(0.76, 0, 0.24, 1),
+    visibility 0s;
+}
+
+[data-experience='cinematic'] .cin-foot:has(.secrets--film[data-open='true']) .cin-foot-nav {
+  /* Over the film's own, which is written on the element. */
+  visibility: hidden !important;
+  clip-path: inset(480px -30px -10px);
+  transition:
+    clip-path 0.5s cubic-bezier(0.76, 0, 0.24, 1),
+    visibility 0s 0.5s;
+}
+
+/* While it rains the clock gives way to a remark, on the same line. */
+[data-experience='cinematic'] .cin-foot-lines {
+  display: inline-grid;
+  justify-items: end;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+[data-experience='cinematic'] .cin-foot-time [data-figure] {
+  text-align: center;
+}
+
+[data-experience='cinematic'] .cin-foot-time [data-figure='true'] {
+  width: 0.94ch;
+}
+
+[data-experience='cinematic'] .cin-foot-lines > :is(.cin-foot-time, .cin-foot-weather) {
+  grid-area: 1 / 1;
+  transition: transform 0.6s cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+/* Out of sight it does not make the line as long as itself. */
+[data-experience='cinematic'] .cin-foot-lines[data-wet='false'] .cin-foot-weather {
+  max-width: 0;
+  transform: translateY(100%);
+  transition:
+    transform 0.6s cubic-bezier(0.76, 0, 0.24, 1),
+    max-width 0s 0.6s;
+}
+
+[data-experience='cinematic'] .cin-foot-lines[data-wet='true'] .cin-foot-time {
+  transform: translateY(-100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

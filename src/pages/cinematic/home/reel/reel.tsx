@@ -1,68 +1,81 @@
 import './reel.css';
 
-import type { MouseEvent } from 'react';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
-import { cinematicImages } from '@/assets/cinematic/images';
-import { ProjectArrow } from '@/components/icons/project-arrow';
-import { createPrintHover, type PrintHover } from '@/components/motion/print-hover';
-import { RollText } from '@/components/motion/roll-text';
+import {} from '@/components/motion/cursor';
+import { lookAgain } from '@/components/motion/look-again';
+import { rollWords } from '@/components/motion/roll-hover';
+import type { Pile } from '@/components/space/pile';
+import { placed } from '@/components/space/views';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
-import { githubBase, projectRows, projectSlugs } from '@/data/cinematic/home-reel';
-import { clamp, easeInOutCubic, easeSegment, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { reelHeading } from '@/data/cinematic/home-copy';
+import { projectRows } from '@/data/cinematic/home-reel';
+import {
+  clamp,
+  dampingFactor,
+  easeInOutCubic,
+  easeSegment,
+  lerp,
+  segmentProgress,
+  smoothstep
+} from '@/lib/cinematic/easing';
+import { onGrab } from '@/lib/cinematic/grab';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 
 import { reelRowTime } from '../chapters';
-import { attribute, setInert, style } from '../frame-dom';
+import { attribute, opacity, setInert, style } from '../frame-dom';
+import { WINDOW_HEIGHT, WINDOW_WIDTH } from '../process/geometry';
 import type { ProcessReelFrame } from '../process/process';
 import { READING_IDS } from '../reading-order';
-import {
-  createReelPosition,
-  REEL_IMAGE_HEIGHT,
-  REEL_IMAGE_TOP,
-  REEL_IMAGE_WIDTH,
-  reelDim,
-  reelScale
-} from './geometry';
+import { type Brush, createBends, createWave, waveShare } from '../wave';
+import { createDetent, type Push } from './detent';
+import { fitReel, REEL_IMAGE_HEIGHT, REEL_IMAGE_WIDTH, REEL_PITCH, reelColor, reelDrum, reelEye } from './geometry';
+import { findRow, paintPicture, paintText, type ReelRowNodes } from './paint-row';
+import { ReelRow } from './reel-row';
 
-const WORD_STAGGER_MS = 12;
-const WORD_FADE_MS = 270;
-
-const bend = (x: number) => (Math.min(80, 14 * x + 4 * x * x) * Math.PI) / 180;
-function reelDrum(distance: number) {
-  const absolute = Math.abs(distance),
-    sign = distance < 0 ? -1 : 1;
-  if (absolute < 1e-4) return { y: 450, z: 0, angle: 0 };
-  const x = Math.min(absolute, 3.2),
-    count = Math.max(2, Math.ceil(x / 0.04)),
-    step = x / count;
-  let y = 0,
-    z = 0;
-  for (let i = 0; i < count; i++) {
-    const angle = bend((i + 0.5) * step);
-    y += Math.cos(angle) * step;
-    z += Math.sin(angle) * step;
-  }
-  return { y: 450 + sign * REEL_IMAGE_HEIGHT * y, z: -REEL_IMAGE_HEIGHT * z, angle: (-sign * bend(x) * 180) / Math.PI };
-}
-export interface ReelPaint {
+/** The scroll is a wheel's or a key's if one was used this recently, in ms: a hand on the scroll bar is left alone. */
+const PUSHED_LATELY = 1500;
+/** The big number is printed round a small drum of its own, which turns with the pictures: how far apart its figures
+ * are, and the drum's radius, which sets one figure's height between them. */
+const FIGURE_TURN = 74;
+const FIGURE_RADIUS = 56;
+const FIGURE_EDGE = Math.cos((FIGURE_TURN * Math.PI) / 180);
+/** The first project is in full colour by the time the reel starts to turn (logical time). */
+const FIRST_COLOR = [K.toRow[1], 8.9] as const;
+/** After the loader lands on a grey picture, its colour comes on at this rate, per second. */
+const LANDED_COLOR_RATE = 4;
+/** The last picture has stopped waving by this time on the way out (logical time). */
+const LAST_SETTLES = [K.rows[1] - 0.04, K.dropGather[0]] as const;
+/** The part of the finished build that shows as the first row's picture. */
+const BUILD_WIDTH = (WINDOW_HEIGHT * REEL_IMAGE_WIDTH) / REEL_IMAGE_HEIGHT;
+const BUILD_PICTURE = { x: (WINDOW_WIDTH - BUILD_WIDTH) / 2, y: 0, width: BUILD_WIDTH, height: WINDOW_HEIGHT };
+/** The ring of words round the drum, how far it turns from one project to the next, and how long it takes to go round by
+ * itself. */
+const RING = { radius: 1150, height: 150, z: -250, tone: 0.24 } as const;
+/** It passes under the middle picture, behind the next one. */
+const RING_Y = 374;
+const RING_STEP = 0.045;
+const RING_SECONDS = 240;
+interface ReelPaint {
   readonly process: ProcessReelFrame;
   readonly active: boolean;
   readonly moving: boolean;
   readonly row: number;
+  /** The scroll belongs in the middle of this project's part now, or null to leave it where it is. */
+  readonly centre: number | null;
   /** How far the last project's picture has turned to colour: the bridge's drop takes it over from there. */
   readonly lastColor: number;
 }
 export interface ReelHandle {
-  paint(frame: HomeFrame<unknown>, finePointer: boolean): ReelPaint;
+  paint(frame: HomeFrame, pile: Pile, finePointer: boolean): ReelPaint;
   seek(index: number): void;
   title(index: number): HTMLElement | null;
   link(index: number): HTMLAnchorElement | null;
   /** The row's picture in colour and the frame it is cropped to; the first row shows the finished build instead. */
   picture(index: number): { image: HTMLImageElement; frame: HTMLElement } | null;
   current(): number;
-  pointAt(element: Element | null, x: number, y: number): void;
+  pointAt(element: Element | null): void;
   bandAt(x: number, y: number, target: EventTarget | null): boolean;
 }
 interface ReelProps {
@@ -73,116 +86,61 @@ interface ReelProps {
 // The first row also opens from the finished screen in the build sequence.
 const FEATURED = FEATURED_PROJECT.reelRow;
 const LAST = projectRows.length - 1;
-const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
-function Github() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
-      />
-    </svg>
-  );
-}
-function Live() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3" />
-    </svg>
-  );
-}
 export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, onOpenProject, invalidate }, ref) {
   const root = useRef<HTMLElement>(null),
     band = useRef<HTMLDivElement>(null);
-  /** The picture under a mouse lifts off its frame as cloth. */
-  const hover = useRef<PrintHover | null>(null);
-  useEffect(() => {
-    const current = createPrintHover();
-    hover.current = current;
-    return () => {
-      current.dispose();
-      hover.current = null;
-    };
-  }, []);
   const titles = useRef<(HTMLElement | null)[]>([]),
     links = useRef<(HTMLAnchorElement | null)[]>([]);
   const state = useRef({
-    position: createReelPosition(),
+    detent: createDetent(),
+    /** What pushed the scroll last, and when. */
+    push: 'held' as Push,
+    pushedAt: -Infinity,
+    /** From one project to the next, in the window's pixels. */
+    height: 0,
     named: -2,
     pointed: null as HTMLElement | null,
-    sheet: false,
+    wave: createWave(),
+    /** Where the drum and the pointer were a frame ago: how far each has come since is its speed. */
+    before: null as { readonly cursor: number; readonly x: number; readonly y: number } | null,
+    /** Colour a picture has from its place on the drum, and what pointing at it adds. */
     colors: projectRows.map(() => 0),
+    pointing: projectRows.map(() => 0),
+    landed: 1,
     current: -1,
     previous: -1,
     since: 0,
     previousSince: 0,
     until: 0,
-    rowsHidden: false
+    rowsHidden: false,
+    /** The picture in the middle while it lies flat, or -1. */
+    flat: -1
   });
   const [menu, setMenu] = useState(-1);
   const nodes = useRef<{
-    column: HTMLElement | null;
+    figures: HTMLElement[];
+    /** The finished build, which is the first row's picture, and the scene that crops it. */
+    build: HTMLElement | null;
+    bends: ReturnType<typeof createBends>;
     chrome: HTMLElement[];
-    rows: {
-      image: HTMLElement | null;
-      text: HTMLElement;
-      title: HTMLElement | null;
-      year: HTMLElement | null;
-      words: HTMLElement[];
-      /** The description itself, unseen over the words drawn for its reveal; it highlights once every word shows. */
-      copy: HTMLElement | null;
-      actions: HTMLElement[];
-      act: HTMLElement | null;
-      /** Each layer's colour picture and vignette: the sharp one, then the two blurred copies. */
-      colors: HTMLElement[][];
-      dim: HTMLElement | null;
-      layers: HTMLElement[];
-    }[];
+    rows: ReelRowNodes[];
   } | null>(null);
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     nodes.current = {
-      column: el.querySelector('.reel-index-column'),
+      figures: Array.from(el.querySelectorAll<HTMLElement>('.reel-index-column span')),
+      build: document.querySelector<HTMLElement>('.proc-pUI'),
+      // Two neighbours on the drum bend at once, never three; the build is larger than the part of it that shows.
+      bends: createBends([{ crop: false }, { crop: false }, { crop: true }]),
       chrome: Array.from(el.querySelectorAll('[data-chrome]')),
-      rows: Array.from(el.querySelectorAll<HTMLElement>('[data-row]')).flatMap((row) => {
-        const text = row.querySelector<HTMLElement>('.wt');
-        if (!text) return [];
-        const image = row.querySelector<HTMLElement>('.wimg');
-        return [
-          {
-            image,
-            text,
-            title: text.querySelector('b'),
-            year: text.querySelector('em'),
-            words: Array.from(text.querySelectorAll('.wt-word')),
-            copy: text.querySelector('p .selection-copy'),
-            actions: Array.from(text.querySelectorAll('.wact > a, .wact .wib')),
-            act: text.querySelector('.wact'),
-            colors: image
-              ? Array.from(image.querySelectorAll('.reel-layer'), (layer) =>
-                  Array.from(layer.querySelectorAll<HTMLElement>('.c,.vig'))
-                )
-              : [],
-            dim: image?.querySelector('.reel-dim') ?? null,
-            layers: image ? Array.from(image.querySelectorAll('.reel-layer')) : []
-          }
-        ];
-      })
+      rows: Array.from(el.querySelectorAll<HTMLElement>('[data-row]')).flatMap((row) => findRow(row) ?? [])
     };
     return () => {
+      nodes.current?.bends.dispose();
       nodes.current = null;
     };
-  }, []);
+  }, [invalidate]);
 
   const setMenuState = (next: number) => {
     root.current?.querySelectorAll<HTMLElement>('.wmenu').forEach((node, index) => {
@@ -237,11 +195,16 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         event.clientX <= rect.right &&
         event.clientY >= rect.top &&
         event.clientY <= rect.bottom &&
-        !(target instanceof Element && target.closest('a,button,.wmenu,nav,.wimg'))
+        !(target instanceof Element && target.closest('a,button,.wmenu,nav,.wimg,.wt'))
       );
     };
     const move = (event: PointerEvent) => {
-      root.current?.querySelector<HTMLElement>('[data-row] .wt')?.classList.toggle('chov', inBand(event));
+      const text = root.current?.querySelector<HTMLElement>('[data-row] .wt');
+      const on = inBand(event);
+      if (!text || text.classList.contains('chov') === on) return;
+      text.classList.toggle('chov', on);
+      const link = links.current[FEATURED];
+      if (on && link) rollWords(link);
     };
     const click = (event: globalThis.MouseEvent) => {
       if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || !inBand(event)) return;
@@ -255,6 +218,56 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       document.removeEventListener('click', click);
     };
   }, [onOpenProject]);
+  useEffect(
+    () =>
+      onGrab<{ rows: number }>({
+        // A picture draws the reel with it: the one in the middle, or one of its neighbours.
+        take({ target }) {
+          const { current, height } = state.current;
+          const picture = target instanceof Element && target.closest('.wimg,.proc-pUI[data-cursor]');
+          return picture && current >= 0 && height > 0 && interactive(target) ? { rows: height } : null;
+        },
+        move({ rows }, by) {
+          state.current.detent.draw(-by.y / rows);
+          invalidate();
+        },
+        drop({ rows }, _, speed) {
+          state.current.detent.letGo(-speed.y / rows);
+          invalidate();
+        }
+      }),
+    [invalidate]
+  );
+  useEffect(() => {
+    const push = (event: Event) => {
+      const page = event instanceof KeyboardEvent && [' ', 'PageDown', 'PageUp'].includes(event.key);
+      Object.assign(state.current, { push: page ? 'page' : 'free', pushedAt: performance.now() });
+    };
+    window.addEventListener('wheel', push, { passive: true });
+    window.addEventListener('keydown', push);
+    return () => {
+      window.removeEventListener('wheel', push);
+      window.removeEventListener('keydown', push);
+    };
+  }, []);
+  /** The wave follows the drum's real speed; with the drum still, a pointer brushing the middle picture ripples it. */
+  const drive = ({ dt, pointer, geometry }: HomeFrame, cursor: number, finePointer: boolean) => {
+    const s = state.current;
+    const { before } = s;
+    const { x, y } = pointer.stage;
+    if (!dt) return s.wave.strength !== 0;
+    s.before = { cursor, x, y };
+    // A jump to another part of the film is a cut, not a turn.
+    if (!before || Math.abs(cursor - before.cursor) > 1.5) return false;
+    const middle = s.current === FEATURED ? nodes.current?.build : nodes.current?.rows[s.current]?.image;
+    let brush: Brush | null = null;
+    if (finePointer && pointer.on && middle && s.pointed === middle) {
+      const [dx, dy] = [x - before.x, y - before.y];
+      const height = REEL_IMAGE_HEIGHT * fitReel(geometry);
+      brush = { speed: (Math.hypot(dx, dy) / dt) * (dx < 0 ? -1 : 1), at: clamp((y - 450) / height + 0.5) };
+    }
+    return s.wave.step(dt, (cursor - before.cursor) / dt, brush);
+  };
   useImperativeHandle(ref, () => ({
     seek,
     title: (i) => titles.current[i] ?? null,
@@ -265,31 +278,8 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
       return frame && image ? { image, frame } : null;
     },
     current: () => state.current.current,
-    pointAt(element, x, y) {
-      const s = state.current;
-      const image = element?.closest<HTMLElement>('.wimg,.proc-pUI[data-cursor]') ?? null;
-      if (image !== s.pointed) {
-        hover.current?.leave();
-        s.pointed = image;
-        const picture = image?.querySelector<HTMLImageElement>('.reel-layer-0 img.c');
-        s.sheet = !!(
-          image &&
-          picture &&
-          hover.current?.enter(
-            {
-              frame: image,
-              picture,
-              before: image.querySelector('.reel-dim'),
-              // Left for another, the row's own colour picture lies down from where the canvas had lifted it.
-              onLetGo: ({ amount, scale, timing }) => {
-                picture.parentElement?.animate([{ scale }, { scale: '1 1' }], timing);
-                picture.animate([{ opacity: amount }, { opacity: 0 }], timing);
-              }
-            },
-            { clientX: x, clientY: y }
-          )
-        );
-      } else if (image) hover.current?.move({ clientX: x, clientY: y });
+    pointAt(element) {
+      state.current.pointed = element?.closest<HTMLElement>('.wimg,.proc-pUI[data-cursor]') ?? null;
     },
     bandAt(x, y, target) {
       const rect = band.current?.getBoundingClientRect();
@@ -304,20 +294,19 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         !(target instanceof Element && target.closest('a,button,.wmenu,nav,.wimg'))
       );
     },
-    paint(frame, finePointer = true) {
+    paint(frame, pile, finePointer = true) {
       const el = root.current,
-        { t, now, reducedMotion } = frame,
+        { t, now, reducedMotion, geometry } = frame,
         s = state.current;
-      let raw = 0;
-      K.list.forEach((range) => {
-        raw += easeSegment(t, range);
-      });
-      const { index, moving } = s.position(raw, t >= K.list[0][0] && t <= K.list[LAST - 1][1], frame);
+      const { index, moving, centre } = s.detent.step(now - s.pushedAt < PUSHED_LATELY ? s.push : 'held', frame);
+      const pitch = REEL_PITCH * fitReel(geometry);
+      s.height = pitch * geometry.scale;
       const cursor = index + 3.4 * easeInOutCubic(segmentProgress(t, ...K.reelExit));
-      const near = Math.round(cursor),
-        wIn = easeSegment(t, K.workIn),
-        wOut = segmentProgress(t, ...K.reelOut);
-      const next = wIn > 0.6 && near >= 0 && near < projectRows.length && Math.abs(cursor - near) < 0.2 ? near : -1;
+      const nearest = Math.round(cursor);
+      const wIn = easeSegment(t, K.workIn);
+      const wOut = segmentProgress(t, ...K.reelOut);
+      const centred = nearest >= 0 && nearest < projectRows.length && Math.abs(cursor - nearest) < 0.2;
+      const next = wIn > 0.6 && centred ? nearest : -1;
       if (next !== s.current) {
         if (s.current >= 0) {
           s.previous = s.current;
@@ -328,34 +317,55 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         s.until = now + 1600;
         setMenuState(-1);
       }
-      // Keep the fallback layers, the live app and the final handoff in sync with the pointer.
+      // Each picture's colour comes from its place on the drum, so the scroll scrubs it; pointing at one adds the rest.
       let changing = false;
+      if (frame.covered) s.landed = 0;
+      else if (s.landed < 1) {
+        s.landed =
+          reducedMotion || s.landed > 0.995 ? 1 : lerp(s.landed, 1, dampingFactor(frame.dt, LANDED_COLOR_RATE));
+        changing = s.landed < 1;
+      }
       const pointed = s.pointed;
       const rows = nodes.current?.rows;
-      // Keep the backing prints monochrome through the entire WebGL handoff.
-      // A rapid crossing can move the canvas before its previous lift has settled.
-      if (wIn > 0 && wOut < 1 && !s.sheet) {
-        const amount = 1 - Math.exp(-frame.dt * 10);
-        const release = 1 - Math.exp(-frame.dt * 16);
-        s.colors.forEach((value, i) => {
+      const lit = s.landed * smoothstep(segmentProgress(t, ...FIRST_COLOR));
+      s.colors.forEach((_, i) => {
+        s.colors[i] = lit * reelColor(i - cursor);
+      });
+      if (wIn > 0 && wOut < 1) {
+        s.pointing.forEach((value, i) => {
           const hovered =
             pointed && (i === FEATURED ? pointed.classList.contains('proc-pUI') : pointed === rows?.[i].image);
-          const goal = (finePointer ? hovered : i === s.current) ? 1 : 0;
+          const goal = finePointer && hovered ? 1 : 0;
           if (value === goal) return;
-          s.colors[i] =
-            reducedMotion || Math.abs(value - goal) < 0.003 ? goal : lerp(value, goal, goal ? amount : release);
-          changing ||= s.colors[i] !== goal;
+          s.pointing[i] =
+            reducedMotion || Math.abs(value - goal) < 0.003
+              ? goal
+              : lerp(value, goal, dampingFactor(frame.dt, goal ? 10 : 16));
+          changing ||= s.pointing[i] !== goal;
         });
-      } else s.colors.fill(0);
-      const colorFor = (i: number) => s.colors[i];
+      } else s.pointing.fill(0);
+      const colorFor = (i: number, color = s.colors[i]) => 1 - (1 - color) * (1 - s.pointing[i]);
+      const waving = !reducedMotion && wIn > 0.6 && wOut < 1 && !frame.covered && drive(frame, cursor, finePointer);
+      if (!waving) s.wave.still();
       const painted = {
         moving,
-        process: { firstRow: reelDrum(-cursor), cursor, color: colorFor(0) },
-        active: moving || changing || (now < s.until && !reducedMotion),
+        process: { firstRow: reelDrum(-cursor, pitch), cursor, color: colorFor(0) },
+        active: moving || changing || waving || (now < s.until && !reducedMotion),
         row: s.current,
-        lastColor: colorFor(LAST)
+        centre,
+        // The drop takes the last picture as it stood in the middle, not as the drum then carries it off.
+        lastColor: colorFor(LAST, lit * reelColor(LAST - index))
       };
       const shown = wIn * (1 - wOut);
+      const chrome = 1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3);
+      // How many projects there are, and since when, goes round the drum far behind it, and turns with it.
+      if (shown > 0)
+        pile.ring = {
+          ...RING,
+          view: placed(pile.air, [0, RING_Y * fitReel(geometry), 0], [0, 0, 0]).view,
+          turn: pile.time / RING_SECONDS - cursor * RING_STEP,
+          shown: segmentProgress(shown, 0.3, 1) * chrome
+        };
       if (el) {
         style(el, 'opacity', String(shown));
         setInert(el, wIn <= 0.6 || wOut > 0.5);
@@ -365,7 +375,6 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         const hidden = shown === 0;
         if (hidden && s.rowsHidden) return painted;
         s.rowsHidden = hidden;
-        const { column } = cached;
         // A neighbour comes into focus. The centred picture opens its case study.
         if (s.named !== s.current) {
           s.named = s.current;
@@ -373,120 +382,91 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
             if (image) image.dataset.cursor = i === s.current ? 'Open' : 'View';
           });
         }
-        if (column) style(column, 'transform', `translateY(${(-72 * index).toFixed(2)}px)`);
-        cached.chrome.forEach((node) => {
-          style(node, 'opacity', String(1 - segmentProgress(t, K.reelExit[0] + 0.02, K.reelExit[0] + 0.3)));
+        const strength = s.wave.strength;
+        // The picture in the middle lies flat, and a brush ripples it there; the pointer's glass lies on the others as they
+        // are turned.
+        const flat = Math.abs(cursor - s.current) < 0.004 && (!strength || s.wave.touch) ? s.current : -1;
+        if (flat !== s.flat) {
+          s.flat = flat;
+          for (const [i, { image }] of cached.rows.entries()) {
+            const part = i === FEATURED ? cached.build?.querySelector<HTMLElement>('[data-crop]') : image;
+            if (part) attribute(part, 'data-glass', i === flat ? 'shape' : 'turned');
+          }
+          lookAgain();
+          painted.active = true;
+        }
+        const bent = Math.abs(cursor) < 1 ? strength * waveShare(cursor) : 0;
+        if (cached.build) {
+          const bend = cached.bends.bends[2];
+          if (bent) bend.set(BUILD_PICTURE, s.wave, bent, 0);
+          style(cached.build, 'filter', bent ? bend.url : 'none');
+          // The scene crops the build to the picture; while it bends, the filter does, so its edges can leave the crop.
+          cached.build.closest('.proc-scene')?.classList.toggle('is-bent', bent !== 0);
+        }
+        // The drum is seen from where the pointer is: its far pictures move by it, and the middle one stays.
+        const eye = reelEye(frame);
+        style(el, 'perspectiveOrigin', `${eye.x.toFixed(1)}px ${eye.y.toFixed(1)}px`);
+        cached.figures.forEach((figure, i) => {
+          const turn = (i - index) * FIGURE_TURN;
+          const facing = Math.cos((turn * Math.PI) / 180);
+          // Turned away as far as the next figure along, it is out of sight.
+          const shown = Math.abs(turn) < FIGURE_TURN ? segmentProgress(facing, FIGURE_EDGE, 1) : 0;
+          opacity(figure, shown);
+          if (!shown) return;
+          const y = FIGURE_RADIUS * Math.sin((turn * Math.PI) / 180);
+          style(
+            figure,
+            'transform',
+            turn
+              ? `perspective(420px) translateY(${y.toFixed(2)}px) translateZ(${(FIGURE_RADIUS * (facing - 1)).toFixed(2)}px) rotateX(${(-turn).toFixed(2)}deg)`
+              : 'none'
+          );
         });
+        cached.chrome.forEach((node) => {
+          style(node, 'opacity', String(chrome));
+        });
+        const pressable = wIn > 0.6 && wOut <= 0.5;
         cached.rows.forEach((row, i) => {
-          const d = i - cursor,
-            ad = Math.abs(d),
-            focus = clamp(1 - ad);
-          const { image, text, title, year, words, copy, actions, act, colors, dim, layers } = row;
-          if (image) {
-            // As the reel leaves, the last picture becomes the bridge's drop, which takes its place exactly.
-            const dropped = i === LAST && t >= K.dropGather[0];
-            const pictureShown =
-              (dropped ? 0 : 1) *
-              (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
-              (1 - segmentProgress(ad, 2.15, 2.9));
-            style(image, 'opacity', String(pictureShown));
-            style(image, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 && !dropped ? 'auto' : 'none');
-            // A picture out of sight keeps what it last showed; the frame that brings it back writes the rest.
-            if (pictureShown > 0) {
-              const dr = reelDrum(d);
-              const y = dr.y - 450;
-              style(
-                image,
-                'transform',
-                dr.angle
-                  ? `translateY(${y.toFixed(2)}px) translateZ(${dr.z.toFixed(1)}px) rotateX(${dr.angle.toFixed(2)}deg) scale(${reelScale(d).toFixed(4)})`
-                  : 'none'
-              );
-              style(image, 'zIndex', String(20 - Math.round(ad * 4)));
-              const blur = Math.max(0, (ad - 1.1) * 5);
-              const layerShown = [1, clamp(blur / 4.5), clamp((blur - 4.5) / 4.5)];
-              if (layers[1]) style(layers[1], 'opacity', String(layerShown[1]));
-              if (layers[2]) style(layers[2], 'opacity', String(layerShown[2]));
-              if (dim) style(dim, 'opacity', String(reelDim(d).toFixed(3)));
-              // A blurred copy's colour matters only while the copy shows.
-              colors.forEach((nodes, layer) => {
-                if (layerShown[layer] > 0) nodes.forEach((n) => style(n, 'opacity', String(colorFor(i))));
-              });
-            }
+          const distance = i - cursor;
+          const near = pressable && Math.abs(distance) < 2;
+          // As the reel leaves, the last picture becomes the bridge's drop, which takes its place exactly: it lies still
+          // by then, and its text has cleared early, so that the drop is alone.
+          const last = i === LAST;
+          const dropped = last && t >= K.dropGather[0];
+          const shown = dropped
+            ? 0
+            : (i === 1 ? segmentProgress(t, K.workIn[0] + 0.1, K.workIn[1]) : 1) *
+              (1 - segmentProgress(Math.abs(distance), 2.15, 2.9));
+          const settling = last ? 1 - segmentProgress(t, ...LAST_SETTLES) : 1;
+          const bent = shown > 0 && row.image ? strength * waveShare(distance) * settling : 0;
+          const bend = cached.bends.bends[i % 2];
+          if (bent) {
+            const drawn = fitReel(geometry);
+            const box = { x: 0, y: 0, width: REEL_IMAGE_WIDTH * drawn, height: REEL_IMAGE_HEIGHT * drawn };
+            bend.set(box, s.wave, bent, i);
           }
-          // The last project's text clears early as the reel leaves, so the drop its picture becomes is alone.
-          const clearing = i === LAST ? 1 - segmentProgress(t, K.dropGather[0], K.dropGather[0] + 0.2) : 1;
-          const textShown = (1 - segmentProgress(ad, 1.4, 2)) * clearing;
-          style(text, 'opacity', String(textShown));
-          if (textShown > 0)
-            style(
-              text,
-              'transform',
-              `translateY(calc(${(d * REEL_IMAGE_HEIGHT - 18 * (1 - focus)).toFixed(2)}px - ${(50 * focus).toFixed(2)}%))`
-            );
-          style(text, 'pointerEvents', wIn > 0.6 && wOut <= 0.5 && ad < 2 ? 'auto' : 'none');
-          // The first project's text is whole from the moment the reel brings it in: no fade-up of its title and
-          // no word-by-word reveal. It still dims like the others once another project takes over.
-          const settled = i === FEATURED && (i === s.current || (wIn <= 0.6 && near === FEATURED));
-          const lit = settled
-            ? 1
-            : i === s.current
-              ? reducedMotion
-                ? 1
-                : easeInOutCubic(clamp((now - s.since) / 420))
-              : i === s.previous
-                ? reducedMotion
-                  ? 0
-                  : 1 - easeInOutCubic(clamp((now - s.previousSince) / 420))
-                : 0;
-          const tc = Math.round(lerp(112, 255, lit)),
-            yc = Math.round(lerp(108, 176, lit));
-          const q = i === s.previous && !reducedMotion ? 1 - clamp((now - s.previousSince) / 240) : 0;
-          // A row's words out of sight keep what they last showed; its links stay inert or not regardless.
-          if (textShown > 0) {
-            // Dimmed by colour rather than transparency, so a selection over them is as bright as anywhere.
-            if (title) style(title, 'color', `rgb(${tc} ${tc} ${tc})`);
-            if (year) style(year, 'color', `rgb(${yc} ${yc} ${yc})`);
-            words.forEach((word, j) => {
-              style(
-                word,
-                'opacity',
-                String(
-                  settled
-                    ? 1
-                    : i === s.current
-                      ? reducedMotion
-                        ? 1
-                        : clamp((now - s.since - j * WORD_STAGGER_MS) / WORD_FADE_MS)
-                      : q
-                )
-              );
-            });
-            const whole =
-              settled ||
-              (i === s.current &&
-                (reducedMotion || now - s.since >= (words.length - 1) * WORD_STAGGER_MS + WORD_FADE_MS));
-            if (copy) attribute(copy, 'data-hold', String(!whole));
-          }
-          actions.forEach((action, j) => {
-            const shown = settled
-              ? 1
-              : i === s.current
-                ? reducedMotion
-                  ? 1
-                  : clamp((now - s.since - words.length * WORD_STAGGER_MS - 50 - j * 55) / 330)
-                : q;
-            style(action, 'opacity', String(shown));
-            style(action, 'visibility', shown > 0.002 ? 'visible' : 'hidden');
-            setInert(action, shown <= 0.002);
-            // The first project's link, once fully shown, asks to be opened: the build was not the whole of it.
-            if (i === FEATURED && j === 0) {
-              const inviting = i === s.current && shown >= 1;
-              if (action.classList.contains('is-inviting') !== inviting)
-                action.classList.toggle('is-inviting', inviting);
-            }
+          paintPicture(row, {
+            distance,
+            pitch,
+            shown,
+            pressable: near && !dropped,
+            filter: bent ? bend.url : 'none',
+            color: colorFor(i)
           });
-          if (act) setInert(act, i !== s.current || wIn <= 0.6 || wOut > 0.5);
+          const settled = i === FEATURED && (i === s.current || (wIn <= 0.6 && nearest === FEATURED));
+          paintText(row, {
+            now,
+            reducedMotion,
+            distance,
+            pitch,
+            clearing: last ? 1 - segmentProgress(t, K.dropGather[0], K.dropGather[0] + 0.2) : 1,
+            pressable: near,
+            arrived: i === s.current ? s.since : null,
+            left: i === s.previous ? s.previousSince : null,
+            settled
+          });
+          // The first project's link, once fully shown, asks to be opened: the build was not the whole of it.
+          if (i === FEATURED) row.actions[0]?.classList.toggle('is-inviting', i === s.current);
         });
       }
       return painted;
@@ -498,16 +478,10 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
   };
   return (
     <section id={READING_IDS.reel} className="cin-reel" ref={root} aria-label="Selected work">
-      <div
-        className="reel-band"
-        style={{ top: REEL_IMAGE_TOP, height: REEL_IMAGE_HEIGHT }}
-        ref={band}
-        data-chrome
-        aria-hidden="true"
-      />
+      <div className="reel-band" ref={band} data-chrome aria-hidden="true" />
       <div className="reel-label" data-chrome>
         <b>Selected work</b>
-        <span>Six projects, 2023 to now</span>
+        <span className="cin-sr">{reelHeading[1]}</span>
       </div>
       <div className="reel-index" data-chrome aria-hidden="true">
         <b>0</b>
@@ -521,126 +495,23 @@ export const Reel = forwardRef<ReelHandle, ReelProps>(function Reel({ onSeek, on
         /06
       </div>
       {projectRows.map((row, i) => (
-        <div data-row key={row[0]}>
-          {i > 0 && (
-            <div
-              className="wimg"
-              style={{
-                top: REEL_IMAGE_TOP,
-                width: REEL_IMAGE_WIDTH,
-                height: REEL_IMAGE_HEIGHT,
-                left: 720 - REEL_IMAGE_WIDTH / 2 + row[4]
-              }}
-              onClick={(event) => {
-                if (plain(event)) openOrSeek(i);
-              }}
-              data-testid={`cinematic-reel-image-${i}`}>
-              {[0, 1, 2].map((level) => (
-                <div className={`reel-layer reel-layer-${level}`} key={level}>
-                  <img src={cinematicImages.reel[(i - 1) * 2].src} alt={level === 0 ? `${row[0]} screen` : ''} />
-                  <img className="c" src={cinematicImages.reel[(i - 1) * 2 + 1].src} alt="" fetchPriority="low" />
-                  <div className="vig" />
-                </div>
-              ))}
-              <div className="reel-dim" />
-            </div>
-          )}
-          <div
-            className="wt"
-            onClick={(e) => {
-              if (!plain(e) || !(e.target instanceof Element) || e.target.closest('a,button,.wmenu')) return;
-              openOrSeek(i);
-            }}
-            onPointerEnter={(e) => {
-              if (i === FEATURED) e.currentTarget.classList.add('chov');
-            }}
-            onPointerLeave={(e) => e.currentTarget.classList.remove('chov')}>
-            <div className="hd">
-              <b
-                ref={(node) => {
-                  titles.current[i] = node;
-                }}>
-                {row[0]}
-              </b>
-              <em>{row[1]}</em>
-            </div>
-            <p>
-              {row[2].split(' ').map((word, j) => (
-                <span className="wt-word" data-piece={word + ' '} aria-hidden="true" key={j} />
-              ))}
-              <span className="selection-copy">{row[2]}</span>
-            </p>
-            <div className="wact">
-              <a
-                className={i === FEATURED ? 'wview wview-featured' : 'wview'}
-                ref={(node) => {
-                  links.current[i] = node;
-                }}
-                href={`/projects/${projectSlugs[i]}`}
-                aria-label={`${i === FEATURED ? 'Open the full project' : 'View project'}, ${row[0]}`}
-                onClick={(e) => {
-                  if (plain(e)) {
-                    e.preventDefault();
-                    onOpenProject(projectSlugs[i], i);
-                  }
-                }}>
-                <RollText text={i === FEATURED ? 'Open the full project' : 'View project'} hover />
-                <ProjectArrow className="size-6" />
-              </a>
-              <div className="wicons">
-                <a
-                  className="wib"
-                  href={row[6]}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`${row[0]} live site`}>
-                  <Live />
-                  <span className="wtip">Live site</span>
-                </a>
-                <button
-                  className="wib"
-                  type="button"
-                  aria-label={row[5].length ? `${row[0]} source code` : `${row[0]} source code is private`}
-                  aria-disabled={!row[5].length || undefined}
-                  aria-controls={row[5].length ? `reel-source-${i}` : undefined}
-                  aria-expanded={row[5].length ? menu === i : undefined}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (row[5].length) {
-                      setMenuState(menu === i ? -1 : i);
-                      invalidate();
-                    }
-                  }}>
-                  <Github />
-                  <span className="wtip">{row[5].length ? 'Source code' : 'Private repository'}</span>
-                </button>
-                {row[5].length > 0 && (
-                  <div
-                    id={`reel-source-${i}`}
-                    className={`wmenu${menu === i ? ' open' : ''}`}
-                    ref={(node) => {
-                      if (node) node.inert = menu !== i;
-                    }}>
-                    {row[5].map((repo) => (
-                      <a
-                        href={githubBase + repo}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        key={repo}
-                        aria-label={repo.endsWith('frontend') ? 'Frontend repository' : 'Backend repository'}>
-                        <Github />
-                        <RollText
-                          text={repo.endsWith('frontend') ? 'Frontend repository' : 'Backend repository'}
-                          hover
-                        />
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <ReelRow
+          key={row[0]}
+          index={i}
+          menuOpen={menu === i}
+          onMenu={(open) => {
+            setMenuState(open ? i : -1);
+            invalidate();
+          }}
+          onPress={openOrSeek}
+          onOpen={onOpenProject}
+          title={(node) => {
+            titles.current[i] = node;
+          }}
+          link={(node) => {
+            links.current[i] = node;
+          }}
+        />
       ))}
     </section>
   );

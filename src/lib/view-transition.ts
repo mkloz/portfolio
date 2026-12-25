@@ -33,13 +33,13 @@ export const runViewTransition = (update: () => void | Promise<void>, options: T
   });
 };
 
-/** The animated version's way back to the film: the page goes to black, and the film comes up from it. */
-export async function dipToBlack(update: () => void) {
+/** The animated version's way to another page: this one goes to black, and the next comes up from it once it is there. */
+export async function dipToBlack(update: () => void | Promise<void>, ready?: Promise<unknown>) {
   const page = document.getElementById('root');
   const fade = page?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
   try {
-    await fade?.finished;
-    update();
+    await Promise.all([fade?.finished, ready?.catch(() => undefined)]);
+    await update();
   } finally {
     fade?.cancel();
   }

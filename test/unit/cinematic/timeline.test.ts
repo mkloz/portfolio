@@ -29,20 +29,21 @@ const referenceKnots = [
   [8.85, 4.72],
   [9.4, 4.74],
   [9.65, 4.9],
-  [12.05, 6.42],
-  [14.25, 7.94],
-  [15.05, 8.42],
-  [16.15, 9.2],
-  [20.04, 11.61],
-  [21.2, 12.25],
-  [21.6, 12.45],
-  [23.6, 12.81],
-  [25.48, 13.36],
-  [26.06, 13.65],
-  [28.96, 15.1],
-  [30.16, 15.7],
-  [33.16, 17.15],
-  [33.76, 17.4]
+  [11.65, 5.72],
+  [12.65, 6.42],
+  [14.85, 7.94],
+  [15.65, 8.42],
+  [16.75, 9.2],
+  [18.36, 11.51],
+  [19.68, 12.25],
+  [20.08, 12.45],
+  [22.08, 12.81],
+  [23.96, 13.36],
+  [24.54, 13.65],
+  [27.44, 15.1],
+  [28.64, 15.7],
+  [31.64, 17.15],
+  [32.24, 17.4]
 ] as const;
 
 describe('home timeline', () => {
@@ -71,10 +72,10 @@ describe('home timeline', () => {
     expect(homeScrollToScene(-1)).toBe(0);
     expect(homeScrollToScene(40)).toBe(17.4);
     expect(homeSceneToScroll(-1)).toBe(0);
-    expect(homeSceneToScroll(99.1)).toBe(33.76);
+    expect(homeSceneToScroll(99.1)).toBe(32.24);
     expect(homeScrollUnits(75, 120)).toBe(0);
     expect(homeScrollUnits(10_320, 120)).toBe(10.2);
-    expect(homeScrollUnits(42_120, 120)).toBe(33.76);
+    expect(homeScrollUnits(42_120, 120)).toBe(32.24);
   });
 
   it('holds the logical clock during the outer focus window and preserves warp arithmetic at its edges', () => {
@@ -105,17 +106,17 @@ describe('home timeline', () => {
     expect(easeSegment(homeLogicalTime(4.5), HOME_TIMELINE.match)).toBeCloseTo(0.5, 14);
     expect(easeSegment(homeLogicalTime(4.72), HOME_TIMELINE.match)).toBe(1);
     expect(HOME_TIMELINE.ship0).toBe(6.3);
-    expect(homeLogicalTime(homeScrollToScene(14.25))).toBe(7.640000000000001);
+    expect(homeLogicalTime(homeScrollToScene(14.85))).toBe(7.640000000000001);
     expect(HOME_TIMELINE.live).toBe(7.64);
-    expect(easeSegment(homeLogicalTime(9.44), HOME_TIMELINE.list[0])).toBe(0.499999999999993);
     expect('cap' in HOME_TIMELINE).toBe(false);
     expect(easeSegment(homeLogicalTime(16), [99, 99.1])).toBe(0);
     expect(segmentProgress(homeLogicalTime(17.4), ...HOME_TIMELINE.wm)).toBe(1);
   });
 
-  it('brings the paragraph in as the plus recedes, before the reading highlight advances', () => {
-    const { bridgeTextIn, bridgeMorph, bridgeRead } = HOME_TIMELINE;
-    expect(bridgeTextIn[0]).toBeLessThan(bridgeMorph[1]);
+  it('brings the paragraph in while the pictures splash, before the reading highlight advances', () => {
+    const { bridgeTextIn, bridgeSplash, bridgeRead } = HOME_TIMELINE;
+    expect(bridgeTextIn[0]).toBeGreaterThan(bridgeSplash[0]);
+    expect(bridgeTextIn[0]).toBeLessThan(bridgeSplash[1]);
     expect(bridgeTextIn[1]).toBeLessThanOrEqual(bridgeRead[0]);
     const [start, end] = bridgeTextIn.map((t) => homeSceneToScroll(homeExternalTime(t)));
     expect(end - start).toBeGreaterThan(0.45);

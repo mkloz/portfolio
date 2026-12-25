@@ -23,39 +23,53 @@
   /* The film lets the pointer through; the pictures take it. */
   pointer-events: auto;
 }
-/* Each picture is a link to its project: grey as it passes, back in colour under the pointer. */
+/* Each picture is a link to its project. */
 [data-experience='cinematic'] .cin-bridge-picture {
   position: relative;
   display: block;
   flex: none;
   height: 100%;
-  /* The reflection travels and fades with each frame, clear of the black title. */
-  box-shadow: 0 0 84px currentColor;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  [data-experience='cinematic'] .cin-bridge-picture::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--reflection) center / cover;
-    filter: blur(32px);
-    opacity: 0;
-    transition: opacity 0.4s;
-  }
-  [data-experience='cinematic'] .cin-bridge-picture:is(:hover, :focus-visible)::before {
-    opacity: 0.18;
-  }
+/* The gaps belong to the pictures beside them, so the strip answers all along. */
+[data-experience='cinematic'] .cin-bridge-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0 -5px;
 }
 [data-experience='cinematic'] .cin-bridge-strip img {
   display: block;
+  flex: none;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(1) brightness(0.85);
-  transition: filter 0.4s;
 }
-[data-experience='cinematic'] .cin-bridge-picture:is(:hover, :focus-visible) img {
-  filter: none;
+/* Printed in dots over the picture (dots.ts), until the glass or a finger is on it. */
+[data-experience='cinematic'] .cin-bridge-picture canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #050505;
+}
+[data-experience='cinematic'] .cin-bridge-clear {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 10px;
+  background: #050505;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Where the full stop is, wherever that is: the part of the page that can be clicked to kick it. */
+[data-experience='cinematic'] .cin-bridge-kick {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  pointer-events: auto;
+  visibility: hidden;
 }
 [data-experience='cinematic'] .cin-bridge-statement {
   position: absolute;
@@ -67,7 +81,7 @@
   justify-content: center;
   color: #f5f5f5;
   font:
-    500 50px/1.14 'Cinematic DM Sans',
+    500 58px/1.14 'Cinematic DM Sans',
     sans-serif;
   letter-spacing: -0.023em;
   white-space: nowrap;
@@ -81,16 +95,16 @@
   color: #fff;
   font-weight: 700;
 }
-/* Reserve the punctuation's place. A single shape draws the full stop all the way through the Skills card. */
+/* Reserve the punctuation's place. A single shape draws the full stop all the way to the end of the next word. */
 [data-experience='cinematic'] .cin-bridge-stop {
   display: inline-block;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   margin-left: 2px;
   overflow: hidden;
   visibility: hidden;
 }
-/* The last project's picture as it gathers into a drop: the reel's picture, in the reel's look, then white. */
+/* The last project's picture as it gathers into a drop: the reel's picture, in the reel's look. */
 [data-experience='cinematic'] .cin-bridge-drop {
   position: absolute;
   left: 0;
@@ -99,7 +113,7 @@
   background: #111;
   transform-origin: 50% 50%;
 }
-[data-experience='cinematic'] :is(.cin-bridge-drop-picture, .cin-bridge-drop :is(img, i)) {
+[data-experience='cinematic'] :is(.cin-bridge-drop-picture, .cin-bridge-drop img) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -110,26 +124,20 @@
   object-position: 50% 0;
 }
 [data-experience='cinematic'] .cin-bridge-drop-color {
-  filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
   opacity: 0;
 }
-[data-experience='cinematic'] .cin-bridge-drop-vignette {
-  background: radial-gradient(ellipse 75% 80% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42));
-}
-[data-experience='cinematic'] .cin-bridge-drop-white {
-  background: #fff;
-  opacity: 0;
-}
-/* The streak above the falling drop, and the rings it sends out as it lands. */
-[data-experience='cinematic'] .cin-bridge-trail {
+/* The edge of the drop takes a little light. */
+[data-experience='cinematic'] .cin-bridge-drop::after {
+  content: '';
   position: absolute;
-  left: 0;
-  top: 0;
-  border-radius: 999px;
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0%), #fff);
-  opacity: 0;
-  visibility: hidden;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 34%),
+    inset 0 0 14px rgb(255 255 255 / 22%);
+  opacity: var(--rim, 0);
 }
+/* The rings the drop sends out as it lands. */
 [data-experience='cinematic'] .cin-bridge-ripple {
   position: absolute;
   left: 0;
@@ -139,28 +147,34 @@
   opacity: 0;
   visibility: hidden;
 }
-/* The horizontal bar also draws the paragraph's full stop and the card it opens into. */
+/* The paragraph's full stop, wherever it goes. */
 [data-experience='cinematic'] .cin-bridge-bar {
   position: absolute;
   left: -50px;
   top: -50px;
   width: 100px;
   height: 100px;
+  border-radius: 50%;
   background: #fff;
   transform-origin: 50% 50%;
 }
-[data-experience='cinematic'] .cin-bridge-title {
+/* skills-word.ts sets its size and place. Its foot is the floor its letters come up through. */
+[data-experience='cinematic'] .cin-skills-word {
   position: absolute;
-  left: 0;
-  right: 0;
-  opacity: 0;
+  height: 0.9335em;
+  /* Closed at the floor only: the letters stretch upwards as they arrive. */
+  clip-path: inset(-1em -1em 0);
   visibility: hidden;
-  color: #000;
+  opacity: 0;
+  color: #fff;
   font:
     400 1em/1 'Cinematic Anton',
     sans-serif;
-  text-align: center;
   text-transform: uppercase;
   white-space: nowrap;
-  transform: translateY(-50%);
+}
+[data-experience='cinematic'] .cin-skills-word span {
+  display: inline-block;
+  transform-origin: 50% 0.9235em;
+  will-change: transform;
 }

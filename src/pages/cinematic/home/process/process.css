@@ -2,7 +2,6 @@
   --process-disp: 'Cinematic Anton', Impact, 'Arial Narrow', sans-serif;
   --process-text: 'Cinematic DM Sans', system-ui, sans-serif;
   --process-mono: 'Cinematic JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
-  --process-mute: #8c8c8c;
   display: contents;
   color: #f2f2f2;
   font: 16px/1.5 var(--process-text);
@@ -43,24 +42,16 @@
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
-[data-experience='cinematic'] .cin-process .proc-rhit {
-  touch-action: none;
-}
 @media (prefers-reduced-motion: reduce) {
   [data-experience='cinematic'] .cin-process :where(*) {
     transition: none !important;
   }
 }
 
-[data-experience='cinematic'] .cin-process .proc-hud {
-  display: contents;
-}
-[data-experience='cinematic'] .cin-process :is(.proc-prog, .proc-ruler, .proc-rlabs, .proc-rhit, .act, .proc-ship > *) {
+[data-experience='cinematic'] .cin-process .proc-ship > * {
   visibility: hidden;
 }
-[data-experience='cinematic'] .cin-process .proc-percent,
 [data-experience='cinematic'] .cin-process .tb .tr span,
-[data-experience='cinematic'] .cin-process .bt span,
 [data-experience='cinematic'] .cin-process .proc-url > * {
   position: relative;
 }
@@ -69,40 +60,13 @@
   margin-right: 6px;
   display: inline;
 }
-[data-experience='cinematic'] .cin-process .proc-ruler .tk {
-  transform-origin: 100% 50%;
-}
-/* The map sits in a box of its own size, which skips the map while it is hidden (content-visibility). Its own
-   visibility keeps the plane's showing and hiding from reaching its fifteen hundred shapes. */
-[data-experience='cinematic'] .cin-process .schema-map-box {
-  left: -1560px;
-  top: -900px;
-  width: 4160px;
-  height: 2400px;
-  opacity: 0;
-  visibility: visible;
-  content-visibility: hidden;
-}
-[data-experience='cinematic'] .cin-process .schema-map {
-  left: 0;
-  top: 0;
-}
 [data-experience='cinematic'] .cin-process .schema-edges,
-[data-experience='cinematic'] .cin-process .proc-api-blocks,
-[data-experience='cinematic'] .cin-process .proc-ui-outline,
-[data-experience='cinematic'] .cin-process .proc-wires,
-[data-experience='cinematic'] .cin-process .pipeline-connectors,
-[data-experience='cinematic'] .cin-process .proc-layers svg {
+[data-experience='cinematic'] .cin-process .proc-blanks,
+[data-experience='cinematic'] .cin-process .pipeline-connectors {
   left: 0;
   top: 0;
   overflow: visible;
 }
-[data-experience='cinematic'] .cin-process .proc-api-blocks {
-  font-family: var(--process-text);
-}
 [data-experience='cinematic'] .cin-process .proc-pUI {
   pointer-events: none;
-}
-[data-experience='cinematic'] .cin-process .proc-pUI .vig {
-  border-radius: inherit;
 }

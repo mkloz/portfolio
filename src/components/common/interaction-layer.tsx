@@ -1,89 +1,47 @@
 import { useEffect } from 'react';
 
 const MAGNETIC_STRENGTH = 0.12;
-const HOVER_SELECTOR = 'a, button, [data-reactive]';
 
+/** What follows a mouse over the page: the point a picture grows from, and the controls that lean towards it. */
 export const InteractionLayer = () => {
   useEffect(() => {
-    const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-    if (!finePointerQuery.matches || reduceMotionQuery.matches) return;
-
-    const resetMagnet = (element: HTMLElement) => {
-      element.style.setProperty('--magnetic-x', '0px');
-      element.style.setProperty('--magnetic-y', '0px');
+    const updateVisibility = () => {
+      document.documentElement.dataset.pageVisibility = document.hidden ? 'hidden' : 'visible';
     };
+    updateVisibility();
+    document.addEventListener('visibilitychange', updateVisibility);
 
-    const resetEvidence = (element: HTMLElement) => {
-      element.style.setProperty('--evidence-x', '50%');
-      element.style.setProperty('--evidence-y', '50%');
-    };
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!finePointer || reduceMotion) return () => document.removeEventListener('visibilitychange', updateVisibility);
 
-    const resetHover = (element: HTMLElement) => {
-      element.removeAttribute('data-hover-active');
-      element.style.setProperty('--hover-x', '50%');
-      element.style.setProperty('--hover-y', '50%');
-      element.style.setProperty('--hover-shift-x', '0px');
-      element.style.setProperty('--hover-shift-y', '0px');
-    };
+    const closest = (target: EventTarget | null, selector: string) =>
+      target instanceof Element ? target.closest<HTMLElement>(selector) : null;
 
     const onPointerMove = (event: PointerEvent) => {
-      const hoverElement = event.target instanceof Element ? event.target.closest<HTMLElement>(HOVER_SELECTOR) : null;
-      if (hoverElement) {
-        const bounds = hoverElement.getBoundingClientRect();
-        const x = Math.min(1, Math.max(0, (event.clientX - bounds.left) / Math.max(bounds.width, 1)));
-        const y = Math.min(1, Math.max(0, (event.clientY - bounds.top) / Math.max(bounds.height, 1)));
-        hoverElement.setAttribute('data-hover-active', 'true');
-        hoverElement.style.setProperty('--hover-x', `${x * 100}%`);
-        hoverElement.style.setProperty('--hover-y', `${y * 100}%`);
-        hoverElement.style.setProperty('--hover-shift-x', `${(x - 0.5) * 4}px`);
-        hoverElement.style.setProperty('--hover-shift-y', `${(y - 0.5) * 3}px`);
+      const picture = closest(event.target, '[data-reactive]');
+      if (picture) {
+        const { left, top, width, height } = picture.getBoundingClientRect();
+        picture.style.setProperty('--hover-x', `${((event.clientX - left) / Math.max(width, 1)) * 100}%`);
+        picture.style.setProperty('--hover-y', `${((event.clientY - top) / Math.max(height, 1)) * 100}%`);
       }
-      const element = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-magnetic]') : null;
-      if (element) {
-        const bounds = element.getBoundingClientRect();
-        element.style.setProperty(
-          '--magnetic-x',
-          `${(event.clientX - (bounds.left + bounds.width / 2)) * MAGNETIC_STRENGTH}px`
-        );
-        element.style.setProperty(
-          '--magnetic-y',
-          `${(event.clientY - (bounds.top + bounds.height / 2)) * MAGNETIC_STRENGTH}px`
-        );
-      }
-
-      const evidenceElement =
-        event.target instanceof Element ? event.target.closest<HTMLElement>('[data-evidence]') : null;
-      if (evidenceElement) {
-        const bounds = evidenceElement.getBoundingClientRect();
-        evidenceElement.style.setProperty('--evidence-x', `${((event.clientX - bounds.left) / bounds.width) * 100}%`);
-        evidenceElement.style.setProperty('--evidence-y', `${((event.clientY - bounds.top) / bounds.height) * 100}%`);
+      const magnet = closest(event.target, '[data-magnetic]');
+      if (magnet) {
+        const { left, top, width, height } = magnet.getBoundingClientRect();
+        magnet.style.setProperty('--magnetic-x', `${(event.clientX - left - width / 2) * MAGNETIC_STRENGTH}px`);
+        magnet.style.setProperty('--magnetic-y', `${(event.clientY - top - height / 2) * MAGNETIC_STRENGTH}px`);
       }
     };
 
     const onPointerOut = (event: PointerEvent) => {
-      const element = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-magnetic]') : null;
-      const related = event.relatedTarget instanceof Element ? event.relatedTarget : null;
-      const hoverElement = event.target instanceof Element ? event.target.closest<HTMLElement>(HOVER_SELECTOR) : null;
-      if (hoverElement && !related?.closest(HOVER_SELECTOR)?.isSameNode(hoverElement)) resetHover(hoverElement);
-      if (element && !related?.closest('[data-magnetic]')?.isSameNode(element)) resetMagnet(element);
-      const evidenceElement =
-        event.target instanceof Element ? event.target.closest<HTMLElement>('[data-evidence]') : null;
-      if (evidenceElement && !related?.closest('[data-evidence]')?.isSameNode(evidenceElement)) {
-        resetEvidence(evidenceElement);
-      }
+      const magnet = closest(event.target, '[data-magnetic]');
+      if (!magnet || magnet === closest(event.relatedTarget, '[data-magnetic]')) return;
+      magnet.style.setProperty('--magnetic-x', '0px');
+      magnet.style.setProperty('--magnetic-y', '0px');
     };
 
-    const updateVisibility = () => {
-      document.documentElement.dataset.pageVisibility = document.hidden ? 'hidden' : 'visible';
-    };
-
-    updateVisibility();
     document.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerout', onPointerOut, { passive: true });
-    document.addEventListener('visibilitychange', updateVisibility);
-
     return () => {
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerout', onPointerOut);

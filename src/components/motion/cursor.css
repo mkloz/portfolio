@@ -1,21 +1,26 @@
-/* The animated version's pointer: a dot that is the pointer, and a ring that trails it. Only with a mouse, and never
-   under forced colours or a request for more contrast, where the system pointer stays. */
+/* The animated version's pointer: a dot that is the pointer, and a drop of clear glass that trails it and takes the
+   shape of what it is over (cursor.ts). Only with a mouse, and never under forced colours or a request for more contrast,
+   where the system pointer stays. */
 .cin-cursor-dot,
 .cin-cursor-ring,
+.cin-cursor-label,
 .cin-cursor-burst {
   display: none;
   position: fixed;
   left: 0;
   top: 0;
   z-index: 400;
-  border-radius: 50%;
   opacity: 0;
   pointer-events: none;
 }
+.cin-cursor-dot,
+.cin-cursor-burst {
+  border-radius: 50%;
+}
 
-/* Where the film has white and big pictures, the pointer inverts what is under it, so it stays visible on white too.
+/* Where the film has white and big pictures, the dot inverts what is under it, so it stays visible on white too.
    Blending makes the browser draw the whole page into an image of its own each frame, so it is on only there. */
-:is(.cin-cursor-dot, .cin-cursor-ring, .cin-cursor-burst).is-invert {
+:is(.cin-cursor-dot, .cin-cursor-burst).is-invert {
   mix-blend-mode: difference;
 }
 
@@ -28,95 +33,71 @@
     opacity 0.3s,
     scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-/* Pressed, the dot swells as the ring squeezes; over a word it gives way to the word. */
+/* Over the glass, which would otherwise bend it too. */
+:is(.cin-cursor-dot, .cin-cursor-label) {
+  z-index: 401;
+}
 .cin-cursor-dot.is-pressed {
   scale: 1.7;
   transition-duration: 0.3s, 0.12s;
 }
+
 .cin-cursor-dot.is-quiet {
   scale: 0;
 }
 
+/* Clear, with no colour and no shine: the page bends in it, and its two sides are a little lighter, as the edges of
+   clear glass are. */
 .cin-cursor-ring {
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border: 1px solid rgb(255 255 255 / 55%);
-  transition:
-    opacity 0.3s,
-    width 0.35s cubic-bezier(0.25, 1, 0.5, 1),
-    height 0.35s cubic-bezier(0.25, 1, 0.5, 1),
-    margin 0.35s cubic-bezier(0.25, 1, 0.5, 1),
-    border-radius 0.35s cubic-bezier(0.25, 1, 0.5, 1),
-    background-color 0.1s,
-    border-color 0.14s,
-    scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  visibility: hidden;
+  transition: opacity 0.3s;
 }
-
-.cin-cursor-ring.is-reading:not(.is-label, .is-wrap) {
-  width: 24px;
-  height: 24px;
-  margin: -12px 0 0 -12px;
-}
-
-.cin-cursor-ring.is-big {
-  width: 48px;
-  height: 48px;
-  margin: -24px 0 0 -24px;
-  border-color: rgb(255 255 255 / 85%);
-  background-color: rgb(255 255 255 / 7%);
-}
-
-/* Round a link or a button: the ring takes the link's size from the script. */
-.cin-cursor-ring.is-wrap {
-  border-color: rgb(255 255 255 / 70%);
-  background-color: rgb(255 255 255 / 6%);
-}
-
-/* Over something a click acts on, the ring fills with the word for what the click does. */
-.cin-cursor-ring.is-label {
-  width: 60px;
-  height: 60px;
-  margin: -30px 0 0 -30px;
-  border-color: transparent;
-  mix-blend-mode: normal;
-}
-.cin-cursor-label {
+.cin-cursor-ring i {
   position: absolute;
-  inset: -1px;
-  border-radius: 50%;
+  background-color: rgb(255 255 255 / 6%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 12%),
+    inset 0 0 9px rgb(255 255 255 / 9%),
+    inset 6px 0 7px -5px rgb(255 255 255 / 45%),
+    inset -6px 0 7px -5px rgb(255 255 255 / 45%);
+}
+
+/* The word for what a click does: the dot opens into it, and it closes into the dot again. */
+.cin-cursor-label {
+  margin: -16px 0 0;
+  padding: 0 13px;
+  border-radius: 16px;
   background-color: #fff;
-  /* Keeps the disc apart from a white screenshot under it. */
-  box-shadow: 0 2px 18px rgb(0 0 0 / 38%);
-  display: grid;
-  place-items: center;
-  color: #000;
+  /* An edge for when it lies on something white. */
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 30%);
+  color: transparent;
   font:
-    500 13px/1 'Cinematic DM Sans',
+    500 13px/32px 'Cinematic DM Sans',
     'DM Sans',
     sans-serif;
-  opacity: 0;
-  scale: 0.85;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  clip-path: inset(calc(50% - 3px) round 16px);
   transition:
-    opacity 0.1s,
-    scale 0.18s cubic-bezier(0.25, 1, 0.5, 1);
+    clip-path 0.22s cubic-bezier(0.5, 0, 0.75, 0),
+    color 0.08s,
+    opacity 0s 0.22s;
 }
-.cin-cursor-label:empty {
-  visibility: hidden;
+.cin-cursor-label > span {
+  display: inline-block;
 }
-.cin-cursor-ring.is-label .cin-cursor-label {
+.cin-cursor-label.is-on {
   opacity: 1;
-  scale: 1;
+  color: #000;
+  clip-path: inset(0 round 16px);
+  transition:
+    clip-path 0.42s cubic-bezier(0.2, 1.2, 0.35, 1),
+    color 0.16s 0.1s;
 }
-
-.cin-cursor-ring.is-pressed {
-  scale: 0.82;
-  transition-duration: 0.3s, 0.35s, 0.35s, 0.35s, 0.35s, 0.3s, 0.3s, 0.12s;
-}
-
-/* Round a link, the ring only gives a little, so it stays clear of the text. */
-.cin-cursor-ring.is-wrap.is-pressed {
-  scale: 0.94;
+/* Beside a small thing instead of on it. */
+.cin-cursor-label.is-beside {
+  transform: none;
 }
 
 /* Where a click lands, a ring goes out. */
@@ -127,10 +108,63 @@
   border: 1.5px solid #fff;
 }
 
+/* A word or two beside the resting pointer: something here answers. */
+.cin-cursor-hint {
+  display: none;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 400;
+  margin: 18px 0 0 18px;
+  padding: 0 13px;
+  border-radius: 16px;
+  background-color: #fff;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 30%);
+  color: #000;
+  font:
+    500 13px/32px 'Cinematic DM Sans',
+    'DM Sans',
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  opacity: 0;
+  clip-path: inset(-30% 100% -30% 0);
+  pointer-events: none;
+  transition:
+    opacity 0.18s,
+    clip-path 0.42s cubic-bezier(0.25, 1, 0.5, 1);
+}
+.cin-cursor-hint.is-left {
+  transform: translateX(calc(-100% - 40px));
+}
+.cin-cursor-hint.is-on {
+  opacity: 1;
+  clip-path: inset(-30% -10% -30% 0);
+}
+
 @media (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
   .cin-cursor-dot,
+  .cin-cursor-hint,
   .cin-cursor-ring,
+  .cin-cursor-label,
   .cin-cursor-burst {
     display: block;
+  }
+}
+
+/* A link in a list answers as far out as its glass reaches, so the glass, the letters and the click begin together and
+   not only once the pointer is on the words. --reach is at most half the way to the next one. */
+@media (hover: hover) and (pointer: fine) {
+  html:is([data-version='motion'], [data-experience='cinematic']) :is([data-links], [data-reach]) :is(a, button) {
+    position: relative;
+    isolation: isolate;
+  }
+  html:is([data-version='motion'], [data-experience='cinematic'])
+    :is([data-links], [data-reach])
+    :is(a, button)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--reach, 18px));
   }
 }

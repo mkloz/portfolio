@@ -2,9 +2,9 @@
 
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-export type ZoomModifier = 'shift' | 'alt' | 'ctrl' | 'meta' | 'none';
+type ZoomModifier = 'shift' | 'alt' | 'ctrl' | 'meta' | 'none';
 
-export interface MagnifyOptions {
+interface MagnifyOptions {
   /** Lens radius in CSS pixels. */
   size?: number;
   /** Magnification inside the lens (1 to 4). */
@@ -53,7 +53,7 @@ export interface MagnifyOptions {
   rippleLife?: number;
 }
 
-export interface MagnifyElements {
+interface MagnifyElements {
   /** Canvas with layoutsubtree that hosts the HTML content. */
   source: HTMLCanvasElement;
   /** The element inside the source canvas that gets captured. */
@@ -791,5 +791,3 @@ export function Magnify({ children, className, style, ...options }: MagnifyProps
     </div>
   );
 }
-
-export default Magnify;

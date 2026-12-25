@@ -36,6 +36,11 @@ export function useHomeScroll({ invalidate, draw }: HomeScrollOptions) {
       scroll.current = atRest();
       draw();
     },
+    /** Move the page to a scene that looks the same, unseen. */
+    slip: (outerTime: number) => {
+      window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior: 'instant' });
+      scroll.current = atRest();
+    },
     /** Scroll the page to a scene; the spring follows. */
     seek: (outerTime: number, behavior: ScrollBehavior) => {
       window.scrollTo({ top: homeSceneToScroll(outerTime) * HOME_SCROLL_UNIT, behavior });

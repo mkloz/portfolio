@@ -3,6 +3,7 @@
 // since they are already compressed. Budgets sit about 10% above the sizes measured on 13 Dec 2026, so ordinary
 // changes pass and a real jump does not. The entry script went from 88 KB to 106 KB with React 19, whose runtime
 // is about 22 KB larger gzipped; Vite 8 took the animated version's script from 73 KB to 70 KB.
+// On 24 Dec 2026 it went from 88 KB to 90 KB with what every section puts into the space behind it.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -11,8 +12,9 @@ const DIST = 'dist';
 const BUDGET_KB = {
   'entry script': 117,
   'entry stylesheet': 22,
-  'animated version script': 90,
+  'animated version script': 96,
   'animated version stylesheet': 12,
+  'space behind the film': 9,
   'animated version pictures': 560
 };
 
@@ -28,7 +30,9 @@ const files = {
   'entry script': html.match(/<script type="module"[^>]*src="\/(assets\/[^"]+\.js)"/)?.[1],
   'entry stylesheet': html.match(/<link rel="stylesheet"[^>]*href="\/(assets\/[^"]+\.css)"/)?.[1],
   'animated version script': animated('.js'),
-  'animated version stylesheet': animated('.css')
+  'animated version stylesheet': animated('.css'),
+  // The WebGL that draws the build and what floats behind every section; it comes after the film.
+  'space behind the film': assets.find((file) => file.endsWith('.js') && read(file).includes('uSpecks'))
 };
 
 // The animated version's pictures are its AVIF files; browsers without AVIF get the WebP fallbacks instead.

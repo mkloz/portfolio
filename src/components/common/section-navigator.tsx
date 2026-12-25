@@ -6,7 +6,8 @@ import { cn } from '@/lib/utils';
 type NavigatorItem = {
   id: string;
   label: string;
-  color: string;
+  /** The mark's colour; the foreground when left out. */
+  color?: string;
 };
 
 export const SectionNavigator = ({ items, className }: { items: NavigatorItem[]; className?: string }) => {
@@ -80,12 +81,14 @@ export const SectionNavigator = ({ items, className }: { items: NavigatorItem[];
               event.preventDefault();
               goToSection(item.id);
             }}>
-            <span className="section-navigator-label pointer-events-none absolute right-full translate-x-1.5 whitespace-nowrap bg-background px-1.5 py-0.5 text-xs font-medium text-foreground opacity-0 transition-[opacity,transform] duration-200">
+            <span
+              data-glass="word"
+              className="section-navigator-label pointer-events-none absolute right-full translate-x-1.5 whitespace-nowrap bg-background px-1.5 py-0.5 text-xs font-medium text-foreground opacity-0 transition-[opacity,transform] duration-200">
               {item.label}
             </span>
             <span
-              className="section-navigator-mark block h-1.5 w-1.5 origin-right transition-[width,height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-aria-[current]/section:w-6"
-              style={{ backgroundColor: item.color }}
+              className="section-navigator-mark block h-1.5 w-1.5 origin-right bg-foreground transition-[width,height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-aria-[current]/section:w-6"
+              style={item.color ? { backgroundColor: item.color } : undefined}
               aria-hidden="true"
             />
           </a>

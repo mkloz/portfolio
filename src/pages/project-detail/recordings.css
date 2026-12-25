@@ -38,20 +38,13 @@
   grid-column: 1/-1;
 }
 .recording-print {
-  display: block;
-  position: relative;
-  overflow: hidden;
-  background: #111;
-  outline: 1px solid #ffffff24;
-  outline-offset: -1px;
+  display: grid;
 }
-.recording-preview:first-child .recording-print {
+.recording-preview:first-child .board-inside {
   aspect-ratio: 2.11;
-  width: 100%;
 }
-.recording-preview:nth-child(2) .recording-print {
+.recording-preview:nth-child(2) .board-inside {
   aspect-ratio: 1.55;
-  width: 100%;
 }
 .recording-print img {
   position: absolute;
@@ -60,7 +53,6 @@
   height: 100%;
   object-fit: cover;
   object-position: center top;
-  filter: grayscale(1) contrast(1.04) brightness(0.86);
 }
 .recording-caption {
   display: grid;
@@ -71,8 +63,7 @@
   line-height: 1.2;
   letter-spacing: -0.025em;
   font-weight: 600;
-  padding: 15px 0;
-  border-bottom: 1px solid var(--rule-soft);
+  padding: clamp(20px, 2vw, 30px) 0 0;
 }
 .recording-length {
   font: 400 0.8rem/1 var(--font-mono);
@@ -85,11 +76,24 @@
   width: 36px;
   aspect-ratio: 1;
   padding-left: 2px;
-  border: 1px solid #ffffff7a;
   border-radius: 50%;
+  background: #ffffff1f;
+}
+html:not([data-version='motion']) {
+  .recording-print {
+    outline: 1px solid rgb(255 255 255 / 14%);
+    outline-offset: -1px;
+  }
+  .recording-caption {
+    padding: 15px 0;
+    border-bottom: 1px solid var(--rule-soft);
+  }
+  .recording-play {
+    border: 1px solid rgb(255 255 255 / 48%);
+    background: none;
+  }
 }
 .recording-preview:is(:hover, :focus-visible) .recording-print img {
-  filter: none;
   transform: scale(1.025);
 }
 .recording-preview:is(:hover, :focus-visible) .recording-play,
@@ -110,7 +114,7 @@
     grid-template-columns: auto 1fr;
     gap: 3px 8px;
     font-size: 0.95rem;
-    padding-block: 12px;
+    padding-top: 18px;
   }
   .recording-strip[data-count='3'] .recording-play {
     width: 30px;
@@ -256,37 +260,78 @@
   font: 400 clamp(0.68rem, 1.2vw, 0.85rem)/1 var(--font-mono);
   white-space: nowrap;
 }
-.recording-controls input {
+.recording-seek {
+  --played: 0;
+  --at: 0;
+  /* The thumb stays whole at both ends, so a place on the line is measured from its middle. */
+  --thumb: 12px;
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+.recording-seek input {
+  display: block;
+  width: 100%;
   height: 44px;
   appearance: none;
   cursor: pointer;
-  background: linear-gradient(white, white) left center no-repeat;
+  background: none;
 }
-.recording-controls input::-webkit-slider-runnable-track {
+.recording-seek input::-webkit-slider-runnable-track {
   height: 3px;
-  background: #ffffff50;
+  background:
+    linear-gradient(var(--project), var(--project)) left / calc(var(--played) * (100% - var(--thumb)) + 6px) 100%
+      no-repeat,
+    linear-gradient(#ffffff50, #ffffff50) left / 100% 100%;
 }
-.recording-controls input::-moz-range-track {
+.recording-seek input::-moz-range-track {
   height: 3px;
-  background: #ffffff50;
+  background:
+    linear-gradient(var(--project), var(--project)) left / calc(var(--played) * (100% - var(--thumb)) + 6px) 100%
+      no-repeat,
+    linear-gradient(#ffffff50, #ffffff50) left / 100% 100%;
 }
-.recording-controls input::-webkit-slider-thumb {
+.recording-seek input::-webkit-slider-thumb {
   appearance: none;
-  width: 12px;
-  height: 12px;
+  width: var(--thumb);
+  height: var(--thumb);
   border-radius: 50%;
   background: white;
   margin-top: -4.5px;
 }
-.recording-controls input::-moz-range-thumb {
+.recording-seek input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
   background: white;
   border: none;
 }
-.recording-controls input:disabled {
+.recording-seek input:disabled {
   cursor: default;
   opacity: 0.4;
+}
+/* Where a click would go: its time over the line, and a mark on it. */
+.recording-scrub {
+  position: absolute;
+  left: calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb)));
+  bottom: calc(50% + 15px);
+  translate: -50% 5px;
+  font: 500 0.8rem/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+}
+.recording-scrub::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 0.5px);
+  top: calc(100% + 9px);
+  width: 1px;
+  height: 11px;
+  background: white;
+}
+.recording-seek[data-pointing] .recording-scrub {
+  opacity: 1;
+  translate: -50% 0;
 }
 @media (min-width: 48rem) {
   .recording-toolbar {
@@ -304,14 +349,15 @@
   .recording-controls {
     display: grid;
     grid-template-columns: auto 1fr auto auto auto;
-    grid-template-rows: 34px 44px;
+    grid-template-rows: 44px 44px;
     padding-bottom: 8px;
   }
-  .recording-controls input {
+  .recording-seek {
     grid-column: 1/-1;
     grid-row: 1;
-    width: 100%;
-    height: 34px;
+  }
+  .recording-seek input {
+    height: 44px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -332,12 +378,19 @@
     transform: translate(2px, -2px);
   }
   .recording-print img {
-    transition:
-      transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-      filter 0.36s;
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .recording-dialog[open] {
     animation: recording-enter 0.22s ease-out;
+  }
+  /* A jump that loads at once never shows that it waited. */
+  .recording-feedback[role='status'] {
+    animation: recording-enter 0.2s 0.26s ease-out both;
+  }
+  .recording-scrub {
+    transition:
+      opacity 0.16s,
+      translate 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 @keyframes recording-spin {

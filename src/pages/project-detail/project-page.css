@@ -1,0 +1,132 @@
+/*
+ * What a project's page does with the project's own colour, and the small moving parts of its facts, steps and tools.
+ * The colour is in `--project`, set on the page from project-accent.ts, and shows in five places only: selected text,
+ * where you are in the side navigation, how far a recording has played, the arrow of the live product's link, and the
+ * tools of the group you chose.
+ */
+.project-page ::selection {
+  background: var(--project);
+  color: var(--project-ink);
+}
+html[data-version='motion'] .project-page a[aria-current] > .section-navigator-mark {
+  background-color: var(--project);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.live-link, .recording-live):hover svg {
+    color: var(--project);
+  }
+}
+:is(.live-link, .recording-live):focus-visible svg {
+  color: var(--project);
+}
+
+/* Figures that roll into place once, each wheel in the window of the figure it lands on. */
+.figures {
+  position: relative;
+  white-space: pre;
+  font-kerning: none;
+}
+.figure {
+  position: relative;
+  display: inline-block;
+  height: 1lh;
+  vertical-align: top;
+  clip-path: inset(0 -0.2em);
+}
+.figure > [data-piece] {
+  visibility: hidden;
+}
+.figure-wheel {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, 0);
+}
+.figure-wheel > span {
+  height: 1lh;
+}
+.figures[data-rolled] .figure-wheel {
+  transform: translate(-50%, calc(var(--to) * -1lh));
+  transition: transform 1100ms cubic-bezier(0.6, 0, 0.1, 1) calc(240ms + var(--after) + var(--i) * 70ms);
+}
+
+/* A step opens like a drawer: what is in it comes down from behind its row, foot first, and goes back the same way. */
+.step-drawer {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* The names of the tools read over the picture; past them it keeps its light. */
+.tools-shade {
+  background: rgb(0 0 0 / 62%);
+}
+@media (min-width: 48rem) {
+  .tools-shade {
+    background: linear-gradient(90deg, rgb(0 0 0 / 80%) 30%, rgb(0 0 0 / 74%) 68%, rgb(0 0 0 / 18%) 96%);
+  }
+}
+
+/* The tools: lit when their group is the one chosen. */
+.tool-rail {
+  padding-block: 0.875rem;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+.tool-rail[data-held] {
+  cursor: grabbing;
+}
+/* The rail slows for a pointer by itself (rail-throw.ts); the simple pause would stop it dead. */
+.tool-rail:is(:hover, :focus-visible, :focus-within) .signal-rail {
+  animation-play-state: running;
+}
+.tool-rail-name {
+  color: #808080;
+  /* The whole height of the rail takes the tap. */
+  padding-block: 0.9rem;
+  margin-block: -0.9rem;
+  cursor: pointer;
+}
+.tool-rail[data-held] .tool-rail-name {
+  cursor: inherit;
+}
+.tool-rail-dot {
+  background: #5c5c5c;
+}
+[data-lit='true'] > .tool-rail-name,
+.tool-rail-name:hover {
+  color: var(--foreground);
+}
+[data-lit='true'] > .tool-rail-dot {
+  background: var(--project);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-rail-name {
+    transition: color 260ms;
+  }
+  .tool-rail-dot {
+    transition: background-color 260ms;
+  }
+  .live-link svg {
+    transition:
+      color 200ms,
+      transform 200ms;
+  }
+}
+/* Held still, the rail is a strip to scroll by hand. */
+@media (prefers-reduced-motion: reduce) {
+  .tool-rail {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: auto;
+    cursor: auto;
+  }
+}

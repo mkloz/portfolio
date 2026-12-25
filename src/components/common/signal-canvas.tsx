@@ -1,213 +1,41 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
-type SignalColor = string;
+/** Rings that are still opening; a visitor who clicks faster than they fade does not pile them up. */
+const MOST = 3;
 
-type Pulse = {
-  x: number;
-  y: number;
-  color: SignalColor;
-  life: number;
-  radius: number;
-};
-
-const COLORS: SignalColor[] = ['#f2f2f2', '#f2f2f2', '#f2f2f2', '#f2f2f2', '#f2f2f2'];
-const PROXIMITY_RADIUS = 150;
-
-const colorForElement = (element: HTMLElement | null, fallbackIndex: number): SignalColor => {
-  const requestedColor = element?.dataset.signalColor;
-  if (requestedColor && /^#[0-9a-f]{6}$/i.test(requestedColor)) return requestedColor;
-  return COLORS[fallbackIndex % COLORS.length];
-};
-
+/**
+ * A click on a marked control answers with one ring from under the pointer, in the colour the control carries: a
+ * project's own, or the site's white. Only with a mouse: a finger hides what is under it, and has the press itself.
+ */
 export const SignalCanvas = () => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const finePointerQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
-    if (!canvas || reduceMotionQuery.matches || !finePointerQuery.matches || window.innerWidth < 1024) return;
-
-    const context = canvas.getContext('2d', { alpha: true });
-    if (!context) return;
-    const pulses: Pulse[] = [];
-    const pointer = { x: -1000, y: -1000, active: false };
-    let frame = 0;
-    let pixelRatio = 1;
-    let colorIndex = 0;
-    let activeTarget: HTMLElement | null = null;
-    let pointerIdleTimer = 0;
-    let canvasEnabled = true;
-
-    const resize = () => {
-      canvasEnabled =
-        !reduceMotionQuery.matches && finePointerQuery.matches && window.innerWidth >= 1024 && !document.hidden;
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.75);
-      canvas.width = Math.round(window.innerWidth * pixelRatio);
-      canvas.height = Math.round(window.innerHeight * pixelRatio);
-      canvas.style.width = `${window.innerWidth}px`;
-      canvas.style.height = `${window.innerHeight}px`;
-      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    };
-
-    const wake = () => {
-      if (canvasEnabled && !frame && !document.hidden) frame = window.requestAnimationFrame(draw);
-    };
-
-    const addPulse = (x: number, y: number, element?: HTMLElement | null) => {
-      pulses.push({ x, y, color: colorForElement(element ?? activeTarget, colorIndex++), life: 1, radius: 10 });
-      wake();
-    };
-
-    const draw = () => {
-      frame = 0;
-      context.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-      pulses.forEach((pulse) => {
-        context.beginPath();
-        context.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2);
-        context.strokeStyle = pulse.color;
-        context.globalAlpha = pulse.life * 0.68;
-        context.lineWidth = Math.max(1, pulse.life * 2.4);
-        context.stroke();
-        context.beginPath();
-        context.moveTo(pulse.x - pulse.radius * 1.25, pulse.y);
-        context.lineTo(pulse.x + pulse.radius * 1.25, pulse.y);
-        context.moveTo(pulse.x, pulse.y - pulse.radius * 1.25);
-        context.lineTo(pulse.x, pulse.y + pulse.radius * 1.25);
-        context.stroke();
-        pulse.radius += 3.2;
-        pulse.life -= 0.048;
-      });
-
-      context.globalAlpha = 1;
-      while (pulses[0]?.life <= 0) pulses.shift();
-
-      if (pulses.length) wake();
-    };
-
-    const updateNearestTarget = () => {
-      const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-signal]')).filter(
-        (element) => element.offsetParent !== null
-      );
-      let nearest: HTMLElement | null = null;
-      let nearestDistance = PROXIMITY_RADIUS;
-
-      for (const element of targets) {
-        const bounds = element.getBoundingClientRect();
-        const x = Math.max(bounds.left, Math.min(pointer.x, bounds.right));
-        const y = Math.max(bounds.top, Math.min(pointer.y, bounds.bottom));
-        const distance = Math.hypot(pointer.x - x, pointer.y - y);
-        if (distance < nearestDistance) {
-          nearest = element;
-          nearestDistance = distance;
-        }
-      }
-
-      if (activeTarget !== nearest) {
-        activeTarget?.removeAttribute('data-signal-near');
-        activeTarget = nearest;
-        if (activeTarget) {
-          activeTarget.setAttribute('data-signal-near', 'true');
-          activeTarget.style.setProperty('--signal-proximity-color', colorForElement(activeTarget, colorIndex));
-        }
-      }
-    };
-
-    const onPointerMove = (event: PointerEvent) => {
-      if (!canvasEnabled) return;
-      pointer.x = event.clientX;
-      pointer.y = event.clientY;
-      pointer.active = true;
-      window.clearTimeout(pointerIdleTimer);
-      pointerIdleTimer = window.setTimeout(() => {
-        pointer.active = false;
-        wake();
-      }, 850);
-      updateNearestTarget();
-      wake();
-    };
-
-    const onPointerLeave = (event: MouseEvent) => {
-      if (event.relatedTarget) return;
-      pointer.active = false;
-      activeTarget?.removeAttribute('data-signal-near');
-      activeTarget = null;
-    };
+    const mouse = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const rings: HTMLElement[] = [];
 
     const onPointerDown = (event: PointerEvent) => {
-      const element = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-signal]') : null;
-      if (!element) return;
-      if (!canvasEnabled) {
-        element.classList.remove('signal-tap');
-        window.requestAnimationFrame(() => element.classList.add('signal-tap'));
-        window.setTimeout(() => element.classList.remove('signal-tap'), 420);
-        return;
-      }
-      addPulse(event.clientX, event.clientY, element);
-    };
-
-    const onSignalPulse = (event: Event) => {
-      const detail = (event as CustomEvent<{ x?: number; y?: number; color?: SignalColor }>).detail;
-      pulses.push({
-        x: detail?.x ?? window.innerWidth / 2,
-        y: detail?.y ?? window.innerHeight / 2,
-        color: detail?.color ?? colorForElement(activeTarget, colorIndex++),
-        life: 1,
-        radius: 8
+      if (event.button !== 0 || !mouse.matches || still.matches || !(event.target instanceof Element)) return;
+      const control = event.target.closest<HTMLElement>('[data-signal]');
+      if (!control) return;
+      const ring = document.createElement('span');
+      ring.className = 'press-ring';
+      ring.ariaHidden = 'true';
+      ring.style.cssText = `left:${event.clientX}px;top:${event.clientY}px;color:${control.dataset.signalColor ?? ''}`;
+      ring.addEventListener('animationend', () => {
+        rings.splice(rings.indexOf(ring), 1);
+        ring.remove();
       });
-      wake();
+      rings.push(ring);
+      if (rings.length > MOST) rings.shift()?.remove();
+      document.body.append(ring);
     };
 
-    const onVisibilityChange = () => {
-      if (document.hidden && frame) {
-        window.cancelAnimationFrame(frame);
-        frame = 0;
-      } else if (!document.hidden && pulses.length) {
-        wake();
-      }
-    };
-
-    const onCapabilityChange = () => {
-      canvasEnabled =
-        !reduceMotionQuery.matches && finePointerQuery.matches && window.innerWidth >= 1024 && !document.hidden;
-      if (!canvasEnabled) {
-        if (frame) window.cancelAnimationFrame(frame);
-        frame = 0;
-        pulses.length = 0;
-        pointer.active = false;
-        activeTarget?.removeAttribute('data-signal-near');
-        activeTarget = null;
-        context.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      }
-    };
-
-    resize();
-    window.addEventListener('resize', resize);
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('mouseout', onPointerLeave);
-    window.addEventListener('portfolio:signal', onSignalPulse);
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    reduceMotionQuery.addEventListener('change', onCapabilityChange);
-    finePointerQuery.addEventListener('change', onCapabilityChange);
-
     return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.clearTimeout(pointerIdleTimer);
-      activeTarget?.removeAttribute('data-signal-near');
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('mouseout', onPointerLeave);
-      window.removeEventListener('portfolio:signal', onSignalPulse);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      reduceMotionQuery.removeEventListener('change', onCapabilityChange);
-      finePointerQuery.removeEventListener('change', onCapabilityChange);
+      for (const ring of rings) ring.remove();
     };
   }, []);
 
-  return (
-    <canvas ref={canvasRef} className="pointer-events-none fixed inset-0 z-[105] hidden lg:block" aria-hidden="true" />
-  );
+  return null;
 };

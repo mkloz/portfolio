@@ -26,10 +26,11 @@ export const pipelineGates = [
   ['Production build', 0.26]
 ] as const;
 
+/** What each check runs: the npm script, or its file under `scripts/`. */
 export const pipelineCommands = [
   'npm run check',
-  'node scripts/contract/pact.mjs',
-  'node scripts/security/gitleaks.mjs',
+  'contract/pact.mjs',
+  'security/gitleaks.mjs',
   'npm run test:unit',
   'npm run test:integration',
   'npm run test:e2e',

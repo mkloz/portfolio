@@ -1,8 +1,17 @@
-import { forwardRef, Fragment, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  forwardRef,
+  Fragment,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 
 import { RollText } from '@/components/motion/roll-text';
 import { projectTechnologyKeys, skillGroups, skillProjects, technologyKeyByName } from '@/data/cinematic/home-skills';
 import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import { getProjectAccent } from '@/lib/project-accent';
 
 import { attribute, setInert, style } from '../frame-dom';
 
@@ -15,13 +24,16 @@ const projectSkills = (Object.entries(projectTechnologyKeys) as [Project, string
 );
 const skillsFor = (skill: Skill) =>
   projectSkills.filter(([, keys]) => keys.has(technologyKeyByName[skill])).map(([project]) => project);
+const uses = (project: Project, skill: Skill) =>
+  projectSkills.some(([name, keys]) => name === project && keys.has(technologyKeyByName[skill]));
 const USAGE_LEAVE_MS = 260;
 const USAGE_TRANSITION_MS = 320;
 
 export interface SkillBandHandle {
   getBaseHeight(): number;
   detailHeight(now: number, reducedMotion: boolean): number;
-  paint(top: number, opacity: number, interactive: boolean, keyboard: boolean): void;
+  /** `clip` is the part of it that the sheet has opened, for `clip-path`. */
+  paint(top: number, opacity: number, clip: string, interactive: boolean, keyboard: boolean): void;
   focusFirst(): void;
   clearUsage(): void;
   contains(target: EventTarget | null): boolean;
@@ -66,6 +78,8 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
   const heights = useRef({ base: 66, usage: 0 });
   const current = useRef<Skill | null>(null);
   const [detail, setDetail] = useState<{ skill: Skill; expanded: boolean } | null>(null);
+  // Pointing at a project lights the skills of this group that it used, and the rest steps back.
+  const [pointed, setPointed] = useState<Project | null>(null);
 
   function cancelLeave() {
     window.clearTimeout(leaveTimer.current);
@@ -81,6 +95,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
     focusUsage.current = false;
     if (!current.current) return;
     current.current = null;
+    setPointed(null);
     if (usageStrip.current) usageStrip.current.inert = true;
     setDetail((last) => last && { ...last, expanded: false });
   }
@@ -140,17 +155,19 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
       state.value = t === 1 ? state.to : lerp(state.from, state.to, disclosureEase(t));
       const visible = clamp(state.value);
       if (clip.current && usageStrip.current) {
-        style(clip.current, 'visibility', visible > 0 ? 'visible' : 'hidden');
+        style(clip.current, 'visibility', visible > 0 ? 'inherit' : 'hidden');
         style(clip.current, 'transform', `scaleY(${visible})`);
         style(usageStrip.current, 'transform', `scaleY(${visible ? 1 / visible : 1})`);
       }
       return heights.current.usage * visible;
     },
-    paint(top, opacity, interactive, keyboard) {
+    paint(top, opacity, clip, interactive, keyboard) {
       if (!panel.current) return;
       // Written every frame for each group, so only what changed reaches the element.
       style(panel.current, 'transform', `translateY(${top}px)`);
       style(panel.current, 'opacity', opacity.toFixed(3));
+      style(panel.current, 'visibility', opacity > 0 ? 'visible' : 'hidden');
+      style(panel.current, 'clipPath', clip);
       attribute(panel.current, 'data-keyboard', String(keyboard));
       style(panel.current, 'pointerEvents', interactive ? 'auto' : 'none');
       setInert(panel.current, !(interactive || keyboard));
@@ -172,7 +189,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
           <b id={`${id}-name`}>{group[0]}</b>
           <span>{group[1].length} skills</span>
         </div>
-        <div className="cin-skill-list">
+        <div className="cin-skill-list" data-links>
           {group[1].map((skill, index) => (
             <Fragment key={skill}>
               {index > 0 && (
@@ -186,6 +203,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
                 aria-controls={`${id}-usage`}
                 aria-expanded={detail?.skill === skill && detail.expanded}
                 aria-label={skill}
+                data-apart={(pointed && !uses(pointed, skill)) || undefined}
                 onClick={() => expand(skill)}
                 onPointerEnter={() => expand(skill)}
                 onPointerLeave={deferLeave}
@@ -225,7 +243,15 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
                   href={href}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={name + ' ↗'}>
+                  aria-label={name + ' ↗'}
+                  data-apart={(pointed && pointed !== project) || undefined}
+                  style={{ '--own': getProjectAccent(project).background } as CSSProperties}
+                  onPointerEnter={() => setPointed(project)}
+                  onPointerLeave={() => setPointed(null)}
+                  onFocus={(event) => {
+                    if (event.currentTarget.matches(':focus-visible')) setPointed(project);
+                  }}
+                  onBlur={() => setPointed(null)}>
                   <RollText text={name + ' ↗'} hover />
                 </a>
               );

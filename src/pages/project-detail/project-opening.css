@@ -1,0 +1,220 @@
+/*
+ * The first screen of a project's page. Its name is as wide as its column, whatever its length; the picture beside it
+ * is where the one that was clicked lands (project-flight.ts).
+ */
+.project-opening {
+  display: grid;
+  gap: 2rem;
+  padding-top: 2.25rem;
+}
+.project-opening-words {
+  container-type: inline-size;
+}
+/* A capital of the display face is about half as wide as it is high. */
+.project-hero-type {
+  max-width: 100%;
+  font: 400 min(11.5rem, 100cqi / (var(--letters) * 0.53)) / 0.9 var(--font-display);
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+.project-name {
+  position: relative;
+  display: inline-block;
+  transform-origin: 0 100%;
+}
+.project-name[data-playing] .roll {
+  clip-path: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-name[data-plays] {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+.project-tagline {
+  margin-top: 1.25rem;
+  max-width: 22ch;
+  font-size: clamp(1.5rem, 2.1vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.project-description {
+  margin-top: 1.25rem;
+  max-width: 34rem;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
+.project-cover > .board-inside {
+  aspect-ratio: 17 / 10;
+}
+.project-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  --reach: 0.5rem;
+  font-weight: 700;
+}
+.project-links > :is(a, span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  white-space: nowrap;
+}
+.project-links > :not(.live-link) {
+  color: var(--muted-foreground);
+}
+.project-links svg {
+  flex: none;
+}
+.project-facts {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0.625rem 2rem;
+}
+.project-facts dt {
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+.project-facts dd {
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* On a phone the live product has a line of its own. */
+@media (width < 40rem) {
+  .project-links > .live-link {
+    flex-basis: 100%;
+  }
+}
+@media (hover: hover) {
+  .project-links > a:hover {
+    color: var(--foreground);
+  }
+  .project-links > a:hover svg:last-child {
+    rotate: 45deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .project-links > a {
+    transition: color 200ms;
+  }
+  .project-links svg:last-child {
+    transition: rotate 300ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@media (min-width: 64rem) {
+  .project-opening {
+    grid-template-columns: 5fr 7fr;
+    gap: 2.25rem 3.5rem;
+    padding-top: 3.5rem;
+  }
+  /* The name stands with the picture's top edge, what it is with its foot. */
+  .project-opening-words {
+    display: flex;
+    flex-direction: column;
+  }
+  .project-description {
+    margin-top: auto;
+  }
+  .project-facts {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+  }
+}
+
+/* In the simple version the words stand at the foot of a wide column, what it is and its facts beside them, and the
+   links in a row of their own, all between lines. */
+html:not([data-version='motion']) {
+  .project-opening {
+    gap: 0;
+    padding-top: 0;
+  }
+  .project-opening-words {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding-block: 2.5rem 1.5rem;
+  }
+  .project-hero-type {
+    font-size: min(clamp(5rem, 11vw, 12rem), 100cqi / (var(--letters) * 0.53));
+  }
+  .project-tagline {
+    margin-top: 1.5rem;
+    font-size: clamp(1.5rem, 2.5vw, 2.625rem);
+    line-height: 1.04;
+  }
+  .project-opening-side {
+    display: grid;
+    align-content: space-between;
+    gap: 1.75rem;
+    padding-bottom: 1.75rem;
+  }
+  .project-description {
+    margin: 0;
+    max-width: 30rem;
+    font-size: clamp(1.125rem, 1.25vw, 1.25rem);
+    font-weight: 600;
+    color: inherit;
+  }
+  .project-facts {
+    display: block;
+    border-top: 1px solid var(--rule-soft);
+  }
+  .project-facts > div {
+    display: grid;
+    grid-template-columns: 5.25rem 1fr;
+    gap: 1rem;
+    align-items: baseline;
+    border-bottom: 1px solid var(--rule-soft);
+    padding-block: 0.875rem;
+  }
+  .project-facts dd {
+    font-size: var(--text-body);
+  }
+  .project-links {
+    grid-column: 1 / -1;
+    gap: 0.5rem 2rem;
+    --reach: 1rem;
+    border-block: 1px solid var(--rule);
+    border-bottom-color: var(--rule-soft);
+    padding-block: 0.75rem;
+  }
+  @media (min-width: 64rem) {
+    .project-opening {
+      grid-template: minmax(30rem, auto) auto / 2fr 1fr;
+    }
+    .project-opening-words {
+      padding: 3.5rem 3rem 3.5rem 0;
+      border-right: 1px solid var(--rule-strong);
+      border-image: var(--guide-vertical) 1;
+    }
+    .project-tagline {
+      margin-top: 2.25rem;
+    }
+    .project-opening-side {
+      gap: 2.5rem;
+      padding: 2.5rem 0 2.5rem 2.5rem;
+    }
+    .project-facts > div {
+      grid-template-columns: 6rem 1fr;
+      gap: 1.25rem;
+      padding-block: 1rem;
+    }
+    .project-links {
+      padding-block: 1.25rem;
+    }
+  }
+}

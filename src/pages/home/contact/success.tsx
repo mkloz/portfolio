@@ -20,16 +20,15 @@ const Success = () => {
             </h1>
           </div>
 
-          <div className="border-t border-white/25 pt-6 lg:col-span-4">
+          <div className="border-t border-rule pt-6 lg:col-span-4">
             <p className="max-w-md text-lg font-semibold leading-relaxed text-white/75">
               I&apos;ll get back to you soon.
             </p>
-            <div className="mt-8 grid border-y border-white/25">
+            <div className="mt-8 grid border-y border-rule">
               <Link
                 to="/#hero"
-                unstyled
-                className="group flex min-h-16 items-center justify-between gap-5 border-b border-white/25 py-3 font-bold">
-                <RollText text="Return home" hover />
+                className="group flex min-h-16 items-center justify-between gap-5 border-b border-rule py-3 font-bold">
+                <RollText text="Back to the start" hover />
                 <ArrowUpRight
                   className="size-5 transition-transform duration-200 group-hover:rotate-45 group-focus-visible:rotate-45 motion-reduce:transition-none"
                   aria-hidden="true"
@@ -37,9 +36,8 @@ const Success = () => {
               </Link>
               <Link
                 to="/#projects"
-                unstyled
                 className="group flex min-h-16 items-center justify-between gap-5 py-3 font-bold text-white/70 transition-colors hover:text-white focus-visible:text-white">
-                <RollText text="Review selected work" hover />
+                <RollText text="See the projects" hover />
                 <ArrowUpRight
                   className="size-5 transition-transform duration-200 group-hover:rotate-45 group-focus-visible:rotate-45 motion-reduce:transition-none"
                   aria-hidden="true"

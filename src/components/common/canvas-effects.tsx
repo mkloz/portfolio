@@ -53,30 +53,32 @@ type EffectProps = {
   className?: string;
 };
 
-export const EvidenceMagnifier = ({ children, className }: EffectProps) => {
+const channels = (hex: string) =>
+  [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255) as [number, number, number];
+
+/** A lens over a project's picture, rimmed in the project's colour. It draws over the picture, so it can be missing. */
+export const EvidenceMagnifier = ({ children, className, color }: EffectProps & { color: string }) => {
   const enabled = useCanvasEffects();
 
-  if (!enabled) return <div className={className}>{children}</div>;
+  if (!enabled) return null;
 
   return (
-    <Suspense fallback={<div className={className}>{children}</div>}>
+    <Suspense fallback={null}>
       <Magnify
         className={cn('canvas-inspection', className)}
         size={112}
         zoom={1.42}
         follow={0.38}
-        hud={0.58}
-        color={[0.275, 0.357, 1]}
+        hud={0.9}
+        color={channels(color)}
+        crosshair={false}
         ticks={false}
-        brackets
-        grid
+        brackets={false}
+        dot={false}
         readout={false}
-        aberration={0.35}
+        aberration={0}
         haze={0}
-        ripples
-        rippleGlow={0.35}
-        rippleLife={0.65}
-        rippleBend={3}>
+        ripples={false}>
         {children}
       </Magnify>
     </Suspense>

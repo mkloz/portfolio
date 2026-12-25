@@ -13,13 +13,16 @@ export interface Odometer {
 export function createOdometer(element: HTMLElement): Odometer {
   let shown: string | null = null;
   let shape: string | null = null;
-  let reader: HTMLElement | null = null;
+  let reader: Text | null = null;
   let wheels: ({ readonly wheel: HTMLElement; digit: string; at: number } | null)[] = [];
 
   /** Lay out a window for each digit and keep the other characters as they are. */
   const build = (text: string) => {
-    reader = document.createElement('span');
-    reader.className = 'cin-sr';
+    const spoken = document.createElement('span');
+    spoken.className = 'cin-sr';
+    // Its text changes in place: a new node each time would restyle the whole page.
+    reader = document.createTextNode(text);
+    spoken.append(reader);
     const face = document.createElement('span');
     face.className = 'odo';
     face.setAttribute('aria-hidden', 'true');
@@ -37,7 +40,7 @@ export function createOdometer(element: HTMLElement): Odometer {
       slot.append(wheel);
       return { wheel, digit: character, at: -Infinity };
     });
-    element.replaceChildren(reader, face);
+    element.replaceChildren(spoken, face);
   };
 
   return {
@@ -50,7 +53,7 @@ export function createOdometer(element: HTMLElement): Odometer {
         shape = next;
         build(text);
       }
-      if (reader) reader.textContent = text;
+      if (reader) reader.data = text;
       const now = performance.now();
       Array.from(text).forEach((character, index) => {
         const slot = wheels[index];

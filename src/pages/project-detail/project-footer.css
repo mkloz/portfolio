@@ -66,14 +66,15 @@
   height: 100%;
   object-fit: cover;
   object-position: 60% 50%;
-  filter: grayscale(1) brightness(0.86);
+  opacity: 0.86;
 }
 
 .project-end-nav {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  padding-block: 1rem 1.75rem;
+  column-gap: 0.5rem;
+  padding-block: 0.75rem 1.25rem;
   border-top: 1px solid var(--rule);
   font-size: clamp(0.875rem, 1.15vw, 1.125rem);
   font-weight: 600;
@@ -81,15 +82,22 @@
 .project-end-nav a {
   justify-self: start;
   min-height: 44px;
-  gap: 0.5em;
+  gap: 0.4em;
+  white-space: nowrap;
 }
 .project-end-nav a:last-child {
   justify-self: end;
 }
-.project-end-nav .project-contact {
-  grid-row: 2;
-  grid-column: 1/-1;
-  justify-self: center;
+/* Three links in one row need the room of their arrows on a small phone, the middle one's first. */
+@media (max-width: 25rem) {
+  .project-end-nav .project-contact svg {
+    display: none;
+  }
+}
+@media (max-width: 21.5rem) {
+  .project-end-nav svg {
+    display: none;
+  }
 }
 .project-next:focus-visible {
   outline: 2px solid currentColor;
@@ -122,12 +130,10 @@
     font-size: min(7.8vw, 7rem);
   }
   .project-end-nav {
-    grid-template-columns: 1fr auto 1fr;
     padding-block: clamp(1rem, 3.5svh, 3rem);
   }
-  .project-end-nav .project-contact {
-    grid-area: auto;
-    margin-top: 0;
+  .project-end-nav a {
+    gap: 0.5em;
   }
 }
 
@@ -139,11 +145,11 @@
 
 @media (hover: hover) and (pointer: fine) {
   .project-next:hover img {
-    filter: none;
+    opacity: 1;
   }
 }
 .project-next:focus-visible img {
-  filter: none;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -153,7 +159,7 @@
       visibility 220ms;
   }
   .project-next-art img {
-    transition: filter 400ms;
+    transition: opacity 400ms;
   }
   .project-next-title svg,
   .project-end-nav svg {

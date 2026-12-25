@@ -10,13 +10,10 @@
   initial-value: 100%;
 }
 
-/* The film's pointer replaces the system one, once it is there; a dialog keeps the system pointer. */
+/* The film's pointer replaces the system one, once it is there. */
 @media (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
-  html[data-version='motion'][data-pointer='film'] body :not(dialog, dialog *) {
+  html[data-version='motion'][data-pointer='film'] body * {
     cursor: none !important;
-  }
-  html[data-version='motion'] dialog {
-    cursor: auto;
   }
 }
 
@@ -25,17 +22,17 @@
   transform: translateY(calc(1lh + 0.3em));
 }
 
-/* A picture that has lifted off as cloth leaves its frame empty. The ring says what a click does, so the corner
-   button and the edge line stay with the simple version. */
-:is(.gallery-print, .recording-print).is-sheet img {
-  visibility: hidden;
-}
+/* The pointer's glass takes a picture's shape, so the picture under it keeps still, and the corner button stays with
+   the simple version. */
 html[data-version='motion'] :is(.gallery-print, .recording-print) img {
   transform: none;
 }
-html[data-version='motion'] .gallery-expand,
-html[data-version='motion'] .gallery-tile::after {
+html[data-version='motion'] .gallery-expand {
   display: none;
+}
+/* Blank paper, until the picture is in view and develops (develop-print.ts, whose first step is the same). */
+html[data-version='motion'] img[data-latent] {
+  filter: saturate(1.2) contrast(0.12) brightness(0.36);
 }
 
 /* The side navigation, as the film's chapters: a tick for each section, longer where you are, names on approach. */
@@ -66,6 +63,7 @@ html[data-version='motion'] .project-section-nav a:not(:first-child)::before {
   height: 1px;
   background: var(--foreground);
   opacity: 0.28;
+  transition: width 240ms;
 }
 html[data-version='motion'] .section-navigator-mark {
   width: 12px;
@@ -74,6 +72,12 @@ html[data-version='motion'] .section-navigator-mark {
   transition:
     width 240ms,
     opacity 200ms;
+}
+html[data-version='motion'] :is(a:has(+ a:hover), a:hover + a) > .section-navigator-mark {
+  width: 18px;
+}
+html[data-version='motion'] .project-section-nav :is(a:hover, a:hover + a)::before {
+  width: 12px;
 }
 html[data-version='motion'] a:is([aria-current], :hover, :focus-visible) > .section-navigator-mark {
   width: 26px;

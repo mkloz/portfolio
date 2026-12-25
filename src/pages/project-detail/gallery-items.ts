@@ -1,6 +1,7 @@
 import type { GalleryItem } from '@/data/projects';
 
-export const isDiagram = ({ title }: GalleryItem) => /diagram|schema|openapi|readme|stack/i.test(title);
+/** By the file: the title is only what the visitor reads. */
+export const isDiagram = ({ image }: GalleryItem) => /(diagram|schema|open-api|readme)\.webp$/.test(image);
 export const galleryTitle = (gallery: GalleryItem[]) =>
   gallery.some(isDiagram) ? 'Screens and diagrams' : 'Screenshots';
 

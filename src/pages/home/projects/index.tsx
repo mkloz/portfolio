@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
 
 import { EvidenceMagnifier } from '@/components/common/canvas-effects';
 import { Link } from '@/components/common/link';
@@ -7,77 +7,93 @@ import { GitHubOutline } from '@/components/icons/lucide-brands';
 import { ProjectArrow } from '@/components/icons/project-arrow';
 import { reelHeading } from '@/data/cinematic/home-copy';
 import { projectRows, projectSlugs } from '@/data/cinematic/home-reel';
-import { getResponsiveImageSrcSet, projectSummaries, type ProjectSummary } from '@/data/project-summaries';
-import { useTheme } from '@/hooks/theme.store';
+import {
+  getProjectCover,
+  getResponsiveImageSrcSet,
+  projectSummaries,
+  type ProjectSummary
+} from '@/data/project-summaries';
 import { useHoverIntent } from '@/hooks/use-hover-intent';
 import { lastProjectIndex } from '@/lib/last-project';
 import { getProjectAccent } from '@/lib/project-accent';
 import { cn } from '@/lib/utils';
+
+import { keepInView } from './keep-in-view';
+
+/** Long enough for a closed panel's glimpse to be seen before it opens under a resting pointer. */
+const OPEN_DELAY = 320;
+
+// Where in its picture a closed panel looks, from the left edge to the right: at the colours, away from the words.
+const GLIMPSE: Record<string, string> = {
+  findafew: '71%',
+  uevent: '13%',
+  webster: '39%',
+  chronos: '100%',
+  usof: '32%',
+  citywheels: '61%'
+};
+
+const PICTURE_SIZES = '(max-width: 1023px) calc(100vw - 2.5rem), (max-width: 1440px) calc(66vw - 7rem), 52rem';
 
 const projectPeriod = (project: ProjectSummary) => {
   const index = projectSlugs.findIndex((slug) => slug === project.slug);
   return projectRows[index]?.[1] ?? project.year;
 };
 
-const ProjectMedia = ({ project, compact, active }: { project: ProjectSummary; compact: boolean; active: boolean }) => {
-  const { theme } = useTheme();
-  const image = typeof project.image === 'string' ? project.image : project.image[theme];
+const ownColor = (project: ProjectSummary) => ({ '--own': getProjectAccent(project.slug).background }) as CSSProperties;
+
+interface PreviewProps {
+  project: ProjectSummary;
+  /** In a phone's row, which has the title already. */
+  compact?: boolean;
+  active: boolean;
+  /** Whether to fetch the picture yet. */
+  wanted?: boolean;
+}
+
+const ProjectMedia = ({ project, compact, active, wanted }: PreviewProps) => {
+  const image = getProjectCover(project);
   const [failedImage, setFailedImage] = useState<string>();
+  // The lens loads when a mouse first comes to the picture, not with the page.
+  const [approached, setApproached] = useState(false);
+  if (approached && !active) setApproached(false);
   const src = image === failedImage ? project.secondaryImage : image;
-  const imageProps = {
-    src,
-    srcSet: src && getResponsiveImageSrcSet(src),
-    sizes: '(max-width: 1023px) calc(100vw - 2.5rem), (max-width: 1440px) calc(66vw - 7rem), 52rem',
-    className:
-      'size-full object-cover object-top motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-out motion-safe:group-hover/preview:scale-[1.018]'
-  };
+  const picture = wanted && src && (
+    <img
+      src={src}
+      srcSet={getResponsiveImageSrcSet(src)}
+      sizes={PICTURE_SIZES}
+      alt={`${project.title} interface`}
+      loading={compact ? 'eager' : 'lazy'}
+      decoding="async"
+      className="size-full object-cover object-top"
+      onError={() => setFailedImage(image)}
+    />
+  );
 
   return (
     <div
       className="project-media reactive-media relative aspect-[1.9/1] overflow-hidden border-y border-rule bg-[#0b0b0b] sm:aspect-[2/1] lg:border"
-      data-reactive>
-      {active &&
-        src &&
-        (compact ? (
-          <img
-            {...imageProps}
-            alt={`${project.title} interface`}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailedImage(image)}
-          />
-        ) : (
-          <>
-            {/* Native canvas capture can paint a blank frame. Keep the same crop underneath. */}
-            <img {...imageProps} className={cn(imageProps.className, 'absolute inset-0')} alt="" decoding="async" />
-            <EvidenceMagnifier className="size-full">
-              <img
-                {...imageProps}
-                alt={`${project.title} interface`}
-                decoding="async"
-                onError={() => setFailedImage(image)}
-              />
-            </EvidenceMagnifier>
-          </>
-        ))}
+      data-reactive
+      onPointerMove={(event) => {
+        if (active && event.pointerType === 'mouse') setApproached(true);
+      }}>
+      {picture}
+      {/* The lens draws a copy of the picture; the picture itself stays underneath. */}
+      {!compact && active && approached && picture && (
+        <EvidenceMagnifier className="absolute! inset-0 size-full" color={getProjectAccent(project.slug).background}>
+          {picture}
+        </EvidenceMagnifier>
+      )}
     </div>
   );
 };
 
-const ProjectPreview = ({
-  project,
-  compact = false,
-  active = true
-}: {
-  project: ProjectSummary;
-  compact?: boolean;
-  active?: boolean;
-}) => {
+const ProjectPreview = ({ project, compact = false, active, wanted = true }: PreviewProps) => {
   const repository = getPublicRepository(project);
-  const accent = getProjectAccent(project.slug);
 
   return (
-    <div className={cn('relative', !compact && 'project-panel-body flex-1')}>
+    <div className="project-preview relative">
       <div className="group/preview lg:p-[2cqw]">
         {!compact && (
           <div className={cn('mb-[1.8cqw] flex min-h-12 items-center justify-between gap-4', repository && 'pr-16')}>
@@ -93,12 +109,11 @@ const ProjectPreview = ({
         {/* Keep pointer events on the magnifier and a single tab stop on the named link below. */}
         <Link
           to={`/projects/${project.slug}`}
-          unstyled
           aria-hidden="true"
           tabIndex={-1}
           data-cursor={`View ${project.title}`}
           className="relative z-10 block">
-          <ProjectMedia project={project} compact={compact} active={active} />
+          <ProjectMedia project={project} compact={compact} active={active} wanted={wanted} />
         </Link>
         <div className="grid items-center gap-3 px-4 pb-4 pt-5 sm:grid-cols-[1fr_auto] sm:items-end sm:gap-6 sm:py-6 lg:items-center lg:gap-[2cqw] lg:px-0 lg:pb-0 lg:pt-[1.8cqw]">
           <div>
@@ -115,15 +130,14 @@ const ProjectPreview = ({
           </div>
           <Link
             to={`/projects/${project.slug}`}
-            unstyled
             tabIndex={active ? 0 : -1}
-            aria-label={`View case study for ${project.title}`}
+            aria-label={`View project, ${project.title}`}
             data-cursor={`View ${project.title}`}
             className={cn(
-              'flex min-h-12 items-center gap-3 whitespace-nowrap font-semibold after:absolute after:inset-0',
+              'project-open flex min-h-12 items-center gap-3 whitespace-nowrap font-semibold after:absolute after:inset-0',
               compact && repository && 'sm:mr-14'
             )}>
-            View case study
+            View project
             <ProjectArrow className="size-11" />
           </Link>
         </div>
@@ -140,13 +154,6 @@ const ProjectPreview = ({
           <GitHubOutline className="size-5" aria-hidden="true" />
         </a>
       )}
-      {!compact && (
-        <span
-          className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-80"
-          style={{ backgroundColor: accent.background }}
-          aria-hidden="true"
-        />
-      )}
     </div>
   );
 };
@@ -155,12 +162,16 @@ export const Projects = () => {
   const projects = projectSummaries;
   const [activeIndex, setActiveIndex] = useState(() => lastProjectIndex(projectSlugs));
   const [collapsed, setCollapsed] = useState(false);
+  // On a phone a project's picture is fetched as the finger comes down on its row, then kept.
+  const [fetched, setFetched] = useState<ReadonlySet<number>>(() => new Set([activeIndex]));
   const aimedIndexRef = useRef(-1);
-  const { schedule: previewProject, cancel: cancelProjectPreview } = useHoverIntent(setActiveIndex, 240);
+  const { schedule: previewProject, cancel: cancelProjectPreview } = useHoverIntent(setActiveIndex, OPEN_DELAY);
+  const fetchPicture = (index: number) => setFetched((known) => (known.has(index) ? known : new Set(known).add(index)));
   const selectAdjacentProject = (index: number, direction: number) => {
     const nextIndex = (index + direction + projects.length) % projects.length;
     cancelProjectPreview();
     setCollapsed(false);
+    fetchPicture(nextIndex);
     setActiveIndex(nextIndex);
     const visibleTrigger = Array.from(
       document.querySelectorAll<HTMLElement>(`[data-project-index="${nextIndex}"]`)
@@ -178,27 +189,33 @@ export const Projects = () => {
           </span>
         </div>
 
-        <div className="border-y border-rule lg:hidden">
+        <div className="border-y border-rule [overflow-anchor:none] lg:hidden">
           {projects.map((project, index) => {
             const active = !collapsed && activeIndex === index;
-            const accent = getProjectAccent(project.slug);
             const triggerId = `mobile-project-trigger-${project.slug}`;
             const panelId = `mobile-project-panel-${project.slug}`;
 
             return (
-              <article key={project.slug} className="reactive-stack-row border-b border-rule-soft last:border-b-0">
+              <article
+                key={project.slug}
+                data-active={active}
+                style={ownColor(project)}
+                className="relative border-b border-rule-soft last:border-b-0">
                 <div className="relative">
                   <button
                     aria-describedby={`${triggerId}-period`}
                     data-project-index={index}
                     data-signal
-                    data-signal-color={accent.background}
+                    data-signal-color={getProjectAccent(project.slug).background}
                     id={triggerId}
                     type="button"
                     aria-expanded={active}
                     aria-controls={panelId}
                     aria-label={project.title}
-                    onClick={() => {
+                    onPointerDown={() => fetchPicture(index)}
+                    onClick={(event) => {
+                      if (!active) keepInView(event.currentTarget);
+                      fetchPicture(index);
                       setCollapsed(active);
                       setActiveIndex(index);
                     }}
@@ -212,19 +229,11 @@ export const Projects = () => {
                         selectAdjacentProject(index, -1);
                       }
                     }}
-                    className={cn(
-                      'relative grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 px-4 text-left transition-colors duration-200 focus-visible:-outline-offset-4',
-                      active ? 'bg-foreground text-background' : 'hover:bg-foreground/5'
-                    )}>
+                    data-on={active}
+                    className="key grid min-h-16 w-full grid-cols-[1fr_auto] items-center gap-3 px-4 text-left focus-visible:-outline-offset-4">
                     <span className="text-xl font-semibold leading-none tracking-tight">{project.title}</span>
                     {active ? <Minus size={19} aria-hidden /> : <Plus size={19} aria-hidden />}
-                    {active && (
-                      <span
-                        className="absolute bottom-0 left-0 top-0 w-0.5"
-                        style={{ backgroundColor: accent.background }}
-                        aria-hidden="true"
-                      />
-                    )}
+                    {active && <span className="absolute inset-y-0 left-0 w-0.5 bg-(--own)" aria-hidden="true" />}
                   </button>
                   <span
                     id={`${triggerId}-period`}
@@ -245,13 +254,7 @@ export const Projects = () => {
                     active ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
                   )}>
                   <div className="overflow-hidden">
-                    <div
-                      className={cn(
-                        'relative transition-[opacity,transform] duration-300 motion-reduce:transition-none',
-                        active ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
-                      )}>
-                      <ProjectPreview project={project} compact active={active} />
-                    </div>
+                    <ProjectPreview project={project} compact active={active} wanted={fetched.has(index)} />
                   </div>
                 </div>
               </article>
@@ -259,15 +262,24 @@ export const Projects = () => {
           })}
         </div>
 
-        <div className="project-accordion hidden overflow-hidden border border-rule lg:flex">
+        {/* Six sheets, each as wide as the open one and lying over the one before it: a closed sheet shows only its
+            left edge, and opening one slides the sheets over it aside. */}
+        <div className="project-accordion hidden overflow-clip border border-rule lg:grid">
           {projects.map((project, index) => {
             const active = activeIndex === index;
-            const accent = getProjectAccent(project.slug);
 
             return (
               <article
                 key={project.slug}
                 data-active={active}
+                style={
+                  {
+                    ...ownColor(project),
+                    '--at': index <= activeIndex ? index : index + 9,
+                    '--lag': Math.abs(index - activeIndex),
+                    '--glimpse': GLIMPSE[project.slug]
+                  } as CSSProperties
+                }
                 // A panel that arrives under a resting mouse stays closed; only moving over it opens it.
                 onMouseMove={() => {
                   if (active || aimedIndexRef.current === index) return;
@@ -280,14 +292,15 @@ export const Projects = () => {
                   cancelProjectPreview();
                 }}
                 onFocusCapture={cancelProjectPreview}
-                className={cn(
-                  'project-panel group/project relative flex min-w-0 flex-col overflow-hidden border-rule-soft bg-background text-foreground lg:border-r lg:last:border-r-0',
-                  index > 0 && 'border-t lg:border-t-0'
-                )}>
+                className="project-panel text-foreground">
+                <div className="project-panel-body" inert={!active}>
+                  <ProjectPreview project={project} active={active} />
+                </div>
                 <button
+                  type="button"
                   data-project-index={index}
                   data-signal
-                  data-signal-color={accent.background}
+                  data-signal-color={getProjectAccent(project.slug).background}
                   onPointerDown={cancelProjectPreview}
                   onClick={() => {
                     cancelProjectPreview();
@@ -307,38 +320,30 @@ export const Projects = () => {
                   aria-expanded={active}
                   aria-label={project.title}
                   aria-disabled={active}
-                  className={cn(
-                    active
-                      ? 'sr-only'
-                      : 'relative flex min-w-0 flex-1 flex-col items-center justify-between gap-4 overflow-hidden px-2 py-[2cqw] text-foreground/75 hover:text-foreground focus-visible:-outline-offset-4 focus-visible:text-foreground'
-                  )}>
-                  {active ? (
-                    project.title
-                  ) : (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-y-0 left-0 w-px origin-bottom scale-y-0 transition-transform duration-300 group-hover/project:scale-y-100 motion-reduce:transition-none"
-                        style={{ backgroundColor: accent.background }}
-                      />
-                      <span aria-hidden="true" className="h-4" />
-                      <span className="rotate-180 text-[clamp(1.25rem,1.8vw,1.625rem)] font-semibold leading-none tracking-tight [writing-mode:vertical-rl]">
-                        {project.title}
-                      </span>
-                      <Plus className="size-5" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
-
-                {active ? (
-                  <ProjectPreview project={project} />
-                ) : (
+                  className="project-strip flex flex-col items-center justify-between gap-4 px-2 py-[2cqw] text-foreground/75 hover:text-foreground focus-visible:text-foreground focus-visible:-outline-offset-4">
+                  <img
+                    src={getProjectCover(project)}
+                    srcSet={getResponsiveImageSrcSet(getProjectCover(project))}
+                    sizes={PICTURE_SIZES}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    className="project-glimpse"
+                  />
+                  {/* Drawn, so the button's text is its name alone. */}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 top-[2cqw] text-center font-mono text-xs text-muted-foreground">
-                    {String(index + 1).padStart(2, '0')}
+                    data-piece={String(index + 1).padStart(2, '0')}
+                    className="relative font-mono text-xs text-muted-foreground"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="project-strip-name relative rotate-180 text-[clamp(1.25rem,1.8vw,1.625rem)] font-semibold leading-none tracking-tight [writing-mode:vertical-rl]">
+                    {project.title}
                   </span>
-                )}
+                  <Plus className="relative size-5" aria-hidden="true" />
+                </button>
+                <span className="project-edge" aria-hidden="true" />
               </article>
             );
           })}

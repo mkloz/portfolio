@@ -2,6 +2,16 @@ import './loading-overlay.css';
 
 import { useEffect, useEffectEvent } from 'react';
 
+/** Where the picture starts to close, in ms: the start of the intro's way out. */
+const WAY_OUT = 1285;
+
+/** A tap or a click in a hurry goes straight to the way out, so the shutters still part as they should. */
+const hurry = (intro: HTMLElement) => {
+  for (const animation of intro.getAnimations({ subtree: true })) {
+    if (Number(animation.currentTime) < WAY_OUT) animation.currentTime = WAY_OUT;
+  }
+};
+
 export const LoadingOverlay = ({ onComplete }: { onComplete?: () => void }) => {
   const intro = !!onComplete;
   const finish = useEffectEvent(() => onComplete?.());
@@ -29,6 +39,9 @@ export const LoadingOverlay = ({ onComplete }: { onComplete?: () => void }) => {
       aria-label="Loading portfolio"
       className="classic-loader"
       data-intro={intro}
+      onPointerDown={(event) => {
+        if (intro) hurry(event.currentTarget);
+      }}
       onAnimationEnd={(event) => {
         if (event.animationName === 'classic-shutter') onComplete?.();
       }}>

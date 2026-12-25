@@ -1,12 +1,17 @@
 import { ArrowLeft, ArrowRight, GalleryHorizontal, Maximize2, Minimize2, Minus, Plus, RotateCw, X } from 'lucide-react';
-import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 
 import { getSmallImageSrc } from '@/data/project-summaries';
 import type { GalleryItem } from '@/data/projects';
 
-import { useGalleryZoom } from './use-gallery-zoom';
+import { useGalleryStage } from './use-gallery-stage';
 
 const number = (value: number) => String(value).padStart(2, '0');
+/** The pictures laid out beside the open one, so a drag or a run of key presses always has the next in sight. */
+const BESIDE = [-2, -1, 0, 1, 2];
+/** Far enough that a picture picked from the thumbnails shares no place with the ones on show. */
+const ELSEWHERE = 1000;
+const wrap = (index: number, count: number) => ((index % count) + count) % count;
 
 export function GalleryDialog({
   gallery,
@@ -23,26 +28,55 @@ export function GalleryDialog({
 }) {
   const layout = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
-  const original = useRef(index);
   const closing = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const [thumbnails, setThumbnails] = useState(true);
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  /** How each picture's file has fared, by its address. */
+  const [media, setMedia] = useState<Partial<Record<string, 'ready' | 'failed'>>>({});
   const [retry, setRetry] = useState(0);
   const item = gallery[index];
   const count = gallery.length;
   const selectable = count > 1;
+  const state = media[item.image] ?? 'loading';
 
-  const { stage, image, wheel, down, move, up, ...zoom } = useGalleryZoom();
-  function select(next: number) {
-    if (next === index) return;
+  const { stage, strip: slides, image, wheel, down, move, up, carry, release, ...zoom } = useGalleryStage(selectable);
+  // Each picture keeps its place in a line without end while the open one changes, so a neighbour that has been
+  // carried in is the same element, already drawn. The address changes a moment after a key, so quick presses add up
+  // in `asked`, and the line moves on by as many of them as the address has caught up with.
+  const [asked, setAsked] = useState(0);
+  const [line, setLine] = useState({ index, place: 0 });
+  if (line.index !== index) {
+    let places = Math.sign(asked);
+    while (places && Math.abs(places) <= Math.abs(asked) && wrap(line.index + places, count) !== index)
+      places += Math.sign(asked);
+    const known = places && Math.abs(places) <= Math.abs(asked);
+    setLine({ index, place: line.place + (known ? places : ELSEWHERE) });
+    setAsked(known ? asked - places : 0);
+  }
+  const wanted = useRef(index);
+  const placed = useRef(line.place);
+  useLayoutEffect(() => {
+    const places = line.place - placed.current;
+    placed.current = line.place;
+    if (Math.abs(places) >= ELSEWHERE) release({ x: 0, v: 0 });
+    else if (places) carry(places);
+    // The strip moves only when the picture in the middle changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line.place]);
+  useLayoutEffect(() => {
+    if (!asked) wanted.current = index;
+  }, [asked, index]);
+
+  function select(next: number, by = 0) {
+    if (next === wanted.current) return;
     zoom.reset();
-    setState('loading');
+    wanted.current = next;
+    setAsked(by ? (known) => known + by : 0);
     onIndexChange(next);
   }
-  const step = (delta: number) => select((index + delta + count) % count);
+  const step = (delta: number) => select(wrap(wanted.current + delta, count), delta);
 
   const showStrip = selectable && thumbnails;
 
@@ -71,67 +105,65 @@ export function GalleryDialog({
     const active = strip.current?.querySelector<HTMLButtonElement>('[aria-current]');
     if (!active) return;
     if (strip.current?.contains(document.activeElement)) active.focus({ preventScroll: true });
-    active.scrollIntoView({
-      inline: 'center',
-      block: 'nearest',
+    const [thumbnail, row] = [active, active.parentElement ?? active].map((node) => node.getBoundingClientRect());
+    // Only the strip moves. Asked of the thumbnail itself, the browser would push the whole viewer aside too, because
+    // the next picture waits beside it.
+    strip.current?.scrollBy({
+      left: thumbnail.left + thumbnail.width / 2 - (row.left + row.width / 2),
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
     });
   }, [index, showStrip]);
-
-  useEffect(() => {
-    if (!selectable) return;
-    for (const delta of [-1, 1]) {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = gallery[(index + delta + count) % count].image;
-    }
-  }, [gallery, index, count, selectable]);
 
   function toggleFullScreen() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else void layout.current?.requestFullscreen().catch(() => undefined);
   }
 
-  function animatePhoto(entering: boolean) {
+  /** Between the picture's own tile on the page and its place here; null when that tile is not in sight. */
+  function flight() {
     const photo = image.current;
-    const target = source.current?.querySelector('img');
     if (
       !photo ||
-      !target ||
+      !stage.current ||
       fullscreen ||
-      original.current !== index ||
       zoom.scale !== 1 ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     )
-      return;
-    const a = target.getBoundingClientRect();
-    const b = photo.getBoundingClientRect();
-    if (a.bottom < 0 || a.top > window.innerHeight || !a.width || !b.width) return;
+      return null;
+    const tile = Array.from(document.querySelectorAll('.gallery-tile:not([hidden]) img')).find(
+      (picture) => picture.getAttribute('src') === item.image
+    );
+    if (!tile) return null;
+    const a = tile.getBoundingClientRect();
+    // The photograph fills the stage; its own box may be pulled about by a finger.
+    const b = stage.current.getBoundingClientRect();
+    if (a.bottom < 0 || a.top > window.innerHeight || !a.width || !b.width) return null;
     const x = a.x + a.width / 2 - b.x - b.width / 2;
     const y = a.y + a.height / 2 - b.y - b.height / 2;
     const scale = Math.min(a.width / b.width, a.height / b.height);
-    return photo.animate(
-      [
-        { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: 0.25 },
-        { transform: 'none', opacity: 1 }
-      ],
-      {
-        duration: entering ? 290 : 170,
-        direction: entering ? 'normal' : 'reverse',
-        easing: entering ? 'cubic-bezier(.22,1,.36,1)' : 'ease-in',
-        fill: entering ? 'none' : 'forwards'
-      }
-    );
+    return { photo, away: { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: 0.25 } };
+  }
+  const opened = useRef(false);
+  function arrive() {
+    if (opened.current) return;
+    opened.current = true;
+    const way = flight();
+    way?.photo.animate([{ ...way.away, offset: 0 }], { duration: 290, easing: 'cubic-bezier(.22,1,.36,1)' });
   }
   function dismiss() {
-    if (closing.current) return;
-    const animation = animatePhoto(false);
-    if (!animation) {
+    const element = dialog.current;
+    if (closing.current || !element) return;
+    closing.current = true;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       onClose();
       return;
     }
-    closing.current = true;
-    animation.onfinish = onClose;
+    const way = flight();
+    element.style.setProperty('--pull', '1');
+    const leave = way
+      ? way.photo.animate([{ ...way.away, offset: 1 }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+      : element.animate([{ opacity: 0, offset: 1 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+    leave.onfinish = onClose;
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
@@ -227,7 +259,7 @@ export function GalleryDialog({
           data-zoomed={zoom.scale > 1}
           data-dragging={zoom.dragging}
           onWheel={wheel}
-          onPointerDown={state === 'ready' ? down : undefined}
+          onPointerDown={down}
           onPointerMove={move}
           onPointerUp={(event) => {
             const delta = up(event);
@@ -235,38 +267,52 @@ export function GalleryDialog({
             else if (delta && selectable) step(delta);
           }}
           onPointerCancel={up}>
-          {state === 'failed' ? (
+          {state === 'loading' && (
+            <span role="status" className="gallery-loading">
+              Loading image
+            </span>
+          )}
+          <div ref={slides} className="gallery-slides">
+            {(selectable ? BESIDE : [0]).map((beside) => {
+              const slide = gallery[wrap(index + beside, count)];
+              const open = beside === 0;
+              return (
+                <div
+                  key={line.place + beside}
+                  className="gallery-canvas"
+                  data-ready={media[slide.image] === 'ready'}
+                  style={{ '--beside': beside } as CSSProperties}>
+                  {media[slide.image] !== 'failed' && (
+                    <img
+                      key={retry}
+                      ref={open ? image : undefined}
+                      src={slide.image}
+                      alt={open ? slide.title : ''}
+                      fetchPriority={open ? 'high' : 'low'}
+                      decoding="async"
+                      draggable="false"
+                      onLoad={() => {
+                        setMedia((known) => ({ ...known, [slide.image]: 'ready' }));
+                        if (open) arrive();
+                      }}
+                      onError={() => setMedia((known) => ({ ...known, [slide.image]: 'failed' }))}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {state === 'failed' && (
             <button
               type="button"
               className="gallery-retry"
+              onPointerDown={(event) => event.stopPropagation()}
               onClick={() => {
-                setState('loading');
+                setMedia(({ [item.image]: _, ...others }) => others);
                 setRetry(retry + 1);
               }}>
               <RotateCw size={18} /> Retry image
             </button>
-          ) : (
-            <>
-              {state === 'loading' && (
-                <span role="status" className="gallery-loading">
-                  Loading image
-                </span>
-              )}
-              <div key={item.image + retry} className="gallery-canvas" data-ready={state === 'ready'}>
-                <img
-                  ref={image}
-                  src={item.image}
-                  alt={item.title}
-                  draggable="false"
-                  onLoad={() => {
-                    setState('ready');
-                    animatePhoto(true);
-                  }}
-                  onError={() => setState('failed')}
-                  style={{ transform: zoom.transform }}
-                />
-              </div>
-            </>
           )}
         </div>
         {selectable && (

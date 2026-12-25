@@ -1,15 +1,18 @@
-import { ArrowUpRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { type ReactNode, useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { Link } from '@/components/common/link';
 import { RollText } from '@/components/motion/roll-text';
 import { ME } from '@/data/me';
+import { MotionContext } from '@/experience/experience-context';
 import { cn } from '@/lib/utils';
+import { dipToBlack } from '@/lib/view-transition';
 
 const MENU = [
   ['Projects', '/#projects'],
   ['GitHub', ME.social.github],
-  ['Get in touch', `mailto:${ME.contact.email}`]
+  ['Get in touch', `mailto:${ME.email}`]
 ] as const;
 
 /** The site's menu, as the film's opening sets it. A phone has room for the two that matter there. */
@@ -17,12 +20,12 @@ export function SiteMenu({ children, className }: { children?: ReactNode; classN
   return (
     <nav
       aria-label="Primary navigation"
+      data-links
       className={cn('flex gap-4 text-sm sm:gap-7 sm:text-base md:gap-9 md:text-lg', className)}>
       {MENU.map(([label, to]) => (
         <Link
           key={label}
           to={to}
-          unstyled
           className={cn(
             'group flex min-h-11 items-center gap-1.5 whitespace-nowrap',
             label === 'GitHub' && 'max-sm:hidden',
@@ -40,17 +43,57 @@ export function SiteMenu({ children, className }: { children?: ReactNode; classN
   );
 }
 
-/** The top of every page but home: the name, which leads home, and the menu, over one line in the page's columns. */
-export function PageHeader() {
+/** Back to the page before this one; on a page that was opened by its address, to the projects. */
+function BackLink() {
+  const navigate = useNavigate();
+  const motion = useContext(MotionContext);
   return (
-    <header className="page-header flex min-h-16 items-center justify-between gap-6 border-b border-rule md:min-h-20">
-      <Link
-        to="/#hero"
-        unstyled
-        aria-label={`${ME.name}, home`}
-        className="flex min-h-11 items-center whitespace-nowrap font-display text-xl uppercase leading-none tracking-[0.01em] md:text-[1.625rem]">
-        <RollText text={ME.name} hover />
-      </Link>
+    <Link
+      to="/#projects"
+      onClick={(event) => {
+        const { button, metaKey, ctrlKey, shiftKey, altKey } = event;
+        if (!(window.history.state?.idx > 0) || button || metaKey || ctrlKey || shiftKey || altKey) return;
+        event.preventDefault();
+        if (!motion) {
+          navigate(-1);
+          return;
+        }
+        // The browser goes back in its own time, and the page stays black until then.
+        void dipToBlack(
+          () =>
+            new Promise((done) => {
+              window.addEventListener('popstate', () => requestAnimationFrame(() => done()), { once: true });
+              navigate(-1);
+            })
+        );
+      }}
+      className="group flex min-h-11 min-w-6 items-center gap-2 whitespace-nowrap text-base md:text-lg">
+      <ArrowLeft
+        className="size-[1.1em] shrink-0 transition-transform duration-300 group-hover:-translate-x-1 group-focus-visible:-translate-x-1 motion-reduce:transition-none"
+        aria-hidden="true"
+      />
+      <span className="max-sm:sr-only">
+        <RollText text="Back" hover />
+      </span>
+    </Link>
+  );
+}
+
+/** The top of every page but home: the name, which leads home, and the menu, over one line in the page's columns. */
+export function PageHeader({ back = false }: { back?: boolean }) {
+  return (
+    <header
+      data-reach
+      className="page-header flex min-h-16 items-center justify-between gap-6 border-b border-rule md:min-h-20">
+      <div className="flex items-center gap-3 sm:gap-7 md:gap-9">
+        {back && <BackLink />}
+        <Link
+          to="/#hero"
+          aria-label={`${ME.name}, home`}
+          className="flex min-h-11 items-center whitespace-nowrap font-display text-xl uppercase leading-none tracking-[0.01em] md:text-[1.625rem]">
+          <RollText text={ME.name} hover />
+        </Link>
+      </div>
       <SiteMenu />
     </header>
   );

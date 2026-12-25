@@ -1,4 +1,4 @@
-export type TechnologyCategory = 'Frontend' | 'Backend' | 'Database' | 'DevOps' | 'Tools' | 'Full-Stack';
+type TechnologyCategory = 'Frontend' | 'Backend' | 'Database' | 'DevOps' | 'Tools' | 'Full-Stack';
 
 export interface Technology {
   name: string;
@@ -22,7 +22,7 @@ export const technologies = {
   reactquery: technology('React Query', 'Frontend'),
   zustand: technology('Zustand', 'Frontend'),
   reacthookform: technology('React Hook Form', 'Frontend'),
-  shadcn: technology('ShadCN', 'Frontend'),
+  shadcn: technology('shadcn/ui', 'Frontend'),
   konva: technology('Konva', 'Frontend'),
   tanstackquery: technology('TanStack Query', 'Frontend'),
   tanstackrouter: technology('TanStack Router', 'Frontend'),
@@ -95,12 +95,3 @@ export const technologies = {
 
 export const getTechnologyByName = (name: string): Technology | undefined =>
   Object.values(technologies).find((item) => item.name.toLowerCase() === name.toLowerCase());
-
-export const getTechnologiesByCategory = (category: string): Technology[] =>
-  Object.values(technologies).filter((item) => item.category === category);
-
-export const getAllTechnologies = (): Technology[] => Object.values(technologies);
-
-export const getTechnologyCategories = (): TechnologyCategory[] => [
-  ...new Set(Object.values(technologies).map((item) => item.category))
-];

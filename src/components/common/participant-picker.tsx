@@ -14,6 +14,8 @@ export function ParticipantPicker({ onChange }: { onChange: (id: number) => void
   const id = useId();
   const [selected, setSelected] = useState(0);
   const [active, setActive] = useState<number | null>(null);
+  /** What the visitor is choosing with, so that a press alone does not show the keyboard's focus mark. */
+  const [by, setBy] = useState<'pointer' | 'keys'>('keys');
   const prefixRef = useRef({ digit: '', time: 0 });
   const open = active !== null;
   const close = () => {
@@ -27,6 +29,7 @@ export function ParticipantPicker({ onChange }: { onChange: (id: number) => void
     onChange(value);
   };
   const navigate = (event: KeyboardEvent) => {
+    setBy('keys');
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const current = active ?? selected;
     const offset: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns };
@@ -45,7 +48,12 @@ export function ParticipantPicker({ onChange }: { onChange: (id: number) => void
   };
 
   return (
-    <div className="participant-picker" onBlur={close}>
+    <div
+      className="participant-picker"
+      onBlur={() => {
+        close();
+        setBy('keys');
+      }}>
       <span>Match as</span>
       <button
         type="button"
@@ -55,14 +63,24 @@ export function ParticipantPicker({ onChange }: { onChange: (id: number) => void
         aria-haspopup="grid"
         aria-controls={open ? id : undefined}
         aria-activedescendant={open ? id + '-' + active : undefined}
-        onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
+        data-by={by}
+        onPointerDown={(event) => {
+          setBy('pointer');
+          event.currentTarget.focus({ preventScroll: true });
+        }}
         onClick={(event) => {
           if (!open) setActive(selected);
           else if (event.detail === 0) choose(active);
           else close();
         }}
         onKeyDown={navigate}>
-        Person {number(selected)} <ChevronDown size={16} aria-hidden />
+        <span>
+          Person{' '}
+          <span className="picked" key={selected}>
+            {number(selected)}
+          </span>
+        </span>{' '}
+        <ChevronDown size={16} aria-hidden />
       </button>
       {open && (
         <div id={id} role="grid" aria-label="Choose a person" onMouseDown={(event) => event.preventDefault()}>

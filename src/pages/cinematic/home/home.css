@@ -54,9 +54,10 @@ html[data-experience='cinematic'] body {
   }
 }
 
-/* On a window wider than the stage, --bleed is the room on each side, in stage pixels (--room is its plain number, to scale by): what belongs at the edges
-   moves out by it, so the stage crops only its top and foot and the window crops the sides. --grow is how much larger
-   the build is drawn there. */
+/* On a window wider than the stage, --bleed is the room on each side, in stage pixels (--room is its plain number, to
+   scale by), and what belongs at the edges moves out by it. The stage is as high as such a window, so the window crops
+   it, all round: with only its top and foot cropped, Chrome draws what stands off to the sides but gives it no pointer.
+   --grow is how much larger the build is drawn there. */
 .cin-home-stage {
   --room: 0;
   --bleed: calc(1px * var(--room));
@@ -64,11 +65,15 @@ html[data-experience='cinematic'] body {
   position: absolute;
   width: 1440px;
   height: 900px;
-  overflow: visible clip;
+  overflow: clip;
   transform-origin: 0 0;
 }
 
-.cin-lighting {
+.cin-home-stage[data-wide] {
+  overflow: visible;
+}
+
+.cin-guides {
   position: absolute;
   width: 1440px;
   height: 900px;
@@ -76,43 +81,16 @@ html[data-experience='cinematic'] body {
   pointer-events: none;
 }
 
-.cin-lighting > * {
+.cin-guides > svg {
   position: absolute;
-  visibility: hidden;
-  inset: 0;
-}
-
-/* Slanting window light. Fade the edges beyond the stage on wide displays. */
-.cin-lighting .cin-daylight {
-  inset: -180px -140px;
-  background:
-    radial-gradient(ellipse 34% 24% at 49% 77%, #191919, transparent),
-    radial-gradient(ellipse 50% 41% at 33% 34%, #101010, transparent);
-  mask-image: radial-gradient(ellipse 49% 50% at 48% 50%, black 14%, transparent);
-}
-.cin-daylight::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: rotate(-34deg);
-  background:
-    radial-gradient(ellipse 46% 6% at 39% 32%, rgb(255 255 255 / 4%), transparent),
-    radial-gradient(ellipse 54% 11% at 57% 45%, rgb(255 255 255 / 8%), transparent),
-    radial-gradient(ellipse 40% 9% at 67% 59%, rgb(255 255 255 / 3.5%), transparent);
-}
-
-.cin-lighting .cin-guides {
   top: -180px;
-}
-
-.cin-build-light {
-  background:
-    radial-gradient(ellipse 46% 44% at 50% 49%, #191919, transparent),
-    radial-gradient(ellipse 36% 32% at 36% 32%, #151515, transparent);
+  left: 0;
+  visibility: hidden;
 }
 
 @media (forced-colors: active), (prefers-contrast: more) {
-  .cin-lighting,
+  .cin-guides,
+  .cin-cards,
   .cin-home-grain {
     display: none;
   }

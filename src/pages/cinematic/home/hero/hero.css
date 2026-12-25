@@ -13,7 +13,8 @@
   top: 14px;
   width: 1392px;
   height: 238px;
-  overflow: hidden;
+  /* Cuts the letters off as they rise and leave, with room below for one pressed down. */
+  clip-path: inset(0 0 -14px);
   margin: 0;
   font: 400 241px/1 'Cinematic Anton';
   white-space: nowrap;
@@ -26,15 +27,17 @@
   white-space: pre;
 }
 [data-experience='cinematic'] .cin-hero-name .selection-copy {
+  /* Follows the name, which takes the pointer while its letters are keys. */
+  pointer-events: inherit;
   white-space: pre;
   font-kerning: none;
   font-variant-ligatures: none;
 }
 [data-experience='cinematic'] .cin-hero-meta {
-  left: calc(24px - var(--bleed));
+  /* In line with the name's own strokes, which stand in from the edges of its letters. */
+  left: calc(24px - var(--bleed) + 9px * var(--name-grow));
   top: calc(38px + 238px * var(--name-grow));
-  /* Out at the window's edge the menu stops short of the chapter marks. */
-  width: calc(1392px + 2 * var(--bleed) - min(var(--bleed), 44px));
+  width: calc(1392px + 2 * var(--bleed) - 18px * var(--name-grow));
   height: 44px;
 }
 [data-experience='cinematic'] .cin-hero-role {
@@ -45,6 +48,13 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: pre;
+}
+/* The city brings its weather when it is pressed. */
+[data-experience='cinematic'] .cin-hero-role button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  pointer-events: auto;
 }
 [data-experience='cinematic'] .cin-hero-nav {
   position: absolute;
@@ -179,4 +189,37 @@
   inset: 0 0 0 auto;
   width: 1px;
   transform-origin: right;
+}
+
+/* The pictures that float round the name cover the window, also where it is wider than the stage: one sheet under the
+   letters and one over them. */
+.cin-cards {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.cin-cards.is-before {
+  z-index: 1;
+}
+.cin-cards canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Never seen: the flight to a project's page takes the picture from here. */
+.cin-card-copy {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Round the letters of the name that were typed (typed-glass.ts), under the pointer. */
+.cin-typed-glass {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 390;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }

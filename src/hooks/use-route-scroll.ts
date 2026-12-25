@@ -7,13 +7,11 @@ export const useRouteScroll = (routeIdentity?: string) => {
   useLayoutEffect(() => {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (document.documentElement.dataset.viewTransition === 'route') return;
-    const behavior: ScrollBehavior = reduceMotion || !hash ? 'auto' : 'smooth';
     const frame = window.requestAnimationFrame(() => {
-      if (hash) {
-        document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start', behavior });
-      } else {
-        window.scrollTo({ top: 0, left: 0, behavior });
-      }
+      // Not every hash is a place on the page; one may only say what to show there.
+      const place = hash ? document.getElementById(hash.slice(1)) : null;
+      if (place) place.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+      else window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     });
 
     return () => window.cancelAnimationFrame(frame);

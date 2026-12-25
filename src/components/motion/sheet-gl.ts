@@ -15,8 +15,6 @@ uniform vec4 uRect;
 uniform vec2 uView;
 uniform vec4 uCloth;
 uniform vec3 uReveal;
-uniform vec4 uLift;
-uniform float uDepth;
 out vec2 vUv;
 out vec3 vNormal;
 const float PI = 3.14159265;
@@ -43,11 +41,6 @@ vec3 sheet(vec2 p) {
     rest.xy += flow * uCloth.z * uRect.z * (billow * 0.13 + ripple * 0.022);
     rest.z += uCloth.z * uRect.z * (billow * 0.28 + ripple * 0.07);
   }
-  // A lifted sheet: a soft dome under the pointer, for the pictures that answer it.
-  if (uLift.x > 0.0001) {
-    vec2 d = (p - uLift.yz) * vec2(uRect.z / max(uRect.w, 1.0), 1.0);
-    rest.z += uLift.x * uRect.w * 0.12 * exp(-dot(d, d) * 4.0);
-  }
   return rest;
 }
 
@@ -55,14 +48,12 @@ void main() {
   vUv = aUv;
   vNormal = vec3(0.0, 0.0, 1.0);
   vec3 q = sheet(aUv);
-  if (max(max(uReveal.y, uCloth.z), uLift.x) >= 0.0001) {
+  if (max(uReveal.y, uCloth.z) >= 0.0001) {
     vec3 dx = sheet(aUv + vec2(0.001, 0.0)) - q;
     vec3 dy = sheet(aUv + vec2(0.0, 0.001)) - q;
     vNormal = normalize(cross(dx, dy));
   }
-  // Flat on the page; a lifted picture alone gets a gentle perspective, so the part that comes forward grows.
-  float near = uDepth > 0.0 ? uDepth / (uDepth - q.z) : 1.0;
-  vec2 pixel = uRect.xy + uRect.zw * 0.5 + q.xy * near;
+  vec2 pixel = uRect.xy + uRect.zw * 0.5 + q.xy;
   gl_Position = vec4(pixel.x / uView.x * 2.0 - 1.0, 1.0 - pixel.y / uView.y * 2.0, 0.0, 1.0);
 }`;
 
@@ -78,8 +69,8 @@ uniform vec4 uLook;
 uniform vec4 uOpen;
 uniform vec4 uCloth;
 uniform vec3 uReveal;
-uniform vec4 uLift;
 uniform float uMedia;
+uniform vec2 uApart;
 uniform float uOpacity;
 out vec4 outColor;
 
@@ -113,24 +104,27 @@ void main() {
   vec4 picture = vec4(0.0);
   if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) picture = texture(uTexture, uv);
   vec3 c = picture.a > 0.0 ? picture.rgb / picture.a : vec3(0.0);
+  // On the move its red runs ahead and its blue comes after. Only whole pictures come apart, not cut-out ones.
+  if (dot(uApart, uApart) > 0.0 && picture.a > 0.99) {
+    vec2 apart = uApart * uCrop.zw;
+    c.r = texture(uTexture, clamp(uv - apart, 0.0, 1.0)).r;
+    c.b = texture(uTexture, clamp(uv + apart, 0.0, 1.0)).b;
+  }
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   vec3 grey = vec3((l - 0.5) * 1.04 + 0.5);
-  // uLook: x tone (0 grey, 1 the reel's colour, 2 untouched), y picture opacity, z outline, w saturation boost.
+  // uLook: x tone (0 grey, 1 the reel's colour, 2 untouched), y picture opacity, z outline.
   vec3 toned = uLook.x < 0.5 ? grey : uLook.x < 1.5 ? reelTone(c) : c;
-  toned = mix(toned, c, uLook.w);
   float shown = picture.a * uLook.y;
   vec3 rgb = mix(uBack.rgb, toned, shown);
   float alpha = max(uBack.a, shown);
   float edge = min(min(pixel.x, uRect.z - pixel.x), min(pixel.y, uRect.w - pixel.y));
   rgb = mix(rgb, vec3(1.0), 0.11 * uLook.z * (1.0 - step(1.0, edge)));
 
-  // Light from the upper left: a flat sheet stays as it was, folds turn towards or away from it, with a sheen.
+  // Light from the upper left: a flat sheet stays as it was, folds turn towards or away from it.
   vec3 normal = normalize(vNormal);
   vec3 light = normalize(vec3(-0.25, -0.35, 1.0));
-  vec3 halfway = normalize(light + vec3(0.0, 0.0, 1.0));
   float diffuse = max(dot(normal, light), 0.0);
-  float sheen = pow(max(dot(normal, halfway), 0.0), 24.0) - pow(halfway.z, 24.0);
-  float shade = (0.32 + 0.68 * diffuse) / (0.32 + 0.68 * light.z) + sheen * (uReveal.y * 0.12 + uCloth.z * 0.04 + uLift.x * 0.05);
+  float shade = (0.32 + 0.68 * diffuse) / (0.32 + 0.68 * light.z);
   rgb *= shade;
 
   float a = alpha * open * round_ * uOpacity;
@@ -167,12 +161,8 @@ export interface Sheet {
   readonly direction?: number;
   /** How much closer the picture sits inside the card: 1 is its own crop. */
   readonly media?: number;
-  /** A dome under the pointer: height 0..1 and its place on the sheet, 0..1 across and down. */
-  readonly lift?: number;
-  readonly liftAt?: readonly [number, number];
-  readonly saturate?: number;
-  /** Viewing distance in CSS pixels for a perspective; flat when left out. */
-  readonly depth?: number;
+  /** How far its colours come apart, across and down, as shares of the card. */
+  readonly apart?: readonly [number, number];
 }
 
 export interface SheetRenderer {
@@ -188,14 +178,13 @@ const UNIFORMS = [
   'uView',
   'uCloth',
   'uReveal',
-  'uLift',
-  'uDepth',
   'uTexture',
   'uCrop',
   'uBack',
   'uLook',
   'uOpen',
   'uMedia',
+  'uApart',
   'uOpacity'
 ] as const;
 
@@ -305,13 +294,12 @@ export function createSheetRenderer(): SheetRenderer | null {
         gl.uniform4f(uniforms.uRect, sheet.x, sheet.y, sheet.width, sheet.height);
         gl.uniform4f(uniforms.uCloth, sheet.flow[0], sheet.flow[1], sheet.bend, sheet.phase);
         gl.uniform3f(uniforms.uReveal, 0, sheet.curve ?? 0, sheet.direction ?? 0);
-        gl.uniform4f(uniforms.uLift, sheet.lift ?? 0, sheet.liftAt?.[0] ?? 0.5, sheet.liftAt?.[1] ?? 0.5, 0);
-        gl.uniform1f(uniforms.uDepth, sheet.depth ?? 0);
         gl.uniform4f(uniforms.uCrop, ...sheet.crop);
         gl.uniform4f(uniforms.uBack, ...(sheet.back ?? ([0, 0, 0, 0] as const)));
-        gl.uniform4f(uniforms.uLook, sheet.tone, sheet.pictureOpacity ?? 1, sheet.outline ?? 0, sheet.saturate ?? 0);
+        gl.uniform4f(uniforms.uLook, sheet.tone, sheet.pictureOpacity ?? 1, sheet.outline ?? 0, 0);
         gl.uniform4f(uniforms.uOpen, sheet.open ?? 1, sheet.openDown ? 1 : 0, sheet.radius ?? 0, 0);
         gl.uniform1f(uniforms.uMedia, sheet.media ?? 1);
+        gl.uniform2f(uniforms.uApart, ...(sheet.apart ?? ([0, 0] as const)));
         gl.uniform1f(uniforms.uOpacity, sheet.opacity);
         gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
       }

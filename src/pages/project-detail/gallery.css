@@ -29,6 +29,7 @@
 .gallery-filters {
   display: flex;
   gap: clamp(1rem, 2vw, 2rem);
+  --reach: clamp(0.5rem, 1vw, 1rem);
 }
 .gallery-filters button {
   min-height: 44px;
@@ -48,14 +49,16 @@
   color: var(--foreground);
 }
 .gallery-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.5rem, 1.25vw, 1rem);
+  align-content: start;
+  gap: clamp(0.6rem, 1.5vw, 1.4rem);
 }
 .gallery-tile {
   display: flex;
   position: relative;
-  overflow: hidden;
   cursor: zoom-in;
 }
 .gallery-print {
@@ -64,23 +67,30 @@
   aspect-ratio: 16/9;
   overflow: hidden;
   background: #101010;
+  border-radius: 6px;
+  box-shadow: 0 1.1rem 1.8rem rgb(0 0 0 / 65%);
 }
+/* The edge of a sheet of paper takes a little light. */
 .gallery-print::after {
   content: '';
   position: absolute;
   inset: 0;
-  border: 1px solid var(--rule-soft);
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 7%),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
 }
 .gallery-print img {
   height: 100%;
   width: 100%;
   object-fit: cover;
   object-position: left top;
-  filter: grayscale(1) brightness(0.92);
 }
+/* A drawing is on white paper, which is held down. */
 .gallery-print[data-diagram='true'] img {
   object-fit: contain;
   background: white;
+  filter: brightness(0.92);
 }
 .gallery-print img:not([hidden]) + .gallery-unavailable {
   display: none;
@@ -105,20 +115,25 @@
   opacity: 0;
   transform: translateY(0.5rem);
 }
-.gallery-tile::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: var(--foreground);
-  transform-origin: left;
-  transform: scaleX(0);
+.gallery-tile[hidden] {
+  display: none;
 }
 .gallery-tile:is(:hover, :focus-visible) img {
   filter: none;
 }
-.gallery-tile:is(:hover, :focus-visible) .gallery-expand,
-.gallery-tile:is(:hover, :focus-visible)::after {
+/* The picture you look at keeps its light; the rest of the wall steps back. */
+.gallery-grid:has(.gallery-tile:focus-visible) .gallery-tile:not(:focus-visible) img {
+  opacity: 0.42;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gallery-grid:has(.gallery-tile:hover) .gallery-tile:not(:hover) img {
+    opacity: 0.42;
+  }
+  .gallery-grid:has(.gallery-tile:hover) .gallery-tile:hover img {
+    opacity: 1;
+  }
+}
+.gallery-tile:is(:hover, :focus-visible) .gallery-expand {
   opacity: 1;
   transform: none;
 }
@@ -149,16 +164,24 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   margin: 0;
   color: var(--foreground);
-  background: #080808;
-  overflow: hidden;
+  /* A finger that pulls the picture down lets the page behind come through. */
+  --pull: 0;
+  background: rgb(8 8 8 / calc(100% - var(--pull) * 60%));
+  /* Not only hidden: nothing may push it aside, and the next picture waits just outside. */
+  overflow: clip;
   overscroll-behavior: contain;
   user-select: none;
 }
 .gallery-viewer::backdrop {
-  background: black;
+  background: none;
+}
+.gallery-layout:fullscreen {
+  background: #080808;
+}
+.gallery-layout > :not(.gallery-stage) {
+  opacity: calc(1 - var(--pull));
 }
 .gallery-layout {
-  background: #080808;
   height: 100%;
   display: grid;
   grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem;
@@ -227,7 +250,7 @@
 .gallery-next {
   justify-self: center;
   grid-row: 3;
-  border: 1px solid #ffffff40;
+  z-index: 1;
 }
 .gallery-prev {
   grid-column: 1;
@@ -241,17 +264,27 @@
   grid-column: 1/-1;
   width: 100%;
   height: 100%;
-  overflow: hidden;
   touch-action: none;
   cursor: zoom-in;
 }
 .gallery-stage[data-zoomed='true'] {
+  overflow: hidden;
   cursor: grab;
 }
 .gallery-stage[data-dragging='true'] {
   cursor: grabbing;
 }
-.gallery-canvas,
+.gallery-slides {
+  position: absolute;
+  inset: 0;
+}
+/* Side by side, a little apart: the open picture in the middle, its neighbours out of sight until it is carried. */
+.gallery-canvas {
+  position: absolute;
+  inset: 0;
+  left: calc(var(--beside) * 106%);
+  right: calc(var(--beside) * -106%);
+}
 .gallery-canvas img {
   width: 100%;
   height: 100%;
@@ -307,17 +340,13 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.54;
-  filter: grayscale(1);
+  opacity: 0.36;
 }
-.gallery-film button[aria-current] img,
 .gallery-film button:hover img {
-  filter: none;
-  opacity: 1;
+  opacity: 0.72;
 }
-.gallery-film button[aria-current] {
-  outline: 2px solid var(--foreground);
-  outline-offset: 2px;
+.gallery-film button[aria-current] img {
+  opacity: 1;
 }
 .gallery-film button:focus-visible {
   box-shadow:
@@ -381,14 +410,53 @@
     color: var(--background);
   }
 }
+/* In the simple version a picture is a square print in a thin frame, and a bar runs along the top of the one you are
+   on. */
+html:not([data-version='motion']) {
+  .gallery-grid {
+    gap: clamp(0.5rem, 1.25vw, 1rem);
+  }
+  .gallery-print {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .gallery-print::after {
+    border: 1px solid var(--rule-soft);
+    box-shadow: none;
+  }
+  .gallery-tile::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 4px;
+    background: var(--foreground);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .gallery-tile:is(:hover, :focus-visible)::after {
+    transform: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .gallery-tile::after {
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .gallery-print img,
+  /* The wall lights up again a moment late, so crossing the gap between two pictures does not flicker. */
+  .gallery-print img {
+    transition:
+      filter 280ms,
+      opacity 340ms 90ms,
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .gallery-grid:has(.gallery-tile:is(:hover, :focus-visible)) .gallery-print img {
+    transition-delay: 0s;
+  }
   .gallery-expand,
-  .gallery-tile::after,
   .gallery-film img,
   .gallery-viewer button {
     transition:
-      filter 280ms,
       opacity 180ms,
       transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
       color 160ms,
@@ -404,7 +472,13 @@
     animation: gallery-in 160ms ease-out;
   }
   .gallery-stage[data-dragging='false'] img {
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .gallery-viewer:not(:has([data-dragging='true'])) {
+    transition: background-color 200ms;
+  }
+  .gallery-viewer:not(:has([data-dragging='true'])) .gallery-layout > :not(.gallery-stage) {
+    transition: opacity 200ms;
   }
   .gallery-loading {
     animation: gallery-in 160ms 240ms both;

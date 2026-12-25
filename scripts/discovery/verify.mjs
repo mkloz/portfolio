@@ -46,8 +46,8 @@ assert.ok(headers.includes('Content-Security-Policy:'), '_headers is missing a C
 assert.ok(headers.includes('static.cloudflareinsights.com'), 'CSP must allow Cloudflare Web Analytics.');
 assert.ok(robots.includes(`Sitemap: ${canonicalOrigin}/sitemap.xml`), 'robots.txt has a wrong sitemap URL.');
 assert.equal(llm, llms, 'llm.txt must mirror the standard llms.txt discovery file.');
-assert.ok(llms.includes(`${canonicalOrigin}/llms-full.txt`), 'llms.txt does not link to expanded context.');
-assert.ok(llmsFull.includes('## Access boundary'), 'llms-full.txt is missing its access boundary.');
+assert.ok(llms.includes(`${canonicalOrigin}/llms-full.txt`), 'llms.txt does not link to llms-full.txt.');
+assert.ok(llmsFull.includes('## Private repositories'), 'llms-full.txt does not say which code is private.');
 assert.ok(humans.includes(`Canonical: ${canonicalOrigin}`), 'humans.txt has a wrong canonical URL.');
 
 for (const route of indexableRoutes) {

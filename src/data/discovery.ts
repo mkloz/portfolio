@@ -1,11 +1,11 @@
 import { ME } from './me.ts';
-import { projectSummaries } from './project-summaries.ts';
+import { aboutProject, projectSummaries } from './project-summaries.ts';
 
 export const SITE_URL = 'https://www.mkloz.com';
 export const SITE_NAME = 'Mykhailo Kloz';
 export const SITE_DESCRIPTION =
-  'Mykhailo Kloz designs and builds clear, reliable web products, from accessible interfaces to the systems behind them.';
-export const SITE_IMAGE = `${SITE_URL}/social-card.jpg`;
+  'Full-stack engineer in Manchester. I build web apps with TypeScript, React, NestJS and PostgreSQL. Here are six of them, and how they work.';
+const SITE_IMAGE = `${SITE_URL}/social-card.jpg`;
 const PERSON_IMAGE = `${SITE_URL}/editorial/portrait-screenprint-480.webp`;
 
 export interface DiscoveryRoute {
@@ -18,12 +18,18 @@ export interface DiscoveryRoute {
   projectSlug?: string;
 }
 
+/** What the picture of a link to the page shows. */
+export const imageAlt = (route: DiscoveryRoute) => {
+  const project = projectSummaries.find(({ slug }) => slug === route.projectSlug);
+  return project ? `Screenshot of ${project.title}` : `${SITE_NAME}, full-stack engineer in Manchester`;
+};
+
 const absoluteUrl = (value: string) => (value.startsWith('http') ? value : `${SITE_URL}${value}`);
 
 export const discoveryRoutes: DiscoveryRoute[] = [
   {
     path: '/',
-    title: `${SITE_NAME} | Full-Stack Developer`,
+    title: `${SITE_NAME} | Full-stack engineer`,
     description: SITE_DESCRIPTION,
     image: SITE_IMAGE,
     indexable: true,
@@ -31,8 +37,8 @@ export const discoveryRoutes: DiscoveryRoute[] = [
   },
   ...projectSummaries.map((project) => ({
     path: `/projects/${project.slug}`,
-    title: `${project.title} case study | ${SITE_NAME}`,
-    description: project.description,
+    title: `${project.title} | ${SITE_NAME}`,
+    description: aboutProject(project),
     image: absoluteUrl(typeof project.image === 'string' ? project.image : project.image.dark),
     indexable: true,
     kind: 'project' as const,
@@ -41,7 +47,7 @@ export const discoveryRoutes: DiscoveryRoute[] = [
   {
     path: '/contact/success',
     title: `Message received | ${SITE_NAME}`,
-    description: 'Your message has reached Mykhailo Kloz.',
+    description: 'Thank you. Your message has arrived.',
     image: SITE_IMAGE,
     indexable: false,
     kind: 'utility'
@@ -51,7 +57,7 @@ export const discoveryRoutes: DiscoveryRoute[] = [
 export const notFoundDiscoveryRoute: DiscoveryRoute = {
   path: '/404',
   title: `Page not found | ${SITE_NAME}`,
-  description: "The page you were looking for isn't here.",
+  description: "This page doesn't exist.",
   image: SITE_IMAGE,
   indexable: false,
   kind: 'not-found'
@@ -94,7 +100,7 @@ export const getDiscoveryStructuredData = (route: DiscoveryRoute): Record<string
           '@context': 'https://schema.org',
           '@type': 'SoftwareSourceCode',
           name: project.title,
-          description: project.description,
+          description: aboutProject(project),
           url: `${SITE_URL}${route.path}`,
           image: route.image,
           dateCreated: String(project.year),

@@ -1,4 +1,4 @@
-import type { Point, StageClientRect, StageGeometry, Viewport } from './types';
+import type { Point, StageGeometry, Viewport } from './types';
 
 // The prototype lays out both stages in this coordinate space.
 export const STAGE_WIDTH = 1440;
@@ -63,16 +63,5 @@ export function intoGrown({ x, y }: Point, grow: number): Point {
   return {
     x: STAGE_WIDTH / 2 + (x - STAGE_WIDTH / 2) / grow,
     y: STAGE_HEIGHT / 2 + (y - STAGE_HEIGHT / 2) / grow
-  };
-}
-
-export function stageToClient(
-  geometry: StageGeometry,
-  point: Point,
-  rect: StageClientRect = geometry.clientRect
-): Point {
-  return {
-    x: rect.left + (point.x * rect.width) / geometry.baseWidth,
-    y: rect.top + (point.y * rect.height) / geometry.baseHeight
   };
 }

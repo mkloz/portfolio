@@ -3,15 +3,9 @@ import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 
 import { App } from './app';
 import { PORTFOLIO_ROUTE_IDS } from './experience/route-ids';
-import { loadHomeRoute, loadProjectRoute } from './lib/route-preload';
-
-const HomePage = lazy(() => loadHomeRoute().then(({ HomePage }) => ({ default: HomePage })));
-const ProjectDetailRoute = lazy(() =>
-  loadProjectRoute().then(({ ProjectDetailRoute }) => ({ default: ProjectDetailRoute }))
-);
+import { HomePage, NotFoundPage, ProjectDetailRoute } from './lib/route-preload';
 
 const Success = lazy(() => import('./pages/home/contact/success'));
-const NotFound = lazy(() => import('./pages/not-found').then(({ NotFound }) => ({ default: NotFound })));
 
 const router = createBrowserRouter([
   {
@@ -34,7 +28,7 @@ const router = createBrowserRouter([
       },
       {
         path: '*',
-        element: <NotFound />
+        element: <NotFoundPage />
       }
     ]
   }

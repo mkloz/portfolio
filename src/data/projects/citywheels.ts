@@ -1,74 +1,31 @@
-import { Gauge, MessageSquareText, Search, ShieldCheck, ShoppingCart, User } from 'lucide-react';
-
 import { technologies } from '../technologies';
-import type { Project } from './index';
+import { type Project, summaryOf } from './project';
 
 export const citywheelsProject: Project = {
-  // Basic info
-  title: 'Citywheels',
-  slug: 'citywheels',
-  description:
-    'A vehicle web store with a Next.js storefront and a NestJS API, deployed by a pipeline that tests against a real MySQL database first.',
+  ...summaryOf('citywheels'),
+  status: 'Completed',
+  website: 'https://citywheels.mkloz.com',
   image: '/project-media/citywheels/hero.webp',
+
   highlights: [
-    {
-      title: 'Catalogue and search',
-      description: 'Browse bikes, scooters, skateboards, and more by category, or search by keyword',
-      icon: Search,
-      stats: 'Categories'
-    },
+    { title: 'Catalogue', description: "Browse by category, search, and filter by price, rating or what's on sale." },
     {
       title: 'Cart and orders',
-      description: 'Add to the cart, change quantities, place orders, and look back at past ones',
-      icon: ShoppingCart,
-      stats: 'Order history'
+      description: 'Fill the cart, change how many you want, place the order and follow its status.'
+    },
+    { title: 'Reviews', description: 'Customers rate a product and write what they think of it.' },
+    { title: 'Accounts', description: 'Sign in with email or Google, and keep a list of favourites.' },
+    {
+      title: 'Sales',
+      description: 'A sale has an end date. A job checks every ten seconds and removes the ones that are over.'
     },
     {
-      title: 'Product reviews',
-      description: 'Customers review products to help the next buyer decide',
-      icon: MessageSquareText,
-      stats: 'Reviews'
-    },
-    {
-      title: 'Accounts and favourites',
-      description: 'Email or Google sign-in, a profile, and a list of saved favourites',
-      icon: User,
-      stats: 'Google sign-in'
-    },
-    {
-      title: 'Admin roles',
-      description: 'Admins manage products, users, and orders through role-protected endpoints',
-      icon: ShieldCheck,
-      stats: 'Role-based'
-    },
-    {
-      title: 'Server-rendered storefront',
-      description: 'Next.js renders product pages on the server, with optimised images and light and dark themes',
-      icon: Gauge,
-      stats: 'SSR'
+      title: 'Admins',
+      description: 'Products, sales, orders and users are managed through routes that only admins can call.'
     }
   ],
 
   technologies: ['Next.js', 'React', 'NestJS', 'MySQL', 'TypeScript', 'Prisma', 'Docker', 'GitHub Actions'],
-  liveDemo: 'https://citywheels.mkloz.com',
-  github: [
-    { name: 'Frontend', link: 'https://github.com/mkloz/citywheels-frontend' },
-    { name: 'Backend API', link: 'https://github.com/mkloz/citywheels-backend' }
-  ],
-  website: 'https://citywheels.mkloz.com',
-  featured: false,
-  year: 2023,
-  progress: 100,
-
-  // Detailed info
-  tagline: 'Wheels for every ride, ordered online.',
-  longDescription:
-    'Citywheels sells bicycles, scooters, skateboards, and more. Customers browse, search, review, and order through a server-rendered Next.js storefront, while a NestJS API handles accounts, carts, orders, and admin work, deployed only after its tests pass against MySQL.',
-  status: 'Completed',
-  category: 'Full-Stack',
-  duration: '2023 – 2024',
-
-  // Technical details
   detailedTechnologies: [
     technologies.nextjs,
     technologies.react,
@@ -103,147 +60,100 @@ export const citywheelsProject: Project = {
     technologies.axios
   ],
 
-  developmentJourney: {
-    steps: [
-      {
-        id: 'design',
-        title: 'Designing the store',
-        duration: 'Jul 2023',
-        technologies: ['Figma', 'Database design'],
-        decisions: [
-          {
-            decision: 'Model the store relationally',
-            reasoning:
-              'Products, carts, orders, reviews, and customers all depend on each other, so MySQL with Prisma fits'
-          },
-          {
-            decision: 'Design in Figma first',
-            reasoning: 'The shopping pages, colours, and components were settled before any code'
-          }
-        ],
-        achievements: ['A design system and responsive layouts for the main shopping pages']
-      },
-      {
-        id: 'backend',
-        title: 'Building the API',
-        duration: 'Jul 2023 – 2024',
-        technologies: ['NestJS', 'Prisma', 'MySQL', 'JWT', 'Google OAuth', 'Jest'],
-        decisions: [
-          {
-            decision: 'NestJS modules per store domain',
-            reasoning: 'Products, cart, orders, reviews, users, and auth each own their logic'
-          },
-          {
-            decision: 'Test against a real database',
-            reasoning: 'Jest and Supertest run end-to-end requests against MySQL, so tests catch what mocks would miss'
-          }
-        ],
-        achievements: [
-          'JWT and Google authentication with admin roles',
-          'Product images in AWS S3, and email through Handlebars templates',
-          'Rate limiting, health checks, and Swagger documentation',
-          'Hourly database backups on a schedule'
-        ]
-      },
-      {
-        id: 'frontend',
-        title: 'Building the storefront',
-        duration: 'Jul – Aug 2024',
-        technologies: ['Next.js', 'React', 'Tailwind CSS', 'ShadCN', 'React Hook Form', 'Zod'],
-        decisions: [
-          {
-            decision: 'Render with Next.js',
-            reasoning: 'Server-rendered product pages load fast and are easy for search engines to read'
-          },
-          {
-            decision: 'Validate forms with Zod',
-            reasoning: 'Typed rules catch bad input before a request is sent'
-          }
-        ],
-        achievements: [
-          'Catalogue, product pages, cart, favourites, and order history',
-          'Optimised images, carousels, and light and dark themes'
-        ]
-      },
-      {
-        id: 'deployment',
-        title: 'CI/CD and hosting',
-        duration: '2023 – 2024',
-        technologies: ['GitHub Actions', 'Docker', 'Nginx', 'PM2'],
-        decisions: [
-          {
-            decision: 'Gate every deploy on tests',
-            reasoning:
-              'Each push to main lints, builds, migrates a MySQL 8 service container, and runs the tests before anything ships'
-          },
-          {
-            decision: 'Deploy from a self-hosted runner',
-            reasoning:
-              'A runner on the production server pulls the build, runs migrations, and restarts the app under PM2'
-          }
-        ],
-        achievements: ['Nginx in front of the API with HTTPS', 'Docker Compose setups for development and testing']
-      }
-    ]
-  },
-
-  gallery: [
+  developmentJourney: [
     {
-      title: 'Homepage Hero',
-      image: '/project-media/citywheels/hero.webp'
+      id: 'design',
+      title: 'The design',
+      duration: 'Jul 2023',
+      technologies: ['Figma', 'Database design'],
+      decisions: [
+        {
+          decision: 'Figma first',
+          reasoning: 'The shopping pages, colours and components were drawn before any code.'
+        },
+        {
+          decision: 'MySQL',
+          reasoning: 'Products, carts, orders and reviews all refer to each other, so the database is relational.'
+        }
+      ],
+      achievements: ['Designs of the main shopping pages, and a set of shared components']
     },
     {
-      title: 'Authentication',
-      image: '/project-media/citywheels/auth.webp'
+      id: 'backend',
+      title: 'The API',
+      duration: 'Jul 2023 to 2024',
+      technologies: ['NestJS', 'Prisma', 'MySQL', 'JWT', 'Google OAuth', 'Jest'],
+      decisions: [
+        {
+          decision: 'A module for each part of the shop',
+          reasoning: 'Products, cart, orders, reviews, users and sign-in are separate.'
+        },
+        {
+          decision: 'Tests with a real database',
+          reasoning: 'Jest and Supertest call the API with MySQL behind it. A mock would have agreed with anything.'
+        }
+      ],
+      achievements: [
+        'JWT sign-in, with roles for customers and admins',
+        'Product photos in S3',
+        'Emails with Handlebars',
+        'Rate limiting, health checks and Swagger',
+        'A database backup every hour'
+      ]
     },
     {
-      title: 'Shopping Cart',
-      image: '/project-media/citywheels/cart.webp'
+      id: 'frontend',
+      title: 'The shop',
+      duration: 'Jul to Aug 2024',
+      technologies: ['Next.js', 'React', 'Tailwind CSS', 'shadcn/ui', 'React Hook Form', 'Zod'],
+      decisions: [
+        {
+          decision: 'Next.js',
+          reasoning:
+            'Product pages are rendered on the server, so they arrive with their content and search engines can read them.'
+        },
+        { decision: 'Zod in the forms', reasoning: 'A mistake is caught before anything is sent.' }
+      ],
+      achievements: [
+        'Catalogue, product pages, cart, favourites and past orders',
+        'Photo carousels, with images served as AVIF and WebP'
+      ]
     },
     {
-      title: 'Product Catalog',
-      image: '/project-media/citywheels/catalog.webp'
-    },
-    {
-      title: 'Categories',
-      image: '/project-media/citywheels/categories.webp'
-    },
-    {
-      title: 'Favorites',
-      image: '/project-media/citywheels/favorites.webp'
-    },
-    {
-      title: 'Order',
-      image: '/project-media/citywheels/order.webp'
-    },
-    {
-      title: 'Product Details',
-      image: '/project-media/citywheels/product.webp'
-    },
-    {
-      title: 'Sections',
-      image: '/project-media/citywheels/sections.webp'
-    },
-    {
-      title: 'Project Readme',
-      image: '/project-media/citywheels/readme.webp'
-    },
-    {
-      title: 'OpenAPI Documentation',
-      image: '/project-media/citywheels/open-api.webp'
-    },
-    {
-      title: 'Database Schema',
-      image: '/project-media/citywheels/db-schema.webp'
+      id: 'deployment',
+      title: 'Deployment',
+      duration: '2023 to 2024',
+      technologies: ['GitHub Actions', 'Docker', 'Nginx', 'PM2'],
+      decisions: [
+        {
+          decision: 'Tests before a deploy',
+          reasoning:
+            'A push to main runs lint, a build and the tests against MySQL 8. If one of them fails, nothing is deployed.'
+        },
+        {
+          decision: 'A runner on the server',
+          reasoning:
+            'GitHub Actions has a runner on the production server. It builds the app, runs the migrations and restarts it with PM2.'
+        }
+      ],
+      achievements: ['Nginx with HTTPS in front of the API', 'Docker Compose for development and for the tests']
     }
   ],
 
-  stats: {
-    linesOfCode: '18.4k',
-    commits: '95',
-    features: '30+',
-    technologies: '28'
-  },
+  gallery: [
+    { title: 'Home page', image: '/project-media/citywheels/hero.webp' },
+    { title: 'Sign in', image: '/project-media/citywheels/auth.webp' },
+    { title: 'Cart', image: '/project-media/citywheels/cart.webp' },
+    { title: 'Catalogue', image: '/project-media/citywheels/catalog.webp' },
+    { title: 'Categories', image: '/project-media/citywheels/categories.webp' },
+    { title: 'Favourites', image: '/project-media/citywheels/favorites.webp' },
+    { title: 'An order', image: '/project-media/citywheels/order.webp' },
+    { title: 'A product', image: '/project-media/citywheels/product.webp' },
+    { title: 'On sale', image: '/project-media/citywheels/sections.webp' },
+    { title: 'Readme', image: '/project-media/citywheels/readme.webp' },
+    { title: 'API docs', image: '/project-media/citywheels/open-api.webp' },
+    { title: 'Database schema', image: '/project-media/citywheels/db-schema.webp' }
+  ],
   demo: [
     {
       link: 'https://mkloz-portfolio.s3.us-east-1.amazonaws.com/citywheels/citywheels-desktop.mp4',

@@ -4,6 +4,18 @@ import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from
 import type { Demo } from '@/data/projects';
 
 import { type DemoMediaStatus, formatPlaybackTime, parseDemoLength } from './playback';
+import { RecordingSeek, type SeekHandle } from './recording-seek';
+
+/** How far an arrow key goes, in seconds. */
+const SKIP_S = 5;
+
+/** A control answers its key as it would the pointer: lit for a moment. */
+function answer(control: HTMLElement | null) {
+  if (!control || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const animation of control.getAnimations()) if (animation.id === 'answer') animation.cancel();
+  const lit = { backgroundColor: '#fff', color: '#000' };
+  control.animate([lit, { ...lit, offset: 0.4 }, { offset: 1 }], { id: 'answer', duration: 420, easing: 'ease-out' });
+}
 
 interface PlayerProps {
   title: string;
@@ -18,6 +30,11 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const surfaceRef = useRef<HTMLButtonElement>(null);
+  const playRef = useRef<HTMLButtonElement>(null);
+  const muteRef = useRef<HTMLButtonElement>(null);
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const seekRef = useRef<SeekHandle>(null);
   const clickRef = useRef<number | undefined>(undefined);
   const [speed, setSpeed] = useState(1);
   const [muted, setMuted] = useState(true);
@@ -37,6 +54,8 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
     document.addEventListener('fullscreenchange', update);
     document.body.style.overflow = 'hidden';
     dialog.showModal();
+    // The picture takes the keys first, so Space plays and pauses straight away.
+    surfaceRef.current?.focus({ preventScroll: true });
     return () => {
       window.clearTimeout(clickRef.current);
       document.removeEventListener('fullscreenchange', update);
@@ -109,12 +128,21 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
   };
 
   const shortcuts = (event: KeyboardEvent<HTMLDialogElement>) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key.toLowerCase();
-    if (key === 'f') void expand();
-    else if (key === 'm') setMuted((value) => !value);
-    else if (key === 'k') toggle();
-    else return;
+    const skip = key === 'arrowright' ? SKIP_S : key === 'arrowleft' ? -SKIP_S : 0;
+    if (skip) seekRef.current?.skip(skip);
+    else if (event.repeat) return;
+    else if (key === 'f') {
+      answer(expandRef.current);
+      void expand();
+    } else if (key === 'm') {
+      answer(muteRef.current);
+      setMuted((value) => !value);
+    } else if (key === 'k' || (key === ' ' && !(event.target instanceof HTMLButtonElement))) {
+      answer(playRef.current);
+      toggle();
+    } else return;
     event.preventDefault();
   };
 
@@ -154,12 +182,15 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
 
       <div className="recording-frame" ref={frameRef}>
         <button
+          ref={surfaceRef}
           type="button"
           className="recording-surface"
+          data-rests={playing || undefined}
           aria-label={playLabel + ', ' + demo.device}
-          aria-keyshortcuts="Enter Space K M F"
+          aria-keyshortcuts="Enter Space K M F ArrowLeft ArrowRight"
           onClick={(event) => {
             window.clearTimeout(clickRef.current);
+            if (!event.detail) answer(playRef.current);
             if (!event.detail || failed) toggle();
             else if (event.detail === 1) clickRef.current = window.setTimeout(toggle, 220);
           }}
@@ -186,7 +217,7 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
               setStatus('ready');
             }}
             onWaiting={() => setStatus('buffering')}
-            onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+            onTimeUpdate={(event) => setTime(Math.floor(event.currentTarget.currentTime))}
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
             onError={() => {
@@ -197,7 +228,7 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
           {failed ? (
             <span className="recording-feedback" role="alert">
               <RefreshCw size={26} aria-hidden />
-              Recording unavailable. Try again.
+              The recording didn&apos;t load. Try again.
             </span>
           ) : waiting ? (
             <span className="recording-feedback" role="status">
@@ -215,7 +246,13 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
           )}
         </button>
         <div className="recording-controls">
-          <button type="button" className="recording-action" aria-label={playLabel} onClick={toggle}>
+          <button
+            ref={playRef}
+            type="button"
+            className="recording-action"
+            aria-keyshortcuts="K"
+            aria-label={playLabel}
+            onClick={toggle}>
             {failed ? (
               <RefreshCw size={18} />
             ) : playing ? (
@@ -227,20 +264,17 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
           <span className="recording-time">
             {formatPlaybackTime(time)} / {formatPlaybackTime(length)}
           </span>
-          <input
-            aria-label="Seek video"
-            type="range"
-            min={0}
-            max={length || 1}
-            step={0.1}
+          <RecordingSeek
+            key={demo.link}
+            ref={seekRef}
+            video={videoRef}
+            length={length}
+            time={time}
+            playing={playing}
             disabled={!duration || failed}
-            value={Math.min(time, length)}
-            aria-valuetext={formatPlaybackTime(time)}
-            style={{ backgroundSize: (length ? Math.min(100, (100 * time) / length) : 0) + '% 3px' }}
-            onChange={(event) => {
-              const value = event.target.valueAsNumber;
-              if (videoRef.current) videoRef.current.currentTime = value;
-              setTime(value);
+            onSeek={(seconds) => {
+              if (videoRef.current) videoRef.current.currentTime = seconds;
+              setTime(Math.floor(seconds));
             }}
           />
           <button
@@ -252,6 +286,7 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
             {speed}&times;
           </button>
           <button
+            ref={muteRef}
             type="button"
             className="recording-action"
             aria-keyshortcuts="M"
@@ -260,6 +295,7 @@ export function RecordingPlayer({ title, demo, demos, fallbackPoster, onSelect, 
             {muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
           </button>
           <button
+            ref={expandRef}
             type="button"
             className="recording-action"
             aria-keyshortcuts="F"

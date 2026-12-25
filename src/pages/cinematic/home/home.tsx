@@ -6,6 +6,9 @@ import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useStat
 import { cinematicImages } from '@/assets/cinematic/images';
 import { createCursor } from '@/components/motion/cursor';
 import { flyToProject } from '@/components/motion/project-flight';
+import { Pile } from '@/components/space/pile';
+import { createHomePointer, followHomePointer, type HomePointer, placeHomePointer } from '@/components/space/pointer';
+import { airView } from '@/components/space/views';
 import { FEATURED_PROJECT } from '@/data/cinematic/featured-project';
 import { bridgeLines } from '@/data/cinematic/home-copy';
 import { projectSlugs } from '@/data/cinematic/home-reel';
@@ -33,6 +36,7 @@ import { chapterTime, reelRowTime } from './chapters';
 import { earliest, focusWhenReady, loaderRect, scaleFrom, viewportGeometry, whenIdle } from './dom';
 import { useFilmLoop } from './film-loop';
 import { Footer, type FooterHandle, type FooterSection } from './footer/footer';
+import { FloatingCards, type FloatingCardsHandle } from './hero/floating-cards';
 import { Hero, type HeroHandle, type HeroIntro } from './hero/hero';
 import {
   focusedLoaderReelTarget,
@@ -43,26 +47,29 @@ import {
 import { Loader, type LoaderHandle } from './loader/loader';
 import { restoreHomeScroll } from './loader/scroll-restore';
 import { useLoaderHandoff } from './loader/use-loader-handoff';
-import { createHomePointer, followHomePointer, type HomePointer, placeHomePointer } from './pointer';
 import { Process, type ProcessHandle } from './process/process';
 import { READ_AFTER_BUILD, READ_BEFORE_BUILD, READING_IDS } from './reading-order';
 import { Reel, type ReelHandle } from './reel/reel';
-import { SceneLighting, type SceneLightingHandle } from './scene-lighting';
+import { SceneGuides, type SceneGuidesHandle } from './scene-guides';
 import { Skills, type SkillsHandle } from './skills/skills';
 import { SkillsSummary } from './skills-summary';
 import { SkipLinks, type SkipTarget } from './skip-links';
+import { Space, type SpaceHandle } from './space/space';
 import { useHomeScroll } from './use-home-scroll';
 
 const { work: PROJECTS_T, skills: SKILLS_T, contact: CONTACT_T } = chapterTime;
 // The hero's own intro plays for this long once the loader hands over.
 const HERO_INTRO_MS = 1600;
 // The pointer inverts what is under it over the hero's name and photo, and from the white drop, through the skills'
-// title card, to the skills' ribbons breaking, which light up white under it (logical time). Elsewhere the film is
-// dark and the pointer is plain white.
+// word, to their ribbons breaking, which light up white under it (logical time). Elsewhere the film is dark and the
+// pointer is plain white.
 const INVERT_HERO = HOME_TIMELINE.photoOut[1];
 const INVERT_DROP_TO_RIBBONS = [HOME_TIMELINE.dropGather[0], HOME_TIMELINE.brk[1]] as const;
 
-export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: CinematicProps) {
+/** How far the viewer leans with the pointer, in the stage's units: what is far off moves by it. */
+const LEANS = [150, 110] as const;
+
+export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, onLeave }: CinematicProps) {
   const [initialPosition] = useState(returnPosition);
   const [initialRow] = useState(() => lastProjectIndex(projectSlugs));
   const lastClient = useRef<Point | null>(null);
@@ -80,7 +87,10 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
   const [entrance] = useState(!showLoader);
   const pin = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const lighting = useRef<SceneLightingHandle>(null);
+  const guides = useRef<SceneGuidesHandle>(null);
+  const space = useRef<SpaceHandle>(null);
+  const [pile] = useState(() => new Pile());
+  const cards = useRef<FloatingCardsHandle>(null);
   const hero = useRef<HeroHandle>(null);
   const process = useRef<ProcessHandle>(null);
   const reel = useRef<ReelHandle>(null);
@@ -98,10 +108,11 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
     rest: restScroll,
     advance: advanceScroll,
     jump: jumpScroll,
+    slip: slipScroll,
     seek
   } = useHomeScroll({ invalidate, draw: () => drawNow.current() });
 
-  const frameAt = (timing: FrameTiming, targetUnits: number, units: number, covered = false): HomeFrame<null> => {
+  const frameAt = (timing: FrameTiming, targetUnits: number, units: number, covered = false): HomeFrame => {
     const outer = homeScrollToScene(units);
     const T = timing.reducedMotion ? snapReducedHome(outer) : outer;
     return {
@@ -112,7 +123,6 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
       t: homeLogicalTime(T),
       geometry: geometry.current,
       pointer: pointer.current,
-      handOff: null,
       covered
     };
   };
@@ -178,6 +188,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
   const sharedLoop = useEffectEvent(() => getScheduler());
   const restSpring = useEffectEvent(() => restScroll());
   const advanceSpring = useEffectEvent((dt: number, rm: boolean, scrollY: number) => advanceScroll(dt, rm, scrollY));
+  const slipTo = useEffectEvent((outerTime: number) => slipScroll(outerTime));
   const startLoader = useEffectEvent(() => handoff.start());
   const paintLoader = useEffectEvent((now: number, rm: boolean) => handoff.paint(now, rm));
   const introNow = useEffectEvent(() => handoff.heroIntro());
@@ -203,6 +214,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
       if (stage.current) {
         const { transform, bleed, grow } = geometry.current;
         stage.current.style.transform = transform;
+        stage.current.toggleAttribute('data-wide', bleed > 0);
         stage.current.style.setProperty('--room', bleed.toFixed(1));
         stage.current.style.setProperty('--grow', grow.toFixed(4));
       }
@@ -219,10 +231,24 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
     const finePointer = matchMedia('(pointer: fine)');
     const pointerCursor = createCursor(dot.current, ring.current, {
       inScene: (element) => !!element && !!pin.current?.contains(element),
-      pointAt: (element, x, y) => reel.current?.pointAt(element, x, y),
-      // The Findafew band opens its page; a skill under the pointer grows the ring.
-      answers: (x, y, target) => (reel.current?.bandAt(x, y, target) ? 'Open' : !!skills.current?.hovering())
+      pointAt: (element) => reel.current?.pointAt(element),
+      outline: () =>
+        hero.current?.outline() ??
+        process.current?.outline() ??
+        bridge.current?.outline() ??
+        skills.current?.outline() ??
+        null,
+      hintAt: (x, y) => process.current?.hint(x, y) ?? null,
+      // The hero's floating pictures and the Findafew band open a page; a skill under the pointer grows the drop.
+      answers: (x, y, target) =>
+        cards.current?.opens(x, y, target) || reel.current?.bandAt(x, y, target)
+          ? 'Open'
+          : !!skills.current?.hovering(),
+      // A floating picture turns and drifts, so its glass is drawn on it (hero/cards-gl.ts).
+      gives: (x, y, target) =>
+        cards.current?.opens(x, y, target) ? 'glass' : reading && !target?.closest('[data-hover]') && 'reading'
     });
+    let reading = false;
     let filmMoving = false;
     const draw = (timing: FrameTiming): FrameDemand => {
       const { now, dt, reducedMotion: rm } = timing;
@@ -232,24 +258,35 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
       pointerCursor.scan(scrollY, now, filmMoving);
       const loading = paintLoader(now, rm);
       const { target: targetUnits, units } = advanceSpring(dt, rm, scrollY);
-      const frame = frameAt(timing, targetUnits, units, introNow().handedAt === Infinity);
+      const covered = introNow().handedAt === Infinity;
+      const frame = frameAt(timing, targetUnits, units, covered);
       const pointerMoving = followHomePointer(pointer.current, dt, rm);
-      const heroLighting = hero.current?.paint(frame, introNow()) ?? false;
-      const reelPaint = reel.current?.paint(frame, finePointer.matches);
-      lighting.current?.paint(frame, hero.current?.cardSnapshot());
-      const processDemand = process.current?.paint(frame, reelPaint?.process);
+      const nameCovered = pointer.current.on && !!cards.current?.covers(pointer.current.stage);
+      pile.open(
+        airView(
+          frame.geometry,
+          rm ? 0 : pointer.current.smoothed.x * LEANS[0],
+          rm ? 0 : pointer.current.smoothed.y * LEANS[1]
+        )
+      );
+      const heroMoving = hero.current?.paint(frame, introNow(), nameCovered) ?? false;
+      const cardsDemand = cards.current?.paint(frame, introNow());
+      const reelPaint = reel.current?.paint(frame, pile, finePointer.matches);
+      // From the middle of a project's part of the scroll the way to the next one is always the same.
+      if (reelPaint?.centre != null) slipTo(reelRowTime(reelPaint.centre));
+      guides.current?.paint(frame, hero.current?.cardSnapshot());
+      const processDemand = process.current?.paint(frame, pile, reelPaint?.process);
       const bridgeMoving = bridge.current?.paint(frame, reelPaint?.lastColor);
       const skillsDemand = skills.current?.paint(frame);
-      footerRef.current?.paint(frame);
-      chaptersRef.current?.paint(frame.T);
-      ring.current?.classList.toggle(
-        'is-reading',
-        frame.t >= HOME_TIMELINE.bridgeTextIn[0] && frame.t < HOME_TIMELINE.bridgeTextOut[1]
-      );
+      const footerMoving = footerRef.current?.paint(frame);
+      const menuMoving = chaptersRef.current?.paint(frame);
+      const spaceDemand = space.current?.paint(frame);
+      reading = frame.t >= HOME_TIMELINE.bridgeTextIn[0] && frame.t < HOME_TIMELINE.bridgeTextOut[1];
       pointerCursor.invert(
         frame.t < INVERT_HERO || (frame.t >= INVERT_DROP_TO_RIBBONS[0] && frame.t < INVERT_DROP_TO_RIBBONS[1])
       );
       const ringMoving = pointerCursor.step(dt, rm);
+      bridge.current?.showThrough(pointerCursor.glass(), frame.geometry);
 
       const started = introNow().startedAt;
       const introPlaying = !rm && started !== null && started >= 0 && now < started + HERO_INTRO_MS;
@@ -262,9 +299,11 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
         scrolling ||
         pointerMoving ||
         ringMoving ||
-        heroLighting ||
-        bridgeMoving;
-      return earliest(busy ? 'active' : undefined, processDemand, skillsDemand);
+        heroMoving ||
+        bridgeMoving ||
+        menuMoving ||
+        footerMoving;
+      return earliest(busy ? 'active' : undefined, cardsDemand, processDemand, skillsDemand, spaceDemand);
     };
     drawNow.current = () => {
       draw({ now: performance.now(), dt: 0, reducedMotion: reduced.current });
@@ -332,7 +371,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
       document.removeEventListener('visibilitychange', onVisibility);
       delete root.dataset.experience;
     };
-  }, [initialPosition, initialRow, invalidate, reduced, schedulerRef, wakeRef]);
+  }, [initialPosition, initialRow, invalidate, pile, reduced, schedulerRef, wakeRef]);
 
   // What the film would otherwise work out on the first frame of a section (the matching's search, the portrait's
   // letters) is worked out once the hero has played in and the page is idle, so reaching the section drops no frame.
@@ -375,11 +414,16 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
       <div aria-owns={READ_BEFORE_BUILD} />
       <div aria-hidden="true" style={{ height: `calc(${HOME_SCROLL_END * HOME_SCROLL_UNIT}px + 100vh)` }} />
       <div ref={pin} className="cin-home-pin" inert={showLoader}>
-        <SceneLighting ref={lighting} />
+        <Space ref={space} pile={pile} invalidate={invalidate} />
+        <FloatingCards
+          ref={cards}
+          invalidate={invalidate}
+          onOpenProject={(slug, image) => openProject(slug, undefined, image)}
+        />
+        <SceneGuides ref={guides} />
         <div ref={stage} className="cin-home-stage" style={{ transform: initialGeometry.transform }}>
           <Process
             ref={process}
-            onSeek={(T, { behavior }) => seek(T, behavior)}
             invalidate={invalidate}
             onSelectFindafew={() =>
               reel.current?.current() === FEATURED_PROJECT.reelRow
@@ -392,11 +436,15 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
           <Hero
             ref={hero}
             onProjects={(keyboard) => (keyboard ? jumpTo(PROJECTS_T, sectionFocus.work) : jumpScroll(PROJECTS_T))}
+            covered={(x, y, target) => cards.current?.opens(x, y, target) ?? false}
+            onSpelled={() => cards.current?.gather()}
+            invalidate={invalidate}
           />
           <Footer
             ref={footerRef}
             onSeek={(T, section) => (section ? jumpTo(T, sectionFocus[section]) : jumpScroll(T))}
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
+            onLeave={onLeave}
           />
         </div>
         <Bridge ref={bridge} onOpenProject={(slug, image) => openProject(slug, undefined, image)} />
@@ -406,6 +454,8 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
         <Skills ref={skills} onSeek={(T) => seek(T, 'auto')} invalidate={invalidate} />
         <ChapterNav
           ref={chaptersRef}
+          onSeek={(T, smooth) => seek(T, smooth ? 'smooth' : 'auto')}
+          invalidate={invalidate}
           onJump={(key, keyboard) =>
             keyboard ? jumpTo(chapterTime[key], sectionFocus[key]) : jumpScroll(chapterTime[key])
           }
@@ -413,9 +463,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject }: 
         <div className="cin-home-grain" style={{ backgroundImage: `url(${cinematicImages.grain.src})` }} />
       </div>
       <div ref={dot} className="cin-cursor-dot" aria-hidden="true" />
-      <div ref={ring} className="cin-cursor-ring" aria-hidden="true">
-        <span className="cin-cursor-label" />
-      </div>
+      <div ref={ring} className="cin-cursor-ring" aria-hidden="true" />
       <SkillsSummary />
       {showLoader && (
         <Loader

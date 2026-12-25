@@ -12,7 +12,7 @@ The primary audience is recruiters and engineering leads assessing Mykhailo Kloz
 
 ## Product purpose
 
-This portfolio presents Mykhailo's work and the engineering decisions behind it. Success means a visitor can identify him as a full-stack developer within the first viewport, find relevant projects quickly, see evidence across interface, API, data, and delivery work, and contact him without searching for details.
+This portfolio presents Mykhailo's work and the engineering decisions behind it. Success means a visitor can identify him as a full-stack engineer within the first viewport, find relevant projects quickly, see evidence across interface, API, data, and delivery work, and contact him without searching for details.
 
 ## Positioning
 
@@ -32,7 +32,7 @@ Visitors usually arrive from a job application, a social profile, or a shared li
 
 ## Brand commitments
 
-Use the name Mykhailo Kloz and the role Full-Stack Web Developer. The voice is direct, personal, and technically specific. The portfolio uses Mykhailo's existing project imagery and an identity-preserving screen-print treatment of his portrait instead of presenting the original photograph as a conventional headshot.
+Use the name Mykhailo Kloz and the role full-stack engineer. The voice is direct, personal, and technically specific. The portfolio uses Mykhailo's existing project imagery and an identity-preserving screen-print treatment of his portrait instead of presenting the original photograph as a conventional headshot.
 
 ## Evidence on hand
 

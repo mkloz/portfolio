@@ -10,7 +10,6 @@ export const SKILLS_FONT = `400 ${ATLAS_FONT_SIZE}px 'Cinematic Anton'`;
 const alphabet = Array.from(
   new Set(`${skillGroups.map(([name, items]) => `${name} ${items.join(' · ')}`).join(' · ')} ·`.toUpperCase())
 );
-export const SKILLS_GLYPHS = alphabet.join('');
 
 interface Glyph {
   readonly x: number;
@@ -22,6 +21,8 @@ export interface GlyphAtlas {
   readonly white: HTMLCanvasElement;
   readonly black: HTMLCanvasElement;
   readonly glyphs: ReadonlyMap<string, Glyph>;
+  /** How high its capitals are, as a share of its size. */
+  readonly capital: number;
 }
 
 export function createGlyphAtlas(font: string, ribbons: readonly Ribbon[]): GlyphAtlas | null {
@@ -32,6 +33,7 @@ export function createGlyphAtlas(font: string, ribbons: readonly Ribbon[]): Glyp
   if (!light || !dark) return null;
 
   light.font = font;
+  const capital = light.measureText('H').actualBoundingBoxAscent / ATLAS_FONT_SIZE;
   let width = 4;
   const glyphs = new Map<string, Glyph>();
   for (const char of alphabet) {
@@ -58,7 +60,7 @@ export function createGlyphAtlas(font: string, ribbons: readonly Ribbon[]): Glyp
       0
     );
   }
-  return { white, black, glyphs };
+  return { white, black, glyphs, capital };
 }
 
 export function releaseGlyphAtlas(atlas: GlyphAtlas) {

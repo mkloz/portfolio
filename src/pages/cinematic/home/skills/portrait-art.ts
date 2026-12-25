@@ -3,9 +3,9 @@ import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { FrameTiming, Point } from '@/lib/cinematic/types';
 
 import { ATLAS_FONT_SIZE, ATLAS_HEIGHT, type GlyphAtlas, RIBBON_FONT_SIZE } from './glyph-atlas';
-import { PORTRAIT_LANDING, portraitGrid, type PortraitLetters, portraitPhoto } from './portrait-letters';
+import { PORTRAIT_LANDING, PORTRAIT_LINE, type PortraitLetters, portraitPhoto } from './portrait-letters';
 import type { CanvasFit } from './ribbon-art';
-import { type Ribbon, samplePath } from './ribbon-paths';
+import { pathSample, type Ribbon, samplePath } from './ribbon-paths';
 
 const CACHE_MARGIN = 30;
 const REVEAL_FEATHER = 110;
@@ -18,11 +18,16 @@ const PHOTO_REVEAL_FLOOR = 0.002;
 // so a resting pointer does not keep the canvas redrawing for seconds of change nobody can see.
 const PHOTO_REVEAL_CEILING = 0.998;
 const rasterBounds = {
-  x: portraitGrid.x - CACHE_MARGIN,
-  y: portraitGrid.y - CACHE_MARGIN,
-  width: portraitGrid.width + CACHE_MARGIN * 2,
-  height: portraitGrid.height + CACHE_MARGIN * 2
+  x: portraitPhoto.x - CACHE_MARGIN,
+  y: portraitPhoto.y - CACHE_MARGIN,
+  width: portraitPhoto.width + CACHE_MARGIN * 2,
+  height: portraitPhoto.height + CACHE_MARGIN * 2
 };
+/** The letters are the photo with only the letters left of it: this much lighter than it, as so much of it is gone, over
+ * this much of the photo itself. None is darker than this. */
+const LIGHTER = 0.6;
+const LEAST = 0.09;
+const UNDER = 0.17;
 
 export interface PortraitReveal {
   amount: number;
@@ -32,38 +37,59 @@ export interface PortraitReveal {
   locked: boolean;
 }
 
-interface PortraitCache {
+/** A canvas over a part of the screen's own, in whole device pixels, so that what is drawn on it goes back one to one
+ * and as sharp as if it were drawn there. */
+interface Raster {
+  readonly left: number;
+  readonly top: number;
+}
+const rasterOf = (fit: CanvasFit): Raster => ({
+  left: Math.floor(rasterBounds.x * fit.scale + fit.x),
+  top: Math.floor(rasterBounds.y * fit.scale + fit.y)
+});
+function rasterCanvas(fit: CanvasFit) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(rasterBounds.width * fit.scale) + 2;
+  canvas.height = Math.ceil(rasterBounds.height * fit.scale) + 2;
+  return canvas;
+}
+const toStage = (context: CanvasRenderingContext2D, fit: CanvasFit, { left, top }: Raster = { left: 0, top: 0 }) =>
+  context.setTransform(fit.scale, 0, 0, fit.scale, fit.x - left, fit.y - top);
+/** Puts a raster back in its place, on a context in stage units. */
+function drawRaster(
+  context: CanvasRenderingContext2D,
+  canvas: HTMLCanvasElement,
+  { left, top }: Raster,
+  fit: CanvasFit
+) {
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.drawImage(canvas, left, top);
+  toStage(context, fit);
+}
+
+export interface PortraitCache extends Raster {
   readonly letters: HTMLCanvasElement;
   readonly letterMask: HTMLCanvasElement;
   readonly photoMask: HTMLCanvasElement;
 }
 
 /**
- * The letters that have landed while the portrait gathers. A landed letter holds still, so it is drawn here once, as
- * it lands, and the canvas is drawn whole each frame; only the letters still in flight are drawn one by one.
+ * The letters that have landed while the portrait gathers. A landed letter holds still, so it is taken from the finished
+ * portrait once, as it lands, and the canvas is drawn whole each frame; only the letters still in flight are drawn one
+ * by one.
  */
-export interface GatherCache {
+export interface GatherCache extends Raster {
   readonly canvas: HTMLCanvasElement;
   readonly context: CanvasRenderingContext2D;
-  /** The canvas's top left corner on the screen's canvas, in whole device pixels, so it is drawn back one to one and
-   * its letters stay as sharp as letters drawn straight onto the screen. */
-  readonly left: number;
-  readonly top: number;
   /** How many letters, in landing order, the canvas holds. */
   drawn: number;
 }
 
 export function createGatherCache(fit: CanvasFit): GatherCache | null {
   if (fit.scale <= 0) return null;
-  const left = Math.floor(rasterBounds.x * fit.scale + fit.x);
-  const top = Math.floor(rasterBounds.y * fit.scale + fit.y);
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(rasterBounds.width * fit.scale) + 2;
-  canvas.height = Math.ceil(rasterBounds.height * fit.scale) + 2;
+  const canvas = rasterCanvas(fit);
   const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.setTransform(fit.scale, 0, 0, fit.scale, fit.x - left, fit.y - top);
-  return { canvas, context, left, top, drawn: 0 };
+  return context && { canvas, context, ...rasterOf(fit), drawn: 0 };
 }
 
 export function releaseGatherCache(cache: GatherCache) {
@@ -74,10 +100,9 @@ export function releaseGatherCache(cache: GatherCache) {
 function drawLandedLetter(context: CanvasRenderingContext2D, atlas: GlyphAtlas, portrait: PortraitLetters, i: number) {
   const glyph = atlas.glyphs.get(portrait.chars[i]);
   if (!glyph) return;
-  const size = portrait.size[i] / ATLAS_FONT_SIZE;
+  const size = portrait.size / ATLAS_FONT_SIZE;
   const width = glyph.width * size;
   const height = ATLAS_HEIGHT * size;
-  context.globalAlpha = portrait.alpha[i];
   context.drawImage(
     atlas.white,
     glyph.x,
@@ -105,16 +130,30 @@ function landedBy(portrait: PortraitLetters, t: number) {
 }
 
 /** Bring the gathering canvas to the letters landed by t: new ones are added; scrolling back draws it again. */
-function gatherTo(cache: GatherCache, atlas: GlyphAtlas, portrait: PortraitLetters, t: number) {
+function gatherTo(
+  cache: GatherCache,
+  finished: HTMLCanvasElement,
+  portrait: PortraitLetters,
+  t: number,
+  fit: CanvasFit
+) {
+  const { canvas, context, left, top } = cache;
   const landed = landedBy(portrait, t);
   if (landed < cache.drawn) {
-    cache.context.save();
-    cache.context.setTransform(1, 0, 0, 1, 0, 0);
-    cache.context.clearRect(0, 0, cache.canvas.width, cache.canvas.height);
-    cache.context.restore();
+    context.clearRect(0, 0, canvas.width, canvas.height);
     cache.drawn = 0;
   }
-  for (let k = cache.drawn; k < landed; k++) drawLandedLetter(cache.context, atlas, portrait, portrait.order[k]);
+  for (let k = cache.drawn; k < landed; k++) {
+    const i = portrait.order[k];
+    // Its own piece of the line, in whole pixels, so that the pieces meet without a seam.
+    const [from, to] = [-1, 1].map((side) =>
+      Math.round((portrait.x[i] + (side * portrait.width[i]) / 2) * fit.scale + fit.x - left)
+    );
+    const [above, below] = [-1, 1].map((side) =>
+      Math.round((portrait.y[i] + (side * PORTRAIT_LINE) / 2) * fit.scale + fit.y - top)
+    );
+    context.drawImage(finished, from, above, to - from, below - above, from, above, to - from, below - above);
+  }
   cache.drawn = landed;
   return landed;
 }
@@ -132,27 +171,59 @@ export function makeSilhouette(photo: HTMLImageElement) {
   return silhouette;
 }
 
+/** The photo as light as it has to be for its letters alone to look like it. */
+function lightened(photo: HTMLImageElement, width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(width);
+  canvas.height = Math.ceil(height);
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = 'lighter';
+  context.globalAlpha = LIGHTER;
+  context.drawImage(photo, 0, 0, canvas.width, canvas.height);
+  // The dark parts have letters too.
+  context.globalCompositeOperation = 'source-atop';
+  context.globalAlpha = LEAST;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 export function buildPortraitCache(
   portrait: PortraitLetters,
   atlas: GlyphAtlas,
-  scale: number,
+  fit: CanvasFit,
+  photo: HTMLImageElement | null,
   silhouette: HTMLCanvasElement | null
 ): PortraitCache | null {
-  if (scale <= 0) return null;
-  const letters = document.createElement('canvas');
-  const letterMask = document.createElement('canvas');
+  if (fit.scale <= 0) return null;
+  const letters = rasterCanvas(fit);
+  const letterMask = rasterCanvas(fit);
   const photoMask = document.createElement('canvas');
-  letters.width = letterMask.width = Math.ceil(rasterBounds.width * scale);
-  letters.height = letterMask.height = Math.ceil(rasterBounds.height * scale);
-  photoMask.width = Math.ceil(portraitPhoto.width * scale);
-  photoMask.height = Math.ceil(portraitPhoto.height * scale);
+  photoMask.width = Math.ceil(portraitPhoto.width * fit.scale);
+  photoMask.height = Math.ceil(portraitPhoto.height * fit.scale);
   const context = letters.getContext('2d');
   if (!context) return null;
-  context.setTransform(scale, 0, 0, scale, -rasterBounds.x * scale, -rasterBounds.y * scale);
-  if (silhouette)
-    context.drawImage(silhouette, portraitPhoto.x, portraitPhoto.y, portraitPhoto.width, portraitPhoto.height);
-  for (let i = 0; i < portrait.count; i++) drawLandedLetter(context, atlas, portrait, i);
-  return { letters, letterMask, photoMask };
+  const place = rasterOf(fit);
+  toStage(context, fit, place);
+  const { x, y, width, height } = portraitPhoto;
+  const light = photo && lightened(photo, photoMask.width, photoMask.height);
+  for (let i = 0; i < portrait.count; i++) {
+    if (!light) context.globalAlpha = portrait.alpha[i];
+    drawLandedLetter(context, atlas, portrait, i);
+  }
+  if (photo && light && silhouette) {
+    context.globalCompositeOperation = 'source-in';
+    context.drawImage(light, x, y, width, height);
+    light.width = 0;
+    context.globalCompositeOperation = 'destination-over';
+    context.globalAlpha = UNDER;
+    context.drawImage(photo, x, y, width, height);
+    context.globalAlpha = 1;
+    context.drawImage(silhouette, x, y, width, height);
+  }
+  return { ...place, letters, letterMask, photoMask };
 }
 
 export function releasePortraitCache(cache: PortraitCache) {
@@ -252,15 +323,15 @@ function paintLandedPortrait(
   cache: PortraitCache,
   image: HTMLImageElement | null,
   silhouette: HTMLCanvasElement | null,
-  scale: number,
+  fit: CanvasFit,
   reveal: PortraitReveal,
   formed: number
 ) {
-  const bounds = rasterBounds;
+  const { scale } = fit;
   const photo = portraitPhoto;
   context.globalAlpha = 1;
   if (formed <= 0 || !image || !silhouette) {
-    context.drawImage(cache.letters, bounds.x, bounds.y, bounds.width, bounds.height);
+    drawRaster(context, cache.letters, cache, fit);
     return;
   }
   const back = formed >= 1 ? reveal.amount : 0;
@@ -296,12 +367,12 @@ function paintLandedPortrait(
   mask(
     letter,
     forming ? 'destination-out' : 'destination-in',
-    (x - bounds.x) * scale,
-    (y - bounds.y) * scale,
+    x * scale + fit.x - cache.left,
+    y * scale + fit.y - cache.top,
     radius,
     scale
   );
-  context.drawImage(cache.letterMask, bounds.x, bounds.y, bounds.width, bounds.height);
+  drawRaster(context, cache.letterMask, cache, fit);
 
   const { width, height } = cache.photoMask;
   photoContext.clearRect(0, 0, width, height);
@@ -333,20 +404,12 @@ export function paintPortrait(
 ) {
   if (t <= K.gather[0]) return;
   if (t >= GATHER_COMPLETE && cache) {
-    paintLandedPortrait(context, cache, image, silhouette, fit.scale, reveal, photoFormed(t));
+    paintLandedPortrait(context, cache, image, silhouette, fit, reveal, photoFormed(t));
     return;
   }
-  let first = 0;
-  if (gathered) {
-    first = gatherTo(gathered, atlas, portrait, t);
-    if (first > 0) {
-      context.globalAlpha = 1;
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.drawImage(gathered.canvas, gathered.left, gathered.top);
-      context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
-    }
-  }
-  const sample = { x: 0, y: 0, angle: 0 };
+  const first = gathered && cache ? gatherTo(gathered, cache.letters, portrait, t, fit) : 0;
+  if (gathered && first > 0) drawRaster(context, gathered.canvas, gathered, fit);
+  const sample = pathSample();
   let turned = false;
   for (let k = first; k < portrait.count; k++) {
     const i = portrait.order[k];
@@ -361,7 +424,7 @@ export function paintPortrait(
     let x = portrait.x[i];
     let y = portrait.y[i];
     let angle = 0;
-    let size = portrait.size[i];
+    let { size } = portrait;
     let alpha = portrait.alpha[i];
     if (eased < 1) {
       const ribbon = ribbons[portrait.ribbon[i]];
@@ -400,7 +463,7 @@ export function paintPortrait(
         ATLAS_HEIGHT
       );
     } else {
-      if (turned) context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
+      if (turned) toStage(context, fit);
       turned = false;
       const width = glyph.width * scale;
       const height = ATLAS_HEIGHT * scale;
@@ -417,6 +480,6 @@ export function paintPortrait(
       );
     }
   }
-  if (turned) context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
+  if (turned) toStage(context, fit);
   context.globalAlpha = 1;
 }

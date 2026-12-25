@@ -1,77 +1,45 @@
-import { CalendarDays, LayoutDashboard, Mail, Move, Repeat, UserCheck } from 'lucide-react';
-
 import { technologies } from '../technologies';
-import type { Project } from './index';
+import { type Project, summaryOf } from './project';
 
 export const chronosProject: Project = {
-  // Basic info
-  title: 'Chronos',
-  slug: 'chronos',
-  description:
-    'A shared calendar with drag-and-drop scheduling, recurring events, role-based sharing, and public holidays imported for any country.',
-  highlights: [
-    {
-      title: 'Drag, drop, and resize',
-      description: 'Move an event to a new slot, or drag its edge to change how long it runs, right in the week view',
-      icon: Move,
-      stats: 'Direct editing'
-    },
-    {
-      title: 'Recurring events',
-      description: 'Repeat by the minute, hour, day, week, month, or year, with a custom interval and count',
-      icon: Repeat,
-      stats: '6 frequencies'
-    },
-    {
-      title: 'Role-based sharing',
-      description: 'Calendars are private, shared, or public, with owner, admin, and member roles',
-      icon: UserCheck,
-      stats: '3 roles'
-    },
-    {
-      title: 'Invitations',
-      description: 'Invite people to a calendar or an event by email, and they accept or decline in the app',
-      icon: Mail,
-      stats: 'Email invites'
-    },
-    {
-      title: 'Holidays for any country',
-      description:
-        'Pick a country and its public holidays appear as their own calendar, pulled from the Nager.Date API',
-      icon: CalendarDays,
-      stats: 'Automatic'
-    },
-    {
-      title: 'Three views and a dashboard',
-      description: 'Week, month, and year views, plus a dashboard of upcoming events and charts by category',
-      icon: LayoutDashboard,
-      stats: 'Week / month / year'
-    }
-  ],
-  technologies: ['React', 'NestJS', 'PostgreSQL', 'TypeScript', 'Prisma', 'Redis', 'AWS S3', 'Docker'],
-  liveDemo: 'https://chronos.mkloz.com',
-  github: [
-    { name: 'Frontend', link: 'https://github.com/mkloz/chronos-frontend' },
-    { name: 'Backend', link: 'https://github.com/mkloz/chronos-backend' }
-  ],
+  ...summaryOf('chronos'),
+  status: 'Completed',
   website: 'https://chronos.mkloz.com',
-  featured: true,
-  year: 2025,
-  progress: 100,
-
-  // Detailed info
-  tagline: 'One calendar for everyone you plan with.',
-  longDescription:
-    'Chronos is a shared calendar built from the ground up. Events can be dragged, resized, and repeated on any schedule, calendars are shared with roles and email invitations, and each country’s public holidays can be imported in one step.',
   image: {
     light: '/project-media/chronos/chronos-light.webp',
     dark: '/project-media/chronos/chronos-dark.webp'
   },
-  status: 'Completed',
-  category: 'Full-Stack',
-  duration: '1 month',
 
-  // Technical details
+  highlights: [
+    {
+      title: 'Drag and resize',
+      description: 'In the week view, drag an event to move it, or pull its edge to make it longer.'
+    },
+    {
+      title: 'Repeating events',
+      description: 'An event can repeat every few minutes, hours, days, weeks, months or years.'
+    },
+    {
+      title: 'Sharing',
+      description: 'A calendar is private, shared or public. The people in it are owners, admins or members.'
+    },
+    {
+      title: 'Invitations',
+      description: 'Invite someone to a calendar or to a single event. They get an email, and answer in the app.'
+    },
+    {
+      title: 'Public holidays',
+      description:
+        'Choose a country and a year, and its holidays appear as a calendar. There are 115 countries to choose from.'
+    },
+    {
+      title: 'Views',
+      description:
+        "Week, month and year. There's also a dashboard with what's next, a timer, the weather and charts of the month."
+    }
+  ],
+
+  technologies: ['React', 'NestJS', 'PostgreSQL', 'TypeScript', 'Prisma', 'Redis', 'AWS S3', 'Docker'],
   detailedTechnologies: [
     technologies.react,
     technologies.vite,
@@ -108,158 +76,107 @@ export const chronosProject: Project = {
     technologies.zod
   ],
 
-  developmentJourney: {
-    steps: [
-      {
-        id: 'planning',
-        title: 'Planning the calendar',
-        duration: 'Week 1',
-        technologies: ['System design', 'Database design', 'API design'],
-        decisions: [
-          {
-            decision: 'Build the calendar views in-house',
-            reasoning: 'Ready-made calendar libraries were too rigid for drag, resize, and a year view'
-          },
-          {
-            decision: 'NestJS with Prisma',
-            reasoning: 'Modules keep a growing API organised, and Prisma keeps every query type-safe'
-          }
-        ],
-        achievements: ['Designed the schema for calendars, events, recurrence, invitations, and per-calendar roles']
-      },
-      {
-        id: 'database',
-        title: 'Modelling time',
-        duration: 'Week 1',
-        technologies: ['PostgreSQL', 'Prisma', 'Redis', 'AWS S3'],
-        decisions: [
-          {
-            decision: 'Store a recurrence rule, not copies',
-            reasoning: 'One row describes the pattern, and the server expands the occurrences when events are read'
-          },
-          {
-            decision: 'Keep refresh tokens in Redis',
-            reasoning: 'Sessions expire on their own and can be revoked instantly'
-          }
-        ],
-        achievements: [
-          'Three visibility levels and owner, admin, and member roles per calendar',
-          'Avatars stored in AWS S3'
-        ]
-      },
-      {
-        id: 'backend',
-        title: 'Building the API',
-        duration: 'Weeks 1–4',
-        technologies: ['NestJS', 'Prisma', 'JWT', 'React Email', 'Pino', 'Swagger'],
-        decisions: [
-          {
-            decision: 'Import holidays from an external API',
-            reasoning: 'Nager.Date supplies each country’s public holidays, stored as their own calendar per year'
-          },
-          {
-            decision: 'Log in structured JSON with Pino',
-            reasoning: 'Every request leaves a searchable trail without slowing the API down'
-          }
-        ],
-        achievements: [
-          'Calendar and event invitations delivered as React Email messages',
-          'JWT authentication, rate limiting, and Helmet security headers',
-          'Every endpoint documented in Swagger'
-        ]
-      },
-      {
-        id: 'frontend',
-        title: 'Building the interface',
-        duration: 'Weeks 1–4',
-        technologies: ['React', 'TanStack Query', 'Zustand', 'ShadCN', 'Recharts'],
-        decisions: [
-          {
-            decision: 'Split client and server state',
-            reasoning:
-              'Zustand remembers which calendars are shown between visits, and TanStack Query caches the events behind them'
-          }
-        ],
-        achievements: [
-          'Week, month, and year views with drag-to-move and drag-to-resize',
-          'A dashboard of upcoming events with charts by category',
-          'A filterable directory of public calendars to join',
-          'Responsive layouts for phone, tablet, and desktop'
-        ]
-      },
-      {
-        id: 'deployment',
-        title: 'Launch',
-        duration: 'Week 4',
-        technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel'],
-        decisions: [
-          {
-            decision: 'Containerise the API with Docker',
-            reasoning: 'The same image runs locally and in production behind Nginx over HTTPS'
-          }
-        ],
-        achievements: ['Deployed the calendar to Vercel at chronos.mkloz.com']
-      }
-    ]
-  },
-
-  gallery: [
+  developmentJourney: [
     {
-      title: 'Authentication screen',
-      image: '/project-media/chronos/auth.webp'
+      id: 'planning',
+      title: 'The plan',
+      duration: 'Week 1',
+      technologies: ['System design', 'Database design', 'API design'],
+      decisions: [
+        {
+          decision: 'Calendar views from scratch',
+          reasoning: 'Ready-made calendars were too rigid for dragging, resizing and a year view.'
+        },
+        {
+          decision: 'NestJS and Prisma',
+          reasoning: 'Modules keep the API in order, and Prisma checks the types of every query.'
+        }
+      ],
+      achievements: ['The schema for calendars, events, repeats, invitations and roles']
     },
     {
-      title: 'Introduction screen',
-      image: '/project-media/chronos/introduction.webp'
+      id: 'database',
+      title: 'The data',
+      duration: 'Week 1',
+      technologies: ['PostgreSQL', 'Prisma', 'Redis', 'AWS S3'],
+      decisions: [
+        {
+          decision: 'Only the rule is saved',
+          reasoning:
+            'A repeating event is one row that says how often. Its dates are worked out when the calendar shows them.'
+        },
+        {
+          decision: 'Refresh tokens in Redis',
+          reasoning: 'They expire by themselves, and deleting one ends that session.'
+        }
+      ],
+      achievements: ['Invitations that are pending, accepted or declined', 'Avatars in S3']
     },
     {
-      title: 'Dashboard overview',
-      image: '/project-media/chronos/dashboard.webp'
+      id: 'backend',
+      title: 'The API',
+      duration: 'Weeks 1 to 4',
+      technologies: ['NestJS', 'Prisma', 'JWT', 'React Email', 'Pino', 'Swagger'],
+      decisions: [
+        {
+          decision: 'Holidays from Nager.Date',
+          reasoning: "It's a public API. Loading a year again replaces that year and leaves the others alone."
+        },
+        { decision: 'Logs in JSON', reasoning: 'Pino writes every request as one line that can be searched.' }
+      ],
+      achievements: [
+        'Emails written in React Email',
+        'JWT sign-in, rate limiting and Helmet headers',
+        '39 routes, documented in Swagger'
+      ]
     },
     {
-      title: '404 error page',
-      image: '/project-media/chronos/404.webp'
+      id: 'frontend',
+      title: 'The interface',
+      duration: 'Weeks 1 to 4',
+      technologies: ['React', 'TanStack Query', 'Zustand', 'shadcn/ui', 'Recharts'],
+      decisions: [
+        {
+          decision: 'Zustand and TanStack Query',
+          reasoning:
+            'Zustand remembers which calendars you had switched on. TanStack Query fetches and caches the events in them.'
+        }
+      ],
+      achievements: [
+        'The three views, and the dashboard with charts in Recharts',
+        'A list of public calendars to search and join',
+        'Layouts for phone, tablet and desktop'
+      ]
     },
     {
-      title: 'Hero section image',
-      image: '/project-media/chronos/hero.webp'
-    },
-    {
-      title: 'Month view',
-      image: '/project-media/chronos/month.webp'
-    },
-    {
-      title: 'Responsive layout preview',
-      image: '/project-media/chronos/responsive.webp'
-    },
-    {
-      title: 'Chronos dark hero',
-      image: '/project-media/chronos/chronos-dark.webp'
-    },
-    {
-      title: 'Year view',
-      image: '/project-media/chronos/year.webp'
-    },
-    {
-      title: 'Database schema diagram',
-      image: '/project-media/chronos/db-schema.webp'
-    },
-    {
-      title: 'Deployment diagram',
-      image: '/project-media/chronos/deploy-diagram.webp'
-    },
-    {
-      title: 'Use case diagram',
-      image: '/project-media/chronos/use-case-diagram.webp'
+      id: 'deployment',
+      title: 'Going live',
+      duration: 'Week 4',
+      technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel'],
+      decisions: [
+        {
+          decision: 'Docker for the API',
+          reasoning: 'PostgreSQL and Redis run in containers too, and Nginx in front handles HTTPS.'
+        }
+      ],
+      achievements: ['Live at chronos.mkloz.com, hosted on Vercel']
     }
   ],
 
-  stats: {
-    linesOfCode: '14.9k',
-    commits: '75',
-    features: '25+',
-    technologies: '31'
-  },
+  gallery: [
+    { title: 'Sign in', image: '/project-media/chronos/auth.webp' },
+    { title: 'Cover', image: '/project-media/chronos/introduction.webp' },
+    { title: 'Dashboard', image: '/project-media/chronos/dashboard.webp' },
+    { title: '404 page', image: '/project-media/chronos/404.webp' },
+    { title: 'Landing page', image: '/project-media/chronos/hero.webp' },
+    { title: 'Month view', image: '/project-media/chronos/month.webp' },
+    { title: 'On every screen', image: '/project-media/chronos/responsive.webp' },
+    { title: 'Week view', image: '/project-media/chronos/chronos-dark.webp' },
+    { title: 'Year view', image: '/project-media/chronos/year.webp' },
+    { title: 'Database schema', image: '/project-media/chronos/db-schema.webp' },
+    { title: 'Deployment diagram', image: '/project-media/chronos/deploy-diagram.webp' },
+    { title: 'Use case diagram', image: '/project-media/chronos/use-case-diagram.webp' }
+  ],
   demo: [
     {
       link: 'https://mkloz-portfolio.s3.us-east-1.amazonaws.com/chronos/chronos-desktop-demo.mp4',

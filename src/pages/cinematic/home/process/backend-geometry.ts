@@ -1,5 +1,6 @@
+import { buildView } from '@/components/space/views';
 import { schema } from '@/data/cinematic/home-schema';
-import type { Point } from '@/lib/cinematic/types';
+import type { Point, StageGeometry } from '@/lib/cinematic/types';
 
 import { WINDOW_CX, WINDOW_CY, WINDOW_HEIGHT, WINDOW_WIDTH, zoomedNodeCenter, zoomedNodeRect } from './geometry';
 
@@ -8,18 +9,40 @@ const PERSPECTIVE_DISTANCE = 2600;
 const PERSPECTIVE_STAGE_Y = 390;
 const STAGE_CENTER_X = 720;
 const PERSPECTIVE_WINDOW_Y = 240;
-export const SLAB_DEPTH = 14;
 
 const [COLUMNS, , TILE_WIDTH, TILE_HEIGHT, GRID_X, GRID_Y, GAP_X, GAP_Y] = schema.grid;
 export { TILE_HEIGHT, TILE_WIDTH };
+const slotAt = (slot: number) =>
+  [
+    GRID_X + (slot % COLUMNS) * (TILE_WIDTH + GAP_X) + TILE_WIDTH / 2,
+    GRID_Y + Math.floor(slot / COLUMNS) * (TILE_HEIGHT + GAP_Y) + TILE_HEIGHT / 2
+  ] as const;
+const nearestFirst = (tables: readonly number[], slot: number) => {
+  const [x, y] = slotAt(slot);
+  const away = new Map(
+    tables.map((index) => {
+      const [left, top] = zoomedNodeCenter(index);
+      return [index, Math.hypot(left - x, top - y)];
+    })
+  );
+  return [...tables].sort((a, b) => (away.get(a) ?? 0) - (away.get(b) ?? 0));
+};
 export const modules = schema.use.map(([name, routes, tables, slot]) => ({
   name,
   routes,
-  centerX: GRID_X + (slot % COLUMNS) * (TILE_WIDTH + GAP_X) + TILE_WIDTH / 2,
-  centerY: GRID_Y + Math.floor(slot / COLUMNS) * (TILE_HEIGHT + GAP_Y) + TILE_HEIGHT / 2,
-  tableCenters: tables.map(zoomedNodeCenter),
-  tableRects: tables.map(zoomedNodeRect)
+  centerX: slotAt(slot)[0],
+  centerY: slotAt(slot)[1],
+  /** The tables it uses, the ones under it first. */
+  tables: nearestFirst(tables, slot)
 }));
+/** Where each route of a module has its dot, from the middle of the module's tile: in rows, from the foot up. */
+const DOTS_IN_ROW = 12;
+const DOT_STEP = 10.2;
+export const routePins = (routes: number) =>
+  Array.from({ length: routes }, (_, i) => ({
+    x: 18 - TILE_WIDTH / 2 + (i % DOTS_IN_ROW) * DOT_STEP,
+    y: TILE_HEIGHT / 2 - 17 - Math.floor(i / DOTS_IN_ROW) * DOT_STEP
+  }));
 export type StackModule = (typeof modules)[number];
 export const moduleByName = Object.fromEntries(modules.map((module) => [module.name, module]));
 export const tableUsers = schema.nodes.map((_, i) =>
@@ -49,8 +72,8 @@ export interface ModuleFocus {
   readonly api?: boolean;
 }
 
-export function makeStackProjection(camera: StackCamera): ProjectStack {
-  const matrix = new DOMMatrix()
+export const stackMatrix = (camera: StackCamera) =>
+  new DOMMatrix()
     .translate(WINDOW_CX, WINDOW_CY)
     .translate(camera.x, camera.y)
     .scale(camera.scale, camera.scale, 1)
@@ -58,6 +81,18 @@ export function makeStackProjection(camera: StackCamera): ProjectStack {
     .rotateAxisAngle(0, 1, 0, camera.yaw)
     .rotateAxisAngle(0, 0, 1, camera.roll)
     .translate(-camera.targetX, -camera.targetY, -camera.targetZ);
+
+/** The same camera for the graphics card, which draws the boards and what lies on them. */
+export const stackView = (geometry: StageGeometry, matrix: DOMMatrix) =>
+  buildView(
+    geometry,
+    matrix,
+    PERSPECTIVE_DISTANCE,
+    [WINDOW_CX, PERSPECTIVE_WINDOW_Y],
+    [STAGE_CENTER_X, PERSPECTIVE_STAGE_Y]
+  );
+
+export function makeStackProjection(matrix: DOMMatrix): ProjectStack {
   const { m11, m12, m13, m21, m22, m23, m31, m32, m33, m41, m42, m43 } = matrix;
   return (x, y, z) => {
     const px = m11 * x + m21 * y + m31 * z + m41;
@@ -132,3 +167,23 @@ export function findStackHit(
   const index = tableRects.findIndex((rect) => containsQuad(quadCorners(project, ...rect, 0), point));
   return index === -1 ? null : { kind: 'table', index };
 }
+
+/** Whether any of these corners is seen under the board of the routes, of which so much is drawn, left to right. */
+export function underBoard(
+  project: ProjectStack,
+  corners: readonly (readonly [number, number])[],
+  reveal: number,
+  depth: number
+) {
+  const board = quadCorners(project, 0, 0, WINDOW_WIDTH * reveal, WINDOW_HEIGHT, depth);
+  return corners.some(([x, y]) => containsQuad(board, { x, y }));
+}
+
+/** Whether a point of the stage is somewhere on the standing block of sheets. */
+export const inBlock = (project: ReturnType<typeof makeStackProjection>, { x, y }: Point, height: number) => {
+  const corners = [0, height].flatMap((depth) =>
+    [0, WINDOW_WIDTH].flatMap((left) => [0, WINDOW_HEIGHT].map((top) => project(left, top, depth)))
+  );
+  const [across, down] = [0, 1].map((axis) => corners.map((corner) => corner[axis]));
+  return x > Math.min(...across) && x < Math.max(...across) && y > Math.min(...down) && y < Math.max(...down);
+};

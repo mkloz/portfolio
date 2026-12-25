@@ -1,7 +1,7 @@
 {
-  "name": "Mykhailo Kloz | Full-Stack Developer",
-  "short_name": "MK Portfolio",
-  "description": "Selected full-stack product work by Mykhailo Kloz.",
+  "name": "Mykhailo Kloz",
+  "short_name": "Mykhailo Kloz",
+  "description": "Projects by Mykhailo Kloz, a full-stack engineer in Manchester.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

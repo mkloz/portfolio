@@ -14,13 +14,13 @@ const SIMPLE = 0.0005;
 const STILL = 0.002;
 const MOVING: Record<string, number> = {
   'home-3000': 0.01,
-  'home-24000': 0.06,
-  'home-27000': 0.04,
+  'home-22680': 0.06,
+  'home-26880': 0.04,
   'project-3.2': 0.015,
   'project-4.5': 0.015
 };
 // The paragraph halfway through and fully lit, then the growing and open Skills card, skills and footer.
-const HOME_SCROLL = [0, 600, 1500, 3000, 6000, 9000, 12000, 16150, 21000, 22300, 23400, 24200, 24900, 28400, 31400];
+const HOME_SCROLL = [0, 600, 1500, 3000, 6000, 9000, 12600, 16750, 19480, 20780, 21880, 22680, 23380, 26880, 29880];
 const PROJECT_SCREENS = [0, 0.8, 1.7, 2.25, 3.2, 4.5];
 const SETTLE_MS = 7_000;
 const STEP_MS = 1_800;

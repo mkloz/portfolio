@@ -46,7 +46,7 @@ describe('the summary of the build names what the section draws', () => {
   });
 
   test('every pipeline gate, and how many there are', () => {
-    expect(summary).toContain(`${COUNT_WORDS[pipelineGates.length]} parallel gates`);
+    expect(summary).toContain(`${COUNT_WORDS[pipelineGates.length]} checks side by side`);
     for (const [gate] of pipelineGates) {
       expect(summary, gate).toContain(
         gate

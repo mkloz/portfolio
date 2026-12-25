@@ -22,7 +22,7 @@ const sharedProject = async (page: Page, slug: string) => {
   await expect(page.getByRole('status', { name: /^Loading portfolio/ })).toHaveCount(0, { timeout: SETTLE_MS });
   await expect(page.locator('.cin-home, .cin-pj, .project-hero-art, .project-next-cursor')).toHaveCount(0);
   await expect(page.locator('#gallery')).toBeAttached();
-  await expect(page.locator('#tech-stack .skills-rule')).toBeAttached();
+  await expect(page.locator('#tech-stack [role=tabpanel]')).toBeAttached();
   await expect(page.getByRole('link', { name: 'All projects', exact: true })).toHaveAttribute('href', '/#projects');
 };
 const rowLink = (page: Page) => page.locator('.wview').first();
@@ -31,7 +31,7 @@ test('chapter shortcuts track the visible section and move keyboard focus to it'
   await page.goto('/');
   await settle(page);
   const chapters = page.getByRole('navigation', { name: 'Portfolio chapters' });
-  await page.evaluate(() => window.scrollTo(0, 12900));
+  await page.evaluate(() => window.scrollTo(0, 13500));
   const counter = page.locator('.proc-tnum');
   await expect(counter).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
   const projects = chapters.getByRole('button', { name: 'Projects' });
@@ -56,27 +56,28 @@ test('a stationary pointer releases the project image when the reel scrolls away
   await page.keyboard.press('Enter');
   await expect(rowLink(page)).toBeFocused();
   const next = page.getByTestId('cinematic-reel-image-1');
-  await next.hover();
+  // Near its top edge: lower down, the pointer would come to rest on the strip of pictures under the paragraph.
+  await next.hover({ position: { x: 300, y: 12 } });
   const ring = page.locator('.cin-cursor-ring');
   await expect(ring).toHaveClass(/is-label/);
-  await page.evaluate(() => window.scrollTo(0, 22300));
+  await page.evaluate(() => window.scrollTo(0, 20780));
   await expect(page.locator('.cin-bridge-statement')).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
   await expect(ring).not.toHaveClass(/is-label/);
-  await expect(page.locator('.print-sheet')).toHaveCount(0);
+  await expect(next).toHaveCSS('filter', 'none');
 });
 
 test('hover lights a word without advancing the paragraph and carries the full stop', async ({ page }) => {
   await page.goto('/');
   await settle(page);
-  await page.evaluate(() => window.scrollTo(0, 22300));
+  await page.evaluate(() => window.scrollTo(0, 20780));
   const copy = page.locator('.cin-bridge-statement');
   await expect(copy).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
-  const word = copy.locator('.cin-bridge-word').filter({ hasText: 'something' });
+  const word = copy.locator('.cin-bridge-word').filter({ hasText: 'part' });
   await expect(word).toHaveCSS('opacity', '0.49');
   // The film tracks the pointer on the window. The words themselves let pointer events through.
   await word.hover({ force: true });
   await expect(word).toHaveCSS('opacity', '1');
-  const stop = page.locator('.cin-bridge-bar.across');
+  const stop = page.locator('.cin-bridge-bar');
   const top = () => stop.evaluate((node) => node.getBoundingClientRect().top);
   const initial = await top();
   await copy.locator('.cin-bridge-word').last().hover({ force: true });
@@ -85,7 +86,7 @@ test('hover lights a word without advancing the paragraph and carries the full s
   await page.mouse.move(50, 250);
   await expect.poll(top).toBe(initial);
   await expect(word).toHaveCSS('transform', 'none');
-  expect(await page.evaluate(() => window.scrollY)).toBe(22300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(20780);
 });
 
 test('direct Findafew links use the shared case study and return to the cinematic reel', async ({ page }) => {
@@ -175,10 +176,142 @@ test('the animated project page has the film’s pointer, headings and lifted pi
   await tile.scrollIntoViewIfNeeded();
   await tile.hover();
   await expect(page.locator('.cin-cursor-label')).toHaveText('View');
-  await expect(tile.locator('.is-sheet canvas')).toHaveCount(1);
+  // The glass takes the picture's shape, and comes to lie exactly on it.
+  const glass = page.locator('.cin-cursor-ring');
+  await expect
+    .poll(async () => {
+      const [over, picture] = [await glass.boundingBox(), await tile.locator('.gallery-print').boundingBox()];
+      const sides = ['x', 'y', 'width', 'height'] as const;
+      return Math.max(...sides.map((side) => Math.abs((over?.[side] ?? 0) - (picture?.[side] ?? 100))));
+    })
+    .toBeLessThan(1);
   await tile.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog')).not.toHaveCSS('cursor', 'none');
+  // A dialog lies over the page, so the pointer goes into it, and comes back out.
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.cin-cursor-ring')).toBeAttached();
+  const close = dialog.getByRole('button', { name: 'Close gallery' });
+  await close.hover();
+  await expect.poll(async () => (await glass.boundingBox())?.width ?? 1000).toBeLessThan(80);
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(glass).toBeAttached();
+});
+
+test('on a wide window what stands beside the stage answers the pointer, from its first letter', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 945 });
+  await page.goto('/');
+  await settle(page);
+  // A trial does everything but press, and fails where the pointer would land on something else.
+  const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+  await menu.getByRole('button', { name: 'Simple view' }).click({ trial: true });
+  await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
+  const footer = page.getByRole('contentinfo');
+  await expect(footer).toHaveCSS('pointer-events', 'auto', { timeout: SETTLE_MS });
+  for (const name of ['GitHub', 'WhatsApp', "Let's talk"]) {
+    await footer.getByRole('link', { name }).click({ trial: true, position: { x: 4, y: 16 } });
+  }
+  const sections = footer.getByRole('navigation', { name: 'Sections' });
+  await sections.getByRole('link', { name: 'Skills' }).click({ trial: true });
+  // The list of finds takes the menu's place instead of lying over it.
+  await footer.getByRole('button', { name: 'things to find' }).click();
+  await expect(sections).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(sections).toBeVisible();
+});
+
+test('each line in the list of finds is a link to the thing, here, elsewhere in the film and on another page', async ({
+  page
+}) => {
+  await page.goto('/');
+  await settle(page);
+  const footer = page.getByRole('contentinfo');
+  const words = page.locator('.lead-words');
+  const list = async () => {
+    await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
+    await expect(footer).toHaveCSS('pointer-events', 'auto', { timeout: SETTLE_MS });
+    await footer.getByRole('button', { name: /to find$|found$/ }).click();
+  };
+  await list();
+  await footer.getByRole('link', { name: 'Press Manchester.' }).click();
+  await expect(words).toHaveText('Press it');
+  await expect(words).toHaveAttribute('data-on', 'true');
+  // The clock is one of the places it rains from.
+  await footer.getByRole('button', { name: /^Manchester \d\d:\d\d/ }).click();
+  await expect(footer.getByText('Manchester, as advertised')).toHaveAttribute('aria-hidden', 'false');
+  await expect(footer.getByRole('button', { name: '1 of 11 found' })).toBeVisible();
+  await expect(words).toHaveCount(0);
+
+  // A found one still leads there.
+  await footer.getByRole('button', { name: '1 of 11 found' }).click();
+  await expect(footer.getByRole('link', { name: 'Made it rain' })).toHaveAttribute('href', '/#find-rain');
+  await footer.getByRole('link', { name: 'Throw a table out of the data.' }).click();
+  await expect(words).toHaveText('Throw it', { timeout: SETTLE_MS });
+  await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
+  await expect(page.locator('.proc-pData')).toHaveClass(/is-live/);
+
+  await list();
+  await footer.getByRole('link', { name: "Press a project's name on its page." }).click();
+  await sharedProject(page, 'findafew');
+  await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
+
+  // Back leads to where the film was, and the simple version's loader never shows.
+  await page.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(footer).toHaveCSS('pointer-events', 'auto', { timeout: SETTLE_MS });
+});
+
+test('the address of a find opens the film at it, and becomes an ordinary one again', async ({ page }) => {
+  await page.goto('/#find-build');
+  const words = page.locator('.lead-words');
+  await expect(words).toHaveText('Press it', { timeout: 2 * SETTLE_MS });
+  await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('the side menu opens for the parts of the build, which can be pressed and dragged through', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  const chapters = page.getByRole('navigation', { name: 'Portfolio chapters' });
+  const parts = page.locator('.cin-parts');
+  await expect(parts).toHaveAttribute('data-open', 'false');
+  await chapters.getByRole('button', { name: 'The build' }).click();
+  await expect(parts).toHaveAttribute('data-open', 'true', { timeout: SETTLE_MS });
+  // The names answer; over the marks beside them lies what is dragged.
+  await chapters.getByText('Interface').click();
+  await expect(chapters.getByRole('button', { name: 'Interface' })).toHaveAttribute('data-current', 'true', {
+    timeout: SETTLE_MS
+  });
+  const slider = chapters.getByRole('slider', { name: 'Build progress' });
+  await slider.press('End');
+  await expect(slider).toHaveAttribute('aria-valuenow', '100');
+  await chapters.getByRole('button', { name: 'Projects' }).click();
+  await expect(parts).toHaveAttribute('data-open', 'false', { timeout: SETTLE_MS });
+});
+
+test('in a list of links the glass goes round one word and off the next, and the others step back', async ({
+  page
+}) => {
+  await page.goto('/');
+  await settle(page);
+  const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+  const [projects, github] = [menu.getByRole('link').nth(0), menu.getByRole('link').nth(1)];
+  await projects.hover();
+  await expect(github).toHaveCSS('opacity', '0.42');
+  await expect(projects).toHaveCSS('opacity', '1');
+  const [word, next] = [await projects.boundingBox(), await github.boundingBox()];
+  const glass = page.locator('.cin-cursor-ring');
+  await expect.poll(async () => (await glass.boundingBox())?.width ?? 0).toBeGreaterThan(word?.width ?? 1000);
+  await expect
+    .poll(async () => {
+      const box = await glass.boundingBox();
+      return (box?.x ?? 0) + (box?.width ?? 0);
+    })
+    .toBeLessThan(next?.x ?? 0);
+  // However soon the pointer leaves, a word that has begun to roll over is finished.
+  await page.mouse.move(700, 600);
+  await expect(projects.locator('.roll')).not.toHaveAttribute('data-rolling');
+  await expect(github).toHaveCSS('opacity', '1');
+  await expect(glass).toBeVisible();
 });
 
 test('Back and Forward restore the cinematic reel and the shared case study', async ({ page }) => {
@@ -288,6 +421,20 @@ test.describe('a desktop that asks for reduced motion', () => {
     await expect(page.locator('html')).not.toHaveAttribute('data-version');
     await expect(page.locator('.step-title, .cin-cursor-ring')).toHaveCount(0);
   });
+});
+
+test('a browser that cannot draw the build gets the simple version', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { getContext } = HTMLCanvasElement.prototype;
+    Object.assign(HTMLCanvasElement.prototype, {
+      getContext(this: HTMLCanvasElement, ...asked: Parameters<typeof getContext>) {
+        return asked[0] === 'webgl2' ? null : getContext.apply(this, asked);
+      }
+    });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible({ timeout: SETTLE_MS });
+  await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
 });
 
 /** Whether the custom pointer is drawn, and which pointer the page asks the system for. */
@@ -423,18 +570,14 @@ test('a different player can be matched and a centred reel image opens its case 
   await picture.click();
   await expect(picture).toHaveAttribute('data-cursor', 'Open', { timeout: SETTLE_MS });
   await picture.hover();
+  // The project in the middle is in colour by itself, and a pointer brushing it leaves that alone: the ripple dies
+  // away and the plain picture is back.
   const color = picture.locator('.reel-layer-0 img.c');
-  await expect
-    .poll(() =>
-      picture.evaluate((image) => {
-        const ink = image.querySelector<HTMLElement>('.reel-layer-0 img.c')?.style.opacity;
-        return image.classList.contains('is-sheet') ? ink === '0' : ink === '1';
-      })
-    )
-    .toBe(true);
+  await expect(color).toHaveCSS('opacity', '1');
   await page.mouse.move(90, 400);
-  await expect(color).toHaveCSS('opacity', '0');
-  await expect(page.locator('.cin-cursor-label')).toHaveText('');
+  await expect(picture).toHaveCSS('filter', 'none');
+  await expect(color).toHaveCSS('opacity', '1');
+  await expect(page.locator('.cin-cursor-label')).not.toHaveClass(/is-on/);
   await picture.click();
   await expect(page).toHaveURL(/\/projects\/uevent$/);
 });
@@ -442,7 +585,7 @@ test('a different player can be matched and a centred reel image opens its case 
 test('moving from Chronos to Webster releases the previous image and cursor fill', async ({ page }) => {
   await page.goto('/');
   await settle(page);
-  await page.evaluate(() => window.scrollTo(0, 18395));
+  await page.evaluate(() => window.scrollTo(0, 17716));
   const chronos = page.getByTestId('cinematic-reel-image-3');
   const webster = page.getByTestId('cinematic-reel-image-2');
   const label = page.locator('.cin-cursor-label');
@@ -451,11 +594,13 @@ test('moving from Chronos to Webster releases the previous image and cursor fill
   await expect(label).toHaveText('Open');
   await webster.hover();
   await expect(label).toHaveText('View');
-  await expect(chronos.locator('.print-sheet')).toHaveCount(0);
-  await expect(chronos.locator('.reel-layer-0 img.c')).toHaveCSS('opacity', '0');
+  await expect(chronos).toHaveCSS('filter', 'none');
+  // Chronos stands in the middle, so it keeps its colour; Webster beside it has colour only while pointed at.
+  await expect(chronos.locator('.reel-layer-0 img.c')).toHaveCSS('opacity', '1');
   await page.mouse.move(90, 400);
-  await expect(label).toBeHidden();
-  await expect(page.locator('.cin-cursor-ring')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(page.locator('.print-sheet')).toHaveCount(0);
-  await expect(webster.locator('.reel-layer-0 img.c')).toHaveCSS('opacity', '0');
+  await expect(label).not.toHaveClass(/is-on/);
+  await expect(page.locator('.cin-cursor-pane:visible')).toHaveCount(0);
+  await expect(webster).toHaveCSS('filter', 'none');
+  // Back to what a neighbour has at rest (BESIDE_COLOR).
+  await expect(webster.locator('.reel-layer-0 img.c')).toHaveCSS('opacity', '0.7');
 });

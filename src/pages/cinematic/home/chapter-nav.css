@@ -1,7 +1,8 @@
 .cin-chapters {
   position: absolute;
   z-index: 22;
-  top: 50%;
+  /* Under the middle, so the first mark stands clear of the hero's menu at every shape of window. */
+  top: 58%;
   right: 0;
   transform: translateY(-50%);
   padding-right: clamp(6px, 0.7vw, 18px);
@@ -13,7 +14,7 @@
 .cin-chapters::before {
   content: '';
   position: absolute;
-  inset: -58px 0 -90px -250px;
+  inset: -58px 0 -124px -250px;
   pointer-events: none;
   background: linear-gradient(90deg, transparent, #060606 48%);
   mask-image: linear-gradient(transparent, black 17% 84%, transparent);
@@ -49,6 +50,13 @@
   top: 0;
   width: 5px;
   opacity: 0.28;
+}
+/* The marks beside the one pointed at come out part of the way with it. */
+.cin-chapter:is(:has(+ .cin-chapter:hover), .cin-chapter:hover + .cin-chapter)::after {
+  width: 18px;
+}
+.cin-chapter:is(:hover, .cin-chapter:hover + .cin-chapter)::before {
+  width: 12px;
 }
 .cin-chapter[aria-current]::after,
 .cin-chapter:is(:hover, :focus-visible)::after {
@@ -88,8 +96,9 @@
   height: 38px;
   padding-right: 15px;
   font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+}
+.cin-chapter-switch + .cin-chapter-switch {
+  top: calc(100% + 34px);
 }
 .cin-chapters:is(:hover, :has(:focus-visible))::before {
   opacity: 1;
@@ -105,9 +114,6 @@
 }
 .cin-chapters button:focus-visible {
   outline: 1px solid white;
-}
-.cin-home-pin:has(.cin-chapters:hover, .cin-chapters :focus-visible) .proc-ruler {
-  visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
   .cin-chapters *,

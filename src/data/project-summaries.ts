@@ -1,17 +1,23 @@
-export type ProjectCategory = 'Full-Stack' | 'Frontend' | 'Backend' | 'Mobile' | 'Desktop' | 'AI' | 'DevOps' | 'Other';
+type ProjectCategory = 'Full-stack' | 'Frontend' | 'Backend' | 'Mobile' | 'Desktop' | 'AI' | 'DevOps' | 'Other';
 
-export type TechnologyCategory = 'Frontend' | 'Backend' | 'Database' | 'DevOps' | 'Tools' | 'Full-Stack';
+type TechnologyCategory = 'Frontend' | 'Backend' | 'Database' | 'DevOps' | 'Tools' | 'Full-Stack';
 
 export interface ProjectSummary {
   title: string;
   slug: string;
+  /** What it is. */
+  tagline: string;
+  /** What it does, after the tagline. */
   description: string;
+  /** Both in a line or two, for the lists of projects. */
   cardSummary: string;
   image: { dark: string; light: string } | string;
   secondaryImage?: string;
   technologies: string[];
   github: { name: string; link: string; private?: boolean }[];
   year: number;
+  /** Shown instead of `year` when the work spans years. */
+  yearRange?: string;
   /**
    * Lines in the project's repositories, counted the same way for each: tracked
    * TypeScript, JavaScript, CSS, and Prisma source and tests, without blank or
@@ -27,9 +33,10 @@ export const projectSummaries: ProjectSummary[] = [
   {
     title: 'Findafew',
     slug: 'findafew',
-    cardSummary: 'Meet in groups of 3 to 8, matched by interests and personality.',
+    tagline: 'Small groups for things you want to do.',
+    cardSummary: 'Pick something to do, and it puts together a group of 3 to 8 people for it.',
     description:
-      'A social planning app that matches people into small groups by personality and interests, with real-time chat, AI-assisted moderation, and 3,000+ automated tests.',
+      "Say what you'd like to do and Findafew puts together a group of 3 to 8 people for it, by personality and interests. You see who is in the group before you say yes.",
     image: {
       dark: '/project-previews/findafew-dark.webp',
       light: '/project-previews/findafew-light.webp'
@@ -41,16 +48,18 @@ export const projectSummaries: ProjectSummary[] = [
       { name: 'Backend', link: 'https://github.com/mkloz/findafew-backend', private: true }
     ],
     year: 2026,
+    yearRange: '2025 to now',
     linesOfCode: '565k',
-    category: 'Full-Stack',
+    category: 'Full-stack',
     evidenceCategories: ['Full-Stack', 'Frontend', 'Backend', 'Database', 'DevOps', 'Tools']
   },
   {
     title: 'UEvent',
     slug: 'uevent',
-    cardSummary: 'Find events on a map and buy tickets directly from organisers.',
+    tagline: 'An event site that never touches the ticket money.',
+    cardSummary: 'Find events on a map and buy tickets. Organisers are paid straight into their own Stripe accounts.',
     description:
-      'An event platform where people find events on a map and buy tickets, and organisers get paid through their own Stripe accounts.',
+      'Find events on a map and buy tickets with a QR code for the door. Organisers have pages with news and promo codes, and Stripe pays them directly.',
     image: {
       dark: '/editorial/uevent-dark.webp',
       light: '/editorial/uevent-dark.webp'
@@ -63,15 +72,16 @@ export const projectSummaries: ProjectSummary[] = [
     ],
     year: 2025,
     linesOfCode: '28.7k',
-    category: 'Full-Stack',
+    category: 'Full-stack',
     evidenceCategories: ['Full-Stack', 'DevOps', 'Frontend', 'Database', 'Backend', 'Tools']
   },
   {
     title: 'Webster',
     slug: 'webster',
-    cardSummary: 'Design graphics in your browser and export them as images or PDFs.',
+    tagline: 'A design editor in a browser tab.',
+    cardSummary: 'A design editor in the browser. Draw, add text and images, and export to PNG, JPG or PDF.',
     description:
-      'A browser design editor built on Konva: draw, lay out images and text, undo anything, and export to PNG, JPG, or PDF.',
+      'Draw, write, add shapes and images, then export to PNG, JPG or PDF. The canvas is built on Konva, and designs are saved to your account.',
     image: {
       dark: '/project-previews/webster-dark.webp',
       light: '/project-previews/webster-light.webp'
@@ -84,15 +94,16 @@ export const projectSummaries: ProjectSummary[] = [
     ],
     year: 2025,
     linesOfCode: '19.4k',
-    category: 'Full-Stack',
+    category: 'Full-stack',
     evidenceCategories: ['Full-Stack', 'DevOps', 'Frontend', 'Database', 'Backend', 'Tools']
   },
   {
     title: 'Chronos',
     slug: 'chronos',
-    cardSummary: 'Share a calendar, set recurring events and drag plans to a new date.',
+    tagline: 'A shared calendar you can drag things around in.',
+    cardSummary: 'A shared calendar. Drag events around, invite people and add the public holidays of 115 countries.',
     description:
-      'A shared calendar with drag-and-drop scheduling, recurring events, role-based sharing, and public holidays imported for any country.',
+      'Drag an event to move it, set it to repeat, or invite people to it by email. The public holidays of 115 countries can be added as calendars.',
     image: {
       light: '/project-previews/chronos-light.webp',
       dark: '/project-previews/chronos-dark.webp'
@@ -105,15 +116,16 @@ export const projectSummaries: ProjectSummary[] = [
     ],
     year: 2025,
     linesOfCode: '14.9k',
-    category: 'Full-Stack',
+    category: 'Full-stack',
     evidenceCategories: ['Full-Stack', 'DevOps', 'Frontend', 'Database', 'Backend', 'Tools']
   },
   {
     title: 'Usof',
     slug: 'usof',
-    cardSummary: 'A community forum where votes on posts and comments earn you karma.',
+    tagline: 'A forum where MySQL keeps the score.',
+    cardSummary: 'A forum on plain Express, where MySQL triggers count the karma.',
     description:
-      'A community forum for posts, comments, and voting, on a hand-built Express API with database-level karma and automated backups.',
+      'People write posts, comment on them and vote, and the votes add up to karma. The API is Express and the database is MySQL.',
     image: {
       dark: '/project-previews/usof-dark.webp',
       light: '/project-previews/usof-light.webp'
@@ -126,28 +138,32 @@ export const projectSummaries: ProjectSummary[] = [
     ],
     year: 2024,
     linesOfCode: '12.9k',
-    category: 'Full-Stack',
+    category: 'Full-stack',
     evidenceCategories: ['Full-Stack', 'DevOps', 'Frontend', 'Database', 'Backend', 'Tools']
   },
   {
     title: 'Citywheels',
     slug: 'citywheels',
-    cardSummary: 'An online shop for bikes and scooters, from browsing to checkout.',
+    tagline: 'Bikes, scooters, skateboards and a cart to put them in.',
+    cardSummary: 'A shop for bikes and scooters. Nothing is deployed until the tests pass on a real MySQL database.',
     description:
-      'A vehicle web store with a Next.js storefront and a NestJS API, deployed by a pipeline that tests against a real MySQL database first.',
+      'An online shop with a Next.js storefront and a NestJS API. A push is deployed only after the tests pass on a real MySQL database.',
     image: '/project-previews/citywheels-hero.webp',
     secondaryImage: '/project-previews/citywheels-auth.webp',
     technologies: ['Next.js', 'NestJS', 'MySQL', 'GitHub Actions', 'Docker'],
     github: [
       { name: 'Frontend', link: 'https://github.com/mkloz/citywheels-frontend' },
-      { name: 'Backend API', link: 'https://github.com/mkloz/citywheels-backend' }
+      { name: 'Backend', link: 'https://github.com/mkloz/citywheels-backend' }
     ],
     year: 2023,
     linesOfCode: '18.4k',
-    category: 'Full-Stack',
+    category: 'Full-stack',
     evidenceCategories: ['Full-Stack', 'DevOps', 'Frontend', 'Database', 'Backend', 'Tools']
   }
 ];
+
+/** What a project is and does, where its page is not at hand: in search results, on paper, for machines. */
+export const aboutProject = ({ tagline, description }: ProjectSummary) => `${tagline} ${description}`;
 
 /** The picture that stands for a project, in the only theme the site has. */
 export const getProjectCover = ({ image }: ProjectSummary) => (typeof image === 'string' ? image : image.dark);

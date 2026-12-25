@@ -1,14 +1,10 @@
-import { Archive, DatabaseBackup, FileText, MessageSquare, ShieldCheck, ThumbsUp } from 'lucide-react';
-
 import { technologies } from '../technologies';
-import type { Project } from './index';
+import { type Project, summaryOf } from './project';
 
 export const usofProject: Project = {
-  // Basic info
-  title: 'Usof',
-  slug: 'usof',
-  description:
-    'A community forum for posts, comments, and voting, on a hand-built Express API with database-level karma and automated backups.',
+  ...summaryOf('usof'),
+  status: 'Completed',
+  website: 'https://usof.mkloz.com',
   image: {
     dark: '/project-media/usof/usof-dark.webp',
     light: '/project-media/usof/usof-light.webp'
@@ -16,63 +12,30 @@ export const usofProject: Project = {
 
   highlights: [
     {
-      title: 'Posts, comments, and categories',
-      description: 'Publish posts by category, discuss them in comments with emoji, and save favourites',
-      icon: MessageSquare,
-      stats: 'Community'
+      title: 'Posts and comments',
+      description: 'Write a post in a category, reply to comments, add emoji and save posts to read later.'
     },
     {
       title: 'Votes and karma',
-      description: 'Every like or dislike updates post, comment, and author ratings through MySQL triggers',
-      icon: ThumbsUp,
-      stats: 'SQL triggers'
+      description: 'A like or a dislike changes the rating of the post or comment, and of the person who wrote it.'
     },
     {
-      title: 'Content that tidies itself',
-      description: 'A scheduled job archives posts that have had no new comments for a month',
-      icon: Archive,
-      stats: 'Every 12 h'
+      title: 'Old posts',
+      description: 'A post that has had no new comments for a month is archived. A job looks for them every 12 hours.'
     },
     {
-      title: 'Automated backups',
-      description: 'The data is dumped every hour, with the schema and triggers on their own schedules',
-      icon: DatabaseBackup,
-      stats: 'Hourly'
+      title: 'Backups',
+      description: 'The data is saved every hour, the triggers every 3 hours and the schema every 6.'
     },
     {
-      title: 'Secure accounts',
-      description: 'Email verification and password reset with one-time codes, JWT sessions, and rate limiting',
-      icon: ShieldCheck,
-      stats: 'One-time codes'
+      title: 'Accounts',
+      description:
+        'One-time codes confirm an email address and reset a password. Sign-in uses JWT, and requests are rate limited.'
     },
-    {
-      title: 'Documented API',
-      description: 'An OpenAPI specification with Swagger UI covers every route',
-      icon: FileText,
-      stats: 'OpenAPI'
-    }
+    { title: 'API docs', description: 'The whole API is described in one OpenAPI file, and Swagger UI shows it.' }
   ],
 
   technologies: ['React', 'Node.js', 'Express', 'MySQL', 'TypeScript', 'Prisma', 'AWS S3', 'Docker'],
-  liveDemo: 'https://usof.mkloz.com',
-  github: [
-    { name: 'Frontend', link: 'https://github.com/mkloz/usof-frontend' },
-    { name: 'Backend', link: 'https://github.com/mkloz/usof-backend' }
-  ],
-  website: 'https://usof.mkloz.com',
-  featured: false,
-  year: 2024,
-  progress: 100,
-
-  // Detailed info
-  tagline: 'Ask, answer, and earn your reputation.',
-  longDescription:
-    'Usof is a community forum where people post by category, comment, vote, and build karma. The Express API is built without a framework, ratings stay consistent through MySQL triggers, and scheduled jobs back up the database and archive stale posts.',
-  status: 'Completed',
-  category: 'Full-Stack',
-  duration: '4 months',
-
-  // Technical details
   detailedTechnologies: [
     technologies.react,
     technologies.vite,
@@ -108,144 +71,90 @@ export const usofProject: Project = {
     technologies.axios
   ],
 
-  developmentJourney: {
-    steps: [
-      {
-        id: 'database',
-        title: 'Designing the data model',
-        duration: 'Oct 2024',
-        technologies: ['MySQL', 'Prisma', 'SQL triggers'],
-        decisions: [
-          {
-            decision: 'Keep ratings inside the database',
-            reasoning:
-              'Triggers update post, comment, and user ratings on every vote, so counts can never drift from the votes behind them'
-          },
-          {
-            decision: 'Prisma for queries, SQL for the rules',
-            reasoning: 'Code gets type-safe data access, and the consistency rules live next to the data they protect'
-          }
-        ],
-        achievements: ['Rating triggers for every insert, update, and delete of a vote']
-      },
-      {
-        id: 'backend',
-        title: 'Building the API',
-        duration: 'Oct – Nov 2024',
-        technologies: ['Node.js', 'Express', 'TypeScript', 'Zod', 'JWT', 'Swagger'],
-        decisions: [
-          {
-            decision: 'Express without a framework',
-            reasoning:
-              'Routers, controllers, services, and middleware are layered by hand, with nothing hidden in the request pipeline'
-          },
-          {
-            decision: 'Validate every request with Zod',
-            reasoning: 'Bad input is rejected at the edge with a clear error before it reaches a service'
-          }
-        ],
-        achievements: [
-          'Email verification and password reset with one-time codes and Handlebars templates',
-          'Rate limiting, Helmet headers, and request logging',
-          'File uploads streamed to AWS S3',
-          'An OpenAPI specification served with Swagger UI'
-        ]
-      },
-      {
-        id: 'frontend',
-        title: 'Building the interface',
-        duration: 'Nov 2024 – Feb 2025',
-        technologies: ['React', 'TanStack Query', 'Zustand', 'React Hook Form', 'ShadCN'],
-        decisions: [
-          {
-            decision: 'Server state in TanStack Query, UI state in Zustand',
-            reasoning:
-              'Feeds and profiles stay cached and fresh, while client-only state stays out of the request layer'
-          }
-        ],
-        achievements: [
-          'Feeds, post pages, categories, favourites, and profiles',
-          'Light and dark themes',
-          'Responsive layouts for phone, tablet, and desktop'
-        ]
-      },
-      {
-        id: 'deployment',
-        title: 'Running it',
-        duration: 'Feb 2025',
-        technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel', 'Cron jobs'],
-        decisions: [
-          {
-            decision: 'Automate backups from day one',
-            reasoning: 'Cron jobs dump the data every hour, the schema every 6 hours, and the triggers every 3 hours'
-          },
-          {
-            decision: 'Archive stale posts automatically',
-            reasoning: 'Every 12 hours, posts with no new comments for a month move to the archive'
-          }
-        ],
-        achievements: ['API in Docker behind Nginx over HTTPS', 'Frontend on Vercel at usof.mkloz.com']
-      }
-    ]
-  },
-
-  gallery: [
+  developmentJourney: [
     {
-      title: 'Main UI Overview',
-      image: '/project-media/usof/usof-light.webp'
+      id: 'database',
+      title: 'The data',
+      duration: 'Oct 2024',
+      technologies: ['MySQL', 'Prisma', 'SQL triggers'],
+      decisions: [
+        {
+          decision: 'MySQL counts the votes',
+          reasoning:
+            'Twelve triggers update the ratings each time a vote is added, changed or removed, so a number always matches its votes.'
+        },
+        {
+          decision: "Prisma, and SQL where it's needed",
+          reasoning:
+            "Prisma runs the queries. It can't describe triggers, so those are written by hand in the first migration."
+        }
+      ],
+      achievements: ['The schema, with nested comments, votes and one-time codes']
     },
     {
-      title: 'Introduction to USOF',
-      image: '/project-media/usof/introduction.webp'
+      id: 'backend',
+      title: 'The API',
+      duration: 'Oct to Nov 2024',
+      technologies: ['Node.js', 'Express', 'TypeScript', 'Zod', 'JWT', 'Swagger'],
+      decisions: [
+        {
+          decision: 'Plain Express',
+          reasoning: 'The routers, controllers, services and middleware are put together by hand.'
+        },
+        { decision: 'Zod', reasoning: 'Bad input gets a clear error before it reaches a service.' }
+      ],
+      achievements: [
+        'Emails with one-time codes, made with Handlebars',
+        'Rate limiting, Helmet headers and a request log',
+        'Image uploads to S3'
+      ]
     },
     {
-      title: 'Article View',
-      image: '/project-media/usof/article.webp'
+      id: 'frontend',
+      title: 'The interface',
+      duration: 'Nov 2024 to Feb 2025',
+      technologies: ['React', 'TanStack Query', 'Zustand', 'React Hook Form', 'shadcn/ui'],
+      decisions: [
+        {
+          decision: 'Two places for state',
+          reasoning: 'What comes from the server is in TanStack Query. What is open on the screen is in Zustand.'
+        }
+      ],
+      achievements: [
+        'Feeds that load as you scroll, posts, categories, favourites and profiles',
+        'Light and dark themes',
+        'Layouts for phone, tablet and desktop'
+      ]
     },
     {
-      title: 'Posts Feed',
-      image: '/project-media/usof/posts.webp'
-    },
-    {
-      title: 'Categories',
-      image: '/project-media/usof/categories.webp'
-    },
-    {
-      title: 'Favorites',
-      image: '/project-media/usof/favorites.webp'
-    },
-    {
-      title: 'User Profile',
-      image: '/project-media/usof/user.webp'
-    },
-    {
-      title: 'Dark Mode',
-      image: '/project-media/usof/dark-mode.webp'
-    },
-    {
-      title: 'Database Schema',
-      image: '/project-media/usof/db-schema.webp'
-    },
-    {
-      title: 'Deployment Diagram',
-      image: '/project-media/usof/deploy-diagram.webp'
-    },
-    {
-      title: 'Use Case Diagram',
-      image: '/project-media/usof/use-case-diagram.webp'
-    },
-    {
-      title: 'OpenAPI Documentation',
-      image: '/project-media/usof/open-api.webp'
+      id: 'deployment',
+      title: 'Going live',
+      duration: 'Feb 2025',
+      technologies: ['Docker', 'Nginx', 'AWS S3', 'Vercel', 'Cron jobs'],
+      decisions: [
+        {
+          decision: 'Jobs inside the API',
+          reasoning: 'Backups and archiving are cron jobs in the same process, so there is no separate worker to run.'
+        }
+      ],
+      achievements: ['The API in Docker, behind Nginx with HTTPS', 'Live at usof.mkloz.com, hosted on Vercel']
     }
   ],
 
-  stats: {
-    linesOfCode: '12.9k',
-    commits: '30+',
-    features: '20+',
-    technologies: '29'
-  },
+  gallery: [
+    { title: 'Recent posts', image: '/project-media/usof/usof-light.webp' },
+    { title: 'Cover', image: '/project-media/usof/introduction.webp' },
+    { title: 'A post', image: '/project-media/usof/article.webp' },
+    { title: 'All posts', image: '/project-media/usof/posts.webp' },
+    { title: 'Categories', image: '/project-media/usof/categories.webp' },
+    { title: 'Favourites', image: '/project-media/usof/favorites.webp' },
+    { title: 'Profile', image: '/project-media/usof/user.webp' },
+    { title: 'Dark theme', image: '/project-media/usof/dark-mode.webp' },
+    { title: 'Database schema', image: '/project-media/usof/db-schema.webp' },
+    { title: 'Deployment diagram', image: '/project-media/usof/deploy-diagram.webp' },
+    { title: 'Use case diagram', image: '/project-media/usof/use-case-diagram.webp' },
+    { title: 'API docs', image: '/project-media/usof/open-api.webp' }
+  ],
   demo: [
     {
       link: 'https://mkloz-portfolio.s3.us-east-1.amazonaws.com/usof/usof-desktop.mp4',

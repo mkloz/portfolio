@@ -6,11 +6,12 @@ import type { CinematicImageAsset } from '@/assets/cinematic/images';
 import { createSheetRenderer, flightCloth, type Sheet, type SheetRenderer } from '@/components/motion/sheet-gl';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { clamp, easeInOutCubic, easeInOutExpo, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
+import { cn } from '@/lib/utils';
 
 import type { LoaderDestination } from './destination';
 import { loaderRowPicture } from './destination';
 
-export interface LoaderFrame {
+interface LoaderFrame {
   readonly now: number;
   /** Wall-clock origin on the scheduler clock. Defaults to the first paint. */
   readonly startedAt?: number;
@@ -51,6 +52,8 @@ const BEFORE_FLIGHT_MS = 1800;
 const FLIGHT_MS = 1500;
 const FLIGHT_STAGGER_MS = 60;
 const LEAVE_FADE_MS = 300;
+/** How far the colours of a card come apart on the move, as a share of it. */
+const APART = 0.06;
 const CARD_WIDTH = 96;
 const CARD_HEIGHT = 118;
 const CARD_SPACING = 150;
@@ -358,6 +361,10 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
               media,
               opacity,
               tone: card.outer.classList.contains('cin-loader-color') ? 1 : 0,
+              // The light of the pictures beside it comes apart as they slide out and as they fly.
+              apart: n
+                ? [APART * (side * curve + cloth.flow[0] * cloth.bend), APART * cloth.flow[1] * cloth.bend]
+                : undefined,
               back: cardCut ? [0, 0, 0, 0] : [17 / 255, 17 / 255, 17 / 255, 1],
               open: opening,
               openDown: n === 0,
@@ -422,7 +429,7 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
       <div className="cin-loader-cover" />
       <div className="cin-loader-line" />
       {ROW_INDICES.map((n) => (
-        <div className="cin-loader-card" style={{ zIndex: 50 - Math.abs(n) }} key={n}>
+        <div className={cn('cin-loader-card', n && 'cin-loader-color')} style={{ zIndex: 50 - Math.abs(n) }} key={n}>
           <div className="cin-loader-clip">
             <img alt="" src={n ? loaderRowPicture(n).src : undefined} />
           </div>

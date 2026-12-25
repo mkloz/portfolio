@@ -26,10 +26,26 @@
   height: 900px;
   perspective: 1000px;
   perspective-origin: 720px 450px;
+  /* The picture's box, and its growth into the room of a wide window: the same as fitReel in geometry.ts. */
+  --reel-grow: calc(1 + 1.25 * (var(--grow) - 1));
+  --reel-width: calc(560px * var(--reel-grow));
+  --reel-height: calc(330px * var(--reel-grow));
+}
+.reel-wave {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+[data-experience='cinematic'] .cin-process .proc-scene.is-bent {
+  clip-path: none !important;
 }
 [data-experience='cinematic'] .cin-reel .reel-band {
   left: calc(40px - var(--bleed));
+  /* Its lines run between the pictures. */
+  top: calc(450px - var(--reel-height) / 2 - 9px * var(--reel-grow));
   width: calc(1360px + 2 * var(--bleed));
+  height: calc(var(--reel-height) + 18px * var(--reel-grow));
   border-top: 1px solid rgba(255, 255, 255, 0.15);
   border-bottom: 1px solid rgba(255, 255, 255, 0.15);
   pointer-events: none;
@@ -37,6 +53,8 @@
 [data-experience='cinematic'] .cin-reel .reel-label {
   left: calc(40px - var(--bleed));
   top: 56px;
+  /* A picture turning past the corner goes behind the heading. */
+  z-index: 40;
   width: 300px;
   height: 804px;
 }
@@ -60,7 +78,6 @@
   top: 414px;
   width: 90px;
   height: 72px;
-  overflow: hidden;
   display: flex;
 }
 [data-experience='cinematic'] .cin-reel .reel-index b {
@@ -69,11 +86,15 @@
   height: 72px;
   font: 400 72px/72px var(--reel-disp);
 }
+/* The figures stand on one spot, and the drum they are printed on turns them past it. */
 [data-experience='cinematic'] .cin-reel .reel-index div {
   position: relative;
+  display: grid;
+  height: 72px;
 }
 [data-experience='cinematic'] .cin-reel .reel-index div span {
   position: relative;
+  grid-area: 1 / 1;
   display: block;
   height: 72px;
   font: 400 72px/72px var(--reel-disp);
@@ -86,6 +107,10 @@
   color: #989898;
 }
 [data-experience='cinematic'] .cin-reel .wimg {
+  left: calc(720px + var(--shift) - var(--reel-width) / 2);
+  top: calc(450px - var(--reel-height) / 2);
+  width: var(--reel-width);
+  height: var(--reel-height);
   overflow: hidden;
   background: #111;
 }
@@ -96,18 +121,6 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 0;
-}
-[data-experience='cinematic'] .cin-reel .wimg img.c,
-[data-experience='cinematic'] .cin-reel .card img.c {
-  filter: contrast(1.08) saturate(0.64) brightness(0.94) sepia(0.1);
-}
-[data-experience='cinematic'] .cin-reel .vig {
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-  background: radial-gradient(ellipse 75% 80% at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.42));
-  pointer-events: none;
 }
 [data-experience='cinematic'] .cin-reel .wt {
   left: calc(1050px + 0.4 * var(--bleed));
@@ -182,43 +195,10 @@
 [data-experience='cinematic'] .cin-reel .wview:focus-visible svg {
   transform: translateX(4px);
 }
-/* The first project opens into a page of its own, beyond the build just shown: its link is a pill that, once
-   it appears, pulses twice. */
-[data-experience='cinematic'] .cin-reel .wview-featured {
-  padding: 0 16px;
-}
-[data-experience='cinematic'] .cin-reel .wview-featured::before {
-  content: '';
-  position: absolute;
-  inset: 5px 0;
-  border: 1px solid rgb(255 255 255 / 45%);
-  border-radius: 999px;
-  pointer-events: none;
-  transition:
-    border-color 0.35s,
-    background-color 0.35s;
-}
-[data-experience='cinematic'] .cin-reel .wview-featured:hover::before,
-[data-experience='cinematic'] .cin-reel .wview-featured:focus-visible::before,
-[data-experience='cinematic'] .cin-reel .wt.chov .wview-featured::before {
-  border-color: #fff;
-  background-color: rgb(255 255 255 / 6%);
-}
-[data-experience='cinematic'] .cin-reel .wview-featured.is-inviting::before {
-  animation: reel-invite 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s 2;
-}
-[data-experience='cinematic'] .cin-reel .wview-featured.is-inviting svg {
-  animation: reel-nudge 1.6s cubic-bezier(0.65, 0, 0.35, 1) 0.25s 2;
-}
-@keyframes reel-invite {
-  0% {
-    border-color: #fff;
-    box-shadow: 0 0 0 0 rgb(255 255 255 / 40%);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 10px rgb(255 255 255 / 0%);
-  }
+/* The first project opens into a page of its own, beyond the build just shown: its arrow leans that way once, as the
+   link appears. */
+[data-experience='cinematic'] .cin-reel .wview.is-inviting svg {
+  animation: reel-nudge 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.25s;
 }
 @keyframes reel-nudge {
   0%,
@@ -242,14 +222,13 @@
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: transparent;
+  border: 0;
+  background: rgba(255, 255, 255, 0.09);
   color: #fff;
   cursor: pointer;
   text-decoration: none;
   transition:
     background 0.25s,
-    border-color 0.25s,
     color 0.25s;
 }
 [data-experience='cinematic'] .cin-reel .wib::after {
@@ -264,19 +243,17 @@
 [data-experience='cinematic'] .cin-reel .wib:focus-visible,
 [data-experience='cinematic'] .cin-reel .wib[aria-expanded='true'] {
   background: #fff;
-  border-color: #fff;
   color: #000;
 }
 [data-experience='cinematic'] .cin-reel .wib[aria-disabled='true'] {
   cursor: default;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
 }
 [data-experience='cinematic'] .cin-reel .wib[aria-disabled='true'] svg {
   opacity: 0.35;
 }
 [data-experience='cinematic'] .cin-reel .wib[aria-disabled='true']:hover {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
   color: #fff;
 }
 [data-experience='cinematic'] .cin-reel .wtip {
@@ -347,10 +324,6 @@
 [data-experience='cinematic'] .cin-reel .wmenu a:focus-visible {
   background: #222;
 }
-/* Under a mouse the picture is drawn as cloth on a canvas over its layers, which step aside while it shows. */
-[data-experience='cinematic'] .cin-reel .wimg.is-sheet .reel-layer {
-  visibility: hidden;
-}
 [data-experience='cinematic'] .cin-reel .wt b {
   cursor: pointer;
 }
@@ -358,10 +331,14 @@
 [data-experience='cinematic'] .cin-reel .wimg {
   cursor: pointer;
 }
-/* Pointing anywhere on the first project's text rolls its link, as pointing at the link does. */
-[data-experience='cinematic'] .cin-reel .wt.chov .wview .roll[data-roll-hover] .roll-ch {
-  transform: translateY(calc(-1 * (1lh + 0.3em)));
+/* A neighbour's name comes up under the pointer: a click turns the reel to it. */
+[data-experience='cinematic'] .cin-reel .wt b {
+  transition: filter 0.25s;
 }
+[data-experience='cinematic'] .cin-reel .wt:hover b {
+  filter: brightness(1.8);
+}
+/* Pointing anywhere on the first project's text is pointing at its link. */
 [data-experience='cinematic'] .cin-reel .wt.chov .wview svg {
   transform: translateX(4px);
 }

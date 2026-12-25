@@ -1,0 +1,61 @@
+/* The dark behind a page and what stands in it (host.ts). */
+.space-back,
+.space-front {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.space-back > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* A few flakes of the dust are nearer than the page itself, too near to be sharp. Grey, they are seen on the dark and on
+   the white. */
+.space-front {
+  z-index: 19;
+}
+
+.space-front > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(138 138 138 / 0.5), rgb(138 138 138 / 0.34) 40%, transparent);
+  /* Until it has a place. */
+  transform: scale(0);
+  will-change: transform;
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .space-front {
+    display: none;
+  }
+}
+
+@media print {
+  .space-back,
+  .space-front {
+    display: none;
+  }
+}
+
+/* Behind a page that scrolls it stands still, under everything the page has. */
+.page-space {
+  display: contents;
+}
+
+.page-space > .space-back {
+  position: fixed;
+  z-index: -1;
+}
+
+.page-space > .space-front {
+  position: fixed;
+  z-index: 60;
+}

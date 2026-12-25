@@ -73,14 +73,14 @@ describe('restoring the home scroll', () => {
   const skills = Math.round(homeSceneToScroll(15.3) * HOME_SCROLL_UNIT);
 
   it('keeps every place outside the bridge from the projects to the skills', () => {
-    for (const y of [0, 2400, 13400, 19000, lastProject, 26160, 29360, 33660]) expect(restingHomeScroll(y)).toBe(y);
+    for (const y of [0, 2400, 14000, 18000, lastProject, 24640, 27840, 32140]) expect(restingHomeScroll(y)).toBe(y);
   });
 
-  it('moves a place inside the bridge to the section on the nearer side of the title card', () => {
+  it('moves a place inside the bridge to the section on the nearer side of the full stop’s way', () => {
     expect(restingHomeScroll(scrollAt(HOME_TIMELINE.dropFall[0]))).toBe(lastProject);
     expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeStrip[0] + 0.2))).toBe(lastProject);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeGrow[0]))).toBe(skills);
-    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeClose[1] - 0.01))).toBe(skills);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeWord[0]))).toBe(skills);
+    expect(restingHomeScroll(scrollAt(HOME_TIMELINE.bridgeWord[1]))).toBe(skills);
   });
 
   it('moves a place where the footer portrait turns into the photo to where it has', () => {

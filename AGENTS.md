@@ -5,10 +5,13 @@ Read the narrow rule or skill named below only when it applies to the task.
 
 ## Product and stack
 
-This is Michael Kloz's personal portfolio: a React 18 + TypeScript + Vite site
+This is Mykhailo Kloz's personal portfolio: a React 19 + TypeScript + Vite site
 deployed to Cloudflare Pages through GitHub Actions. It uses React Router,
-Tailwind CSS v4, Radix/shadcn-style primitives, Zustand, and static TypeScript
-data for portfolio content.
+Tailwind CSS v4 and static TypeScript data for portfolio content. The home page
+has two versions: a film for desktops with a mouse (`src/pages/cinematic/`) and
+a plain page for everyone else (`src/pages/home/`). `README.md` maps the code,
+and `docs/redesign/DECISIONS.md` says why it is the way it is: read its newest
+entries before a visual change, and add one after it.
 
 ## Working agreement
 
@@ -29,12 +32,16 @@ data for portfolio content.
 ## Architecture boundaries
 
 - `src/pages/` owns route-level composition and page-specific sections.
-- `src/components/ui/` owns reusable UI primitives; `src/components/common/`
-  owns reusable portfolio components.
+- `src/components/common/` owns what the simple version and the project pages
+  share, `src/components/motion/` what the animated version adds to them,
+  `src/components/space/` the dark behind the pages and what floats in it, and
+  `src/components/secrets/` the things to find.
+- `src/lib/cinematic/` owns the film's timeline, scheduler, springs and the
+  taking of things by hand (`grab.ts`). Reuse them before writing another.
 - `src/data/` owns static portfolio content and project records. Keep display
   components separate from content where the existing structure supports it.
-- `src/services/` provides access to portfolio data; avoid duplicating the same
-  filtering or lookup logic in multiple components.
+- Look projects up through the helpers beside the data (`project-summaries.ts`,
+  `technologies.ts`); do not repeat a lookup in a component.
 - `src/hooks/` contains reusable stateful behavior. Keep one-off view state near
   the component that owns it.
 - Use the `@/` alias for imports from `src/`. Follow nearby naming and file
@@ -48,7 +55,7 @@ review. In particular:
 - Build mobile-first and verify a representative mobile and desktop width.
 - Preserve the established visual system unless the user requests a new
   direction. Reuse tokens and shared primitives before adding one-off variants.
-- Keep the visitor's path clear: understand Michael, assess the work, open a
+- Keep the visitor's path clear: understand Mykhailo, assess the work, open a
   project, and make contact.
 - Prefer specific, evidence-backed copy over generic superlatives. Avoid
   repeating the same claim in headings, badges, stats, and body copy.

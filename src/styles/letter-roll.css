@@ -21,16 +21,35 @@
   font-kerning: none;
   font-variant-ligatures: none;
 }
-/* The hover roll: each letter steps up out of its line and the copy below takes its place, one after another. */
-:root .roll[data-roll-hover] .roll-ch {
+/* The roll (roll-hover.ts): each letter steps up out of its line and the copy below takes its place, from the letter that
+   was touched outward. */
+:root .roll[data-rolling] .roll-ch {
   text-shadow: 0 calc(1lh + 0.3em) 0 currentColor;
-  transition: transform 0.55s cubic-bezier(0.76, 0, 0.24, 1) calc(var(--i, 0) * 16ms);
+  animation: letter-roll 0.5s cubic-bezier(0.76, 0, 0.24, 1)
+    calc(max(var(--i) - var(--from), var(--from) - var(--i)) * 18ms) both;
 }
-:root :is(a, button):is(:hover, :focus-visible) .roll[data-roll-hover] .roll-ch {
-  transform: translateY(calc(-1 * calc(1lh + 0.3em)));
+@keyframes letter-roll {
+  to {
+    transform: translateY(calc(-1 * calc(1lh + 0.3em)));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root .roll[data-roll-hover] .roll-ch {
-    transition: none;
+  :root .roll[data-rolling] .roll-ch {
+    text-shadow: none;
+    animation: none;
+  }
+}
+
+/* In a list of links the others step back from the one pointed at. They come forward again a moment late, so that
+   crossing from one to the next does not flicker. */
+[data-links] :is(a, button) {
+  transition:
+    opacity 0.32s 0.09s,
+    color 0.3s;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-links]:has(:is(a, button):hover) :is(a, button):not(:hover) {
+    opacity: 0.42;
+    transition-delay: 0s;
   }
 }
