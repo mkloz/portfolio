@@ -65,7 +65,8 @@ export function paintMap(
 ) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [wide, high];
-  const context = canvas.getContext('2d');
+  // It is read back at once. On the graphics card that would hold up the page until all the card had to do was done.
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) return '';
   const to = { x: 0, y: 0 };
   const picture = context.createImageData(wide, high);

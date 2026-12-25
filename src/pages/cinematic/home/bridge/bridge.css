@@ -62,6 +62,20 @@
   background: #050505;
   will-change: opacity;
 }
+/* A picture comes up once it is there, and its dots once they are printed (films.ts). Mostly that is long before they
+   are seen; where it is not, there is never an empty frame. */
+[data-experience='cinematic']
+  :is(.cin-bridge-picture:not([data-has]) img, .cin-bridge-picture:not([data-has='dots']) canvas) {
+  display: none;
+}
+[data-experience='cinematic'] :is(.cin-bridge-picture[data-has], .cin-bridge-picture[data-has='dots'] canvas) {
+  animation: cin-bridge-comes-up 0.45s ease-out;
+}
+@keyframes cin-bridge-comes-up {
+  from {
+    opacity: 0;
+  }
+}
 [data-experience='cinematic'] .cin-bridge-clear {
   position: absolute;
   inset: 0;

@@ -3,12 +3,15 @@ import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { FrameTiming, Point } from '@/lib/cinematic/types';
 
 import { ATLAS_FONT_SIZE, ATLAS_HEIGHT, type GlyphAtlas, RIBBON_FONT_SIZE } from './glyph-atlas';
+import type { Ink } from './ink-gl';
 import { PORTRAIT_LANDING, PORTRAIT_LINE, type PortraitLetters, portraitPhoto } from './portrait-letters';
 import type { CanvasFit } from './ribbon-art';
 import { pathSample, type Ribbon, samplePath } from './ribbon-paths';
 
 const CACHE_MARGIN = 30;
 const REVEAL_FEATHER = 110;
+/** The first letter lands then. */
+export const FIRST_LANDS = K.gather[0] + PORTRAIT_LANDING;
 /** Every letter has landed by then; from there the portrait is drawn from a cache. */
 export const GATHER_COMPLETE = K.gather[0] + 0.31 + PORTRAIT_LANDING;
 const PHOTO_CENTER_X = 720;
@@ -38,35 +41,24 @@ export interface PortraitReveal {
   locked: boolean;
 }
 
-/** A canvas over a part of the screen's own, in whole device pixels, so that what is drawn on it goes back one to one
- * and as sharp as if it were drawn there. */
-interface Raster {
+/** The part of the window that the portrait takes, in whole device pixels: the canvases that hold it are no larger. */
+export interface Raster {
   readonly left: number;
   readonly top: number;
 }
-const rasterOf = (fit: CanvasFit): Raster => ({
+export const rasterOf = (fit: CanvasFit): Raster => ({
   left: Math.floor(rasterBounds.x * fit.scale + fit.x),
   top: Math.floor(rasterBounds.y * fit.scale + fit.y)
 });
+export const rasterSize = (fit: CanvasFit) =>
+  [Math.ceil(rasterBounds.width * fit.scale) + 2, Math.ceil(rasterBounds.height * fit.scale) + 2] as const;
 function rasterCanvas(fit: CanvasFit) {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(rasterBounds.width * fit.scale) + 2;
-  canvas.height = Math.ceil(rasterBounds.height * fit.scale) + 2;
+  [canvas.width, canvas.height] = rasterSize(fit);
   return canvas;
 }
-const toStage = (context: CanvasRenderingContext2D, fit: CanvasFit, { left, top }: Raster = { left: 0, top: 0 }) =>
+const toStage = (context: CanvasRenderingContext2D, fit: CanvasFit, { left, top }: Raster) =>
   context.setTransform(fit.scale, 0, 0, fit.scale, fit.x - left, fit.y - top);
-/** Puts a raster back in its place, on a context in stage units. */
-function drawRaster(
-  context: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement,
-  { left, top }: Raster,
-  fit: CanvasFit
-) {
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.drawImage(canvas, left, top);
-  toStage(context, fit);
-}
 
 export interface PortraitCache extends Raster {
   readonly letters: HTMLCanvasElement;
@@ -371,14 +363,14 @@ function paintLandedPortrait(
   context.globalAlpha = 1;
   const { photo, letters, letterMask } = cache;
   if (formed <= 0 || !photo) {
-    drawRaster(context, letters, cache, fit);
+    context.drawImage(letters, 0, 0);
     return;
   }
-  drawRaster(context, photo, cache, fit);
+  context.drawImage(photo, 0, 0);
   const forming = formed < 1;
   const share = forming ? formed : reveal.amount;
   if (share > 0 && maskLetters(cache, fit, forming ? FACE : reveal, share, forming))
-    drawRaster(context, letterMask, cache, fit);
+    context.drawImage(letterMask, 0, 0);
 }
 
 /**
@@ -394,27 +386,34 @@ export function rehearsePortrait(cache: PortraitCache, gathered: GatherCache | n
   gathered.context.clearRect(0, 0, gathered.canvas.width, gathered.canvas.height);
 }
 
+/** What of the portrait has landed, on a canvas of its size. */
 export function paintPortrait(
   context: CanvasRenderingContext2D,
-  atlas: GlyphAtlas,
   fit: CanvasFit,
   portrait: PortraitLetters,
-  ribbons: readonly Ribbon[],
   t: number,
   cache: PortraitCache | null,
   reveal: PortraitReveal,
   gathered: GatherCache | null
 ) {
-  if (t <= K.gather[0]) return;
-  if (t >= GATHER_COMPLETE && cache) {
-    paintLandedPortrait(context, cache, fit, reveal, photoFormed(t));
-    return;
-  }
-  const first = gathered && cache ? gatherTo(gathered, cache.letters, portrait, t, fit) : 0;
-  if (gathered && first > 0) drawRaster(context, gathered.canvas, gathered, fit);
+  if (!cache || t <= FIRST_LANDS) return;
+  if (t >= GATHER_COMPLETE) paintLandedPortrait(context, cache, fit, reveal, photoFormed(t));
+  else if (gathered && gatherTo(gathered, cache.letters, portrait, t, fit) > 0)
+    context.drawImage(gathered.canvas, 0, 0);
+}
+
+/** The letters on their way from the ribbons into the portrait; without what holds the landed ones, those too. */
+export function paintFlight(
+  ink: Ink,
+  atlas: GlyphAtlas,
+  portrait: PortraitLetters,
+  ribbons: readonly Ribbon[],
+  t: number,
+  landed: boolean
+) {
+  if (t <= K.gather[0] || (t >= GATHER_COMPLETE && landed)) return;
   const sample = pathSample();
-  let turned = false;
-  for (let k = first; k < portrait.count; k++) {
+  for (let k = landed ? landedBy(portrait, t) : 0; k < portrait.count; k++) {
     const i = portrait.order[k];
     const start = K.gather[0] + portrait.delay[i];
     const travel = segmentProgress(t, start, start + PORTRAIT_LANDING);
@@ -446,43 +445,6 @@ export function paintPortrait(
 
     // A letter only just setting off is too faint to see.
     if (alpha < 0.004) continue;
-    const scale = size / ATLAS_FONT_SIZE;
-    context.globalAlpha = alpha;
-    if (angle) {
-      // Each turned letter sets its own transform; the stage's comes back once, when a letter or the end needs it.
-      const cosine = Math.cos(angle) * scale * fit.scale;
-      const sine = Math.sin(angle) * scale * fit.scale;
-      context.setTransform(cosine, sine, -sine, cosine, x * fit.scale + fit.x, y * fit.scale + fit.y);
-      turned = true;
-      context.drawImage(
-        atlas.white,
-        glyph.x,
-        0,
-        glyph.width,
-        ATLAS_HEIGHT,
-        -glyph.width / 2,
-        -ATLAS_HEIGHT / 2,
-        glyph.width,
-        ATLAS_HEIGHT
-      );
-    } else {
-      if (turned) toStage(context, fit);
-      turned = false;
-      const width = glyph.width * scale;
-      const height = ATLAS_HEIGHT * scale;
-      context.drawImage(
-        atlas.white,
-        glyph.x,
-        0,
-        glyph.width,
-        ATLAS_HEIGHT,
-        x - width / 2,
-        y - height / 2,
-        width,
-        height
-      );
-    }
+    ink.letter(x, y, angle, size / ATLAS_FONT_SIZE, glyph.x, glyph.width, 1, alpha);
   }
-  if (turned) toStage(context, fit);
-  context.globalAlpha = 1;
 }

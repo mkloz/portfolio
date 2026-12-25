@@ -5,9 +5,6 @@
  * farther or the faster it is, the more they come apart, as white light does in a prism. The part of a card that is
  * turned away comes apart more. The one pointed at has a sheet of clear glass on it, which spreads from where it was
  * touched. It is drawn on the card itself, so it turns and drifts with it.
- *
- * One context serves both sides of the name: the cards before it are drawn first and copied to a plain canvas that
- * lies over the letters, and then the cards behind it are drawn on the canvas that lies under them.
  */
 
 import { createProgram } from '@/lib/cinematic/gl';
@@ -85,6 +82,11 @@ void main() {
   float soft = max(blur * 1.5, stride * 0.7);
   float level = log2(max(1.0, max(uPixel, max(blur * 0.8, stride * 0.9)) / uTexel));
   float edge = max(uPixel * 0.75, soft);
+  // The room round the card is as wide as its light may be drawn out anywhere. Most of it stays empty.
+  if (length(max(abs(vAt) - uHalf, 0.0)) > length(smear) * 0.5 + blur + abs(uWave.x) + edge) {
+    outColor = vec4(0.0);
+    return;
+  }
   vec3 light = vec3(0.0);
   vec3 cover = vec3(0.0);
   vec3 whole = vec3(0.0);
@@ -116,10 +118,12 @@ void main() {
   outColor = vec4(shown + (cover - shown) * lit * glass, max(cover.r, max(cover.g, cover.b))) * uShown;
 }`;
 
-interface CardsView {
+export interface CardsView {
   /** The canvas in pixels, and where the stage lies on it. */
   readonly width: number;
   readonly height: number;
+  /** Its pixels to a CSS one. */
+  readonly ratio: number;
   readonly scale: number;
   readonly offsetX: number;
   readonly offsetY: number;
@@ -149,15 +153,13 @@ export interface DrawnCard {
 }
 
 export interface CardsRenderer {
-  /** Under the letters, and over them. */
-  readonly behind: HTMLCanvasElement;
-  readonly before: HTMLCanvasElement;
+  readonly canvas: HTMLCanvasElement;
   /** Whether the shaders are ready; asking does not make the browser wait for them. */
   ready(): boolean;
   has(picture: string): boolean;
   setPicture(name: string, picture: ImageBitmap): void;
   /** Cards from the far one to the near one. */
-  draw(view: CardsView, behind: readonly DrawnCard[], before: readonly DrawnCard[]): void;
+  draw(view: CardsView, cards: readonly DrawnCard[]): void;
   dispose(): void;
 }
 
@@ -169,13 +171,33 @@ const WAVES = 0.62;
 /** Hardly drawn out or soft at all, a card needs its light from one point only: the colours all fall there. */
 const WHOLE = 0.5;
 
-/** A renderer on canvases of its own, or null where WebGL 2 is not available. */
+/** How a card is drawn out on its own plane, seen at this many pixels to a unit, and the room it needs round it. */
+function drawnOut({ place, smear, wave }: DrawnCard, scale: number) {
+  const near = nearness(place.z);
+  const { across, down } = place;
+  // The line its light is gathered along, from the stage into the card's own plane.
+  const turned = across[0] * down[1] - across[1] * down[0];
+  const side = (Math.abs(turned) < 0.2 ? 0.2 : Math.abs(turned)) * (turned < 0 ? -1 : 1) * near;
+  const smearX = (smear.x * down[1] - smear.y * down[0]) / side;
+  const smearY = (smear.y * across[0] - smear.x * across[1]) / side;
+  const pixel = 1 / (scale * near);
+  const blur = place.blur / near;
+  const push = (wave?.push ?? 0) / near;
+  const room = (Math.hypot(smearX, smearY) / 2 + blur * 2.6) * MOST_APART + pixel * 2 + Math.abs(push);
+  return { near, smearX, smearY, pixel, blur, push, room };
+}
+
+/** How far from its middle a card may reach, in stage units. */
+export function reachOf(card: DrawnCard, scale: number) {
+  const { room, near } = drawnOut(card, scale);
+  return (Math.hypot(card.place.width, card.place.height) / 2 + room * near) * 1.3;
+}
+
+/** A renderer on a canvas of its own, or null where WebGL 2 is not available. */
 export function createCards(onLost: () => void): CardsRenderer | null {
-  const behindCanvas = document.createElement('canvas');
-  const beforeCanvas = document.createElement('canvas');
-  const context = behindCanvas.getContext('webgl2', { antialias: false, depth: false });
-  const over = beforeCanvas.getContext('2d');
-  if (!context || !over) return null;
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('webgl2', { antialias: false, depth: false });
+  if (!context) return null;
   const gl = context;
   const sharper = gl.getExtension('EXT_texture_filter_anisotropic');
 
@@ -184,32 +206,20 @@ export function createCards(onLost: () => void): CardsRenderer | null {
   const pictures = new Map<string, { texture: WebGLTexture; width: number; ratio: number }>();
   const corners = gl.createVertexArray();
   let broken = false;
-  /** What is on the canvas over the letters, to be wiped. */
-  let copied: readonly [number, number, number, number] | null = null;
 
   const lost = (event: Event) => {
     event.preventDefault();
     broken = true;
     onLost();
   };
-  behindCanvas.addEventListener('webglcontextlost', lost);
+  canvas.addEventListener('webglcontextlost', lost);
 
-  /** Draws one card; returns how far from its middle it may reach, in stage units. */
-  const drawCard = (view: CardsView, { picture: name, place, ...card }: DrawnCard) => {
-    const { smear, colour, light, touch, glass, corner = CORNER, wave, prism = PRISM, focus = 0.5 } = card;
-    const picture = pictures.get(name);
-    if (!picture) return 0;
-    const near = nearness(place.z);
+  const drawCard = (view: CardsView, card: DrawnCard) => {
+    const { place, smear, colour, light, touch, glass, corner = CORNER, wave, prism = PRISM, focus = 0.5 } = card;
+    const picture = pictures.get(card.picture);
+    if (!picture) return;
+    const { near, smearX, smearY, pixel, blur, push, room } = drawnOut(card, view.scale);
     const { across, down } = place;
-    // The line its light is gathered along, from the stage into the card's own plane.
-    const turned = across[0] * down[1] - across[1] * down[0];
-    const side = (Math.abs(turned) < 0.2 ? 0.2 : Math.abs(turned)) * (turned < 0 ? -1 : 1) * near;
-    const smearX = (smear.x * down[1] - smear.y * down[0]) / side;
-    const smearY = (smear.y * across[0] - smear.x * across[1]) / side;
-    const pixel = 1 / (view.scale * near);
-    const blur = place.blur / near;
-    const push = (wave?.push ?? 0) / near;
-    const room = (Math.hypot(smearX, smearY) / 2 + blur * 2.6) * MOST_APART + pixel * 2 + Math.abs(push);
     const width = place.width / near;
     const height = place.height / near;
     const fit = height / width / picture.ratio;
@@ -240,12 +250,10 @@ export function createCards(onLost: () => void): CardsRenderer | null {
     const reach = Math.hypot(width / 2 + Math.abs(touchX), height / 2 + Math.abs(touchY));
     gl.uniform3f(at('uGlass'), touchX, touchY, (glass * reach) / 0.6);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    return (Math.hypot(place.width, place.height) / 2 + room * near) * 1.3;
   };
 
   return {
-    behind: behindCanvas,
-    before: beforeCanvas,
+    canvas,
     ready() {
       if (broken) return false;
       try {
@@ -268,14 +276,13 @@ export function createCards(onLost: () => void): CardsRenderer | null {
       if (sharper) gl.texParameterf(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       pictures.set(name, { texture, width: picture.width, ratio: picture.height / picture.width });
     },
-    draw(view, behind, before) {
+    draw(view, cards) {
       const { width, height, scale, offsetX, offsetY } = view;
-      for (const canvas of [behindCanvas, beforeCanvas]) {
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
-      }
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       gl.viewport(0, 0, width, height);
       gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
       program.begin();
       gl.bindVertexArray(corners);
       gl.enable(gl.BLEND);
@@ -289,37 +296,12 @@ export function createCards(onLost: () => void): CardsRenderer | null {
         (2 * (offsetX + CENTRE.x * scale)) / width - 1,
         1 - (2 * (offsetY + CENTRE.y * scale)) / height
       );
-
-      if (copied) over.clearRect(...copied);
-      copied = null;
-      if (before.length > 0) {
-        gl.clear(gl.COLOR_BUFFER_BIT);
-        let [left, top, right, bottom] = [width, height, 0, 0];
-        for (const card of before) {
-          const reach = drawCard(view, card) * scale;
-          const x = offsetX + card.place.x * scale;
-          const y = offsetY + card.place.y * scale;
-          left = Math.min(left, x - reach);
-          right = Math.max(right, x + reach);
-          top = Math.min(top, y - reach);
-          bottom = Math.max(bottom, y + reach);
-        }
-        left = Math.max(0, Math.floor(left));
-        top = Math.max(0, Math.floor(top));
-        const box = [left, top, Math.min(width, Math.ceil(right)) - left, Math.min(height, Math.ceil(bottom)) - top];
-        if (box[2] > 0 && box[3] > 0) {
-          copied = [box[0], box[1], box[2], box[3]];
-          over.drawImage(behindCanvas, ...copied, ...copied);
-        }
-      }
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      for (const card of behind) drawCard(view, card);
+      for (const card of cards) drawCard(view, card);
     },
     dispose() {
-      behindCanvas.removeEventListener('webglcontextlost', lost);
+      canvas.removeEventListener('webglcontextlost', lost);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
-      behindCanvas.remove();
-      beforeCanvas.remove();
+      canvas.remove();
     }
   };
 }

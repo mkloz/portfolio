@@ -1,6 +1,7 @@
 import './space.css';
 
 import { clamp, dampingFactor, smoothstep } from '@/lib/cinematic/easing';
+import { createPace } from '@/lib/cinematic/pace';
 import { driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
 import { quickness } from '@/lib/cinematic/stir';
 import type { FrameTiming, HomeFrame, StageGeometry } from '@/lib/cinematic/types';
@@ -8,11 +9,18 @@ import type { FrameTiming, HomeFrame, StageGeometry } from '@/lib/cinematic/type
 import { PICTURE_SIDE, type Pile } from './pile';
 import type { Space } from './space-gl';
 
-/** The most pixels it is drawn with to a CSS one, from the best down: a slow machine steps down. */
-const DENSITIES = [2, 1.5, 1] as const;
-/** Frames that follow each other at once, averaged, and take longer than this are slow; so many are looked at. */
-const SLOW_MS = 21;
-const SLOW_AFTER = 14;
+/** What it costs to draw it, from the best down: the most pixels to a CSS one, and how many samples smooth the edge of a
+ * block. A machine that does not keep up with its screen steps down, to the last one only where movement stutters. */
+const DETAIL = [
+  { density: 2, samples: 4 },
+  { density: 1.5, samples: 4 },
+  { density: 1.25, samples: 2 },
+  { density: 1, samples: 2 }
+] as const;
+/** On a window of more pixels than this each counts for less, and the last step is one like the others. */
+const VAST = 5e6;
+/** So many frames of movement are looked at together. */
+const LOOKED_AT = 14;
 /** The dust alone is drawn at most this often; and it settles once nobody has moved for a while. */
 const DRIFT_MS = 30;
 const REST_MS = 45_000;
@@ -113,8 +121,7 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
   };
   let loading = 0;
   let detail = 0;
-  let slow = 0;
-  let frames = 0;
+  const pace = createPace(LOOKED_AT);
   let moving = false;
   let at = 0;
   let parts = 0;
@@ -122,6 +129,7 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
   let active = 0;
   let drawn = '';
   let still = false;
+  let rehearsed = false;
 
   /** Where the page and the pointer were a frame ago. */
   const was = { scrolled: NaN, x: 0, y: 0 };
@@ -148,6 +156,7 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
     if (words) made.setWords(words);
     bitmaps.forEach((bitmap, i) => bitmap && made.setPicture(i, bitmap));
     space = made;
+    rehearsed = false;
     drawn = '';
     back.append(made.canvas);
     invalidate();
@@ -188,6 +197,10 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
       if (!space) return;
       try {
         if (!space.ready()) return now + ASK_MS;
+        if (!rehearsed) {
+          rehearsed = true;
+          space.rehearse();
+        }
       } catch {
         onMissing();
         return;
@@ -209,23 +222,29 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
         !reducedMotion &&
         hung &&
         pile.stir.step(dt, Math.max(quickness(scrolling, ...SCROLLS), LOOKS_MOST * quickness(looking, ...LOOKS)));
-      const pace = 1 - smoothstep(clamp((now - active - REST_MS) / SETTLE_MS));
-      const drifting = !reducedMotion && pace > 0;
-      if (!reducedMotion) pile.time += dt * pace;
+      const life = 1 - smoothstep(clamp((now - active - REST_MS) / SETTLE_MS));
+      const drifting = !reducedMotion && life > 0;
+      if (!reducedMotion) pile.time += dt * life;
       const parting = pointer.on && !reducedMotion ? 1 : 0;
       parts += (parting - parts) * (reducedMotion ? 1 : dampingFactor(dt, 6));
 
-      // Frames that come one after the other tell how long one takes. The first after a pause does not (it has no `dt`),
-      // and one long task tells little.
-      if (moving && moved && dt) {
-        slow += Math.min(now - at, 2 * SLOW_MS);
-        if (++frames === SLOW_AFTER) {
-          if (slow / SLOW_AFTER > SLOW_MS && detail < DENSITIES.length - 1) detail++;
-          slow = frames = 0;
-        }
-      }
       const { viewport, scale, offsetX, offsetY } = geometry;
-      const density = Math.min(viewport.dpr, DENSITIES[detail]);
+      // Frames that come one after the other tell how long one takes. The first after a pause does not (it has no `dt`).
+      const verdict = moving && moved && dt ? pace.step(now - at) : null;
+      const vast = viewport.width * viewport.height * viewport.dpr ** 2 > VAST;
+      const steps = DETAIL.length - (verdict === 'stutters' || vast ? 1 : 2);
+      if (verdict && detail < steps) {
+        // A step that changes nothing on this screen is none.
+        const { density, samples } = DETAIL[detail];
+        do detail++;
+        while (
+          detail < steps &&
+          DETAIL[detail].samples === samples &&
+          Math.min(density, DETAIL[detail].density) >= viewport.dpr
+        );
+      }
+      const { density: most, samples } = DETAIL[detail];
+      const density = Math.min(viewport.dpr, most);
       const alone = !moved && pile.runs.length === 0;
       // The dust alone needs no more frames than this.
       const wait = at + DRIFT_MS - now;
@@ -251,6 +270,7 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
           width: Math.round(viewport.width * density),
           height: Math.round(viewport.height * density),
           pixel: scale * density,
+          samples,
           pile,
           dust: {
             time: pile.time,

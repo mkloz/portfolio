@@ -1,7 +1,8 @@
 import { clamp, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 
-import { ATLAS_FONT_SIZE, ATLAS_HEIGHT, GLYPH_SPACING, type GlyphAtlas, RIBBON_FONT_SIZE } from './glyph-atlas';
+import { ATLAS_FONT_SIZE, GLYPH_SPACING, type GlyphAtlas, RIBBON_FONT_SIZE } from './glyph-atlas';
+import type { Ink, InkEnd } from './ink-gl';
 import { type RibbonMenu, sheetShown, sheetTaut } from './ribbon-menu';
 import {
   type Crossing,
@@ -22,11 +23,13 @@ export interface CanvasFit {
 }
 
 const TYPE_SCALE = RIBBON_FONT_SIZE / ATLAS_FONT_SIZE;
-/** The face of a ribbon and its print: dark, and the pointed or open one's. */
-const DARK = [34, 236] as const;
-const LIGHT = [240, 18] as const;
+/** The face of a ribbon and its tags: dark, and the pointed or open one's; and its letters, on the dark and on the light.
+ * All of 1, which is white. */
+const DARK = [34 / 255, 236 / 255] as const;
+const LIGHT = [240 / 255, 18 / 255] as const;
+const LETTERS = [1, 11 / 255] as const;
 /** The dark each ribbon keeps clear round itself, so that it stands off what is under it. */
-const CLEAR = 5;
+export const CLEAR = 5;
 /** A group's name stands on a tag, this much narrower than the ribbon and this much longer than the name. */
 const TAG_EDGE = 15;
 const TAG_ROOM = 9;
@@ -80,34 +83,17 @@ function layOut(ribbon: Ribbon, atlas: GlyphAtlas, index: number, t: number, tau
 }
 
 const sample = pathSample();
-/** The ribbon's outline between two places, with room round it. */
-function outline(context: CanvasRenderingContext2D, ribbon: Ribbon, start: number, end: number, room = 0) {
-  const right: number[] = [];
-  let first = true;
-  const add = (at: number) => {
-    samplePath(ribbon, at, sample);
-    const width = ribbon.half[Math.round(clamp(at, 0, ribbon.length))] + room;
-    const across = -Math.sin(sample.angle) * width;
-    const down = Math.cos(sample.angle) * width;
-    if (first) context.moveTo(sample.x + across, sample.y + down);
-    else context.lineTo(sample.x + across, sample.y + down);
-    first = false;
-    right.push(sample.x - across, sample.y - down);
-  };
-  context.beginPath();
-  add(start);
-  for (let i = Math.floor(start) + 1; i < end; i += 2) add(i);
-  add(end);
-  for (let j = right.length - 2; j >= 0; j -= 2) context.lineTo(right[j], right[j + 1]);
-  context.closePath();
-}
-
-const grey = (tone: number) => `rgb(${tone},${tone},${tone})`;
+/** The two ends of the piece that is being drawn. */
+const ends: [InkEnd, InkEnd] = [
+  { x: 0, y: 0, angle: 0, half: 0, within: 0 },
+  { x: 0, y: 0, angle: 0, half: 0, within: 0 }
+];
 
 export function paintRibbons(
-  context: CanvasRenderingContext2D,
+  ink: Ink,
   atlas: GlyphAtlas,
   fit: CanvasFit,
+  width: number,
   ribbons: readonly Ribbon[],
   menu: RibbonMenu,
   t: number
@@ -116,35 +102,52 @@ export function paintRibbons(
   if (whole <= 0) return;
   // Only what the window shows is drawn.
   const left = -fit.x / fit.scale - 60;
-  const right = (context.canvas.width - fit.x) / fit.scale + 60;
+  const right = (width - fit.x) / fit.scale + 60;
 
+  /** Draws along the ribbon, by two steps at a time: the ribbon itself, or a tag of half this height. */
+  const run = (
+    kind: 'ribbon' | 'tag',
+    ribbon: Ribbon,
+    from: number,
+    to: number,
+    [first, last]: readonly [number, number],
+    tone: number,
+    shown: number,
+    half = 0
+  ) => {
+    let [a, b] = ends;
+    /** A place along it; past the first or the last step of a tag there is the round end of it. */
+    const lay = (end: InkEnd, at: number) => {
+      const place = clamp(at, first, last);
+      const on = (at - place) * STEP;
+      samplePath(ribbon, place, sample);
+      end.x = sample.x + Math.cos(sample.angle) * on;
+      end.y = sample.y + Math.sin(sample.angle) * on;
+      end.angle = sample.angle;
+      end.half = half || ribbon.half[Math.round(place)];
+      end.within = Math.min(at - first, last - at) * STEP;
+    };
+    lay(a, from);
+    for (let at = from; at < to;) {
+      at = Math.min(to, at < first ? first : at < last ? Math.min(last, at + 2) : to);
+      lay(b, at);
+      if (Math.max(a.x, b.x) > left && Math.min(a.x, b.x) < right) ink.piece(kind, a, b, tone, shown);
+      [a, b] = [b, a];
+    }
+  };
   const drawPiece = (ribbon: Ribbon, { start, end, dark, textAlpha }: RibbonSurface, from: number, to: number) => {
-    context.globalAlpha = 1;
-    context.fillStyle = '#000';
-    outline(context, ribbon, from, to, CLEAR);
-    context.fill();
-    // Drawn over itself it covers its own seam.
-    outline(context, ribbon, Math.max(start, from - 0.3), Math.min(end, to + 0.3));
-    context.fillStyle = grey(Math.round(lerp(DARK[0], LIGHT[0], ribbon.light)));
-    context.fill();
+    run('ribbon', ribbon, from, to, [start, end], lerp(DARK[0], LIGHT[0], ribbon.light), 1);
     if (textAlpha <= 0.01) return;
 
-    context.globalAlpha = textAlpha;
-    context.lineCap = 'round';
-    context.lineWidth = RIBBON_WIDTH - TAG_EDGE;
-    context.strokeStyle = grey((dark ? DARK : LIGHT)[1]);
+    const half = (RIBBON_WIDTH - TAG_EDGE) / 2;
+    const cap = half / STEP;
     for (const word of ribbon.words) {
       if (!word.isTag || word.to < from || word.from >= to) continue;
-      const cap = context.lineWidth / 2 / STEP;
       const near = Math.max(start + cap + 1, word.from - TAG_ROOM / STEP);
       const far = Math.min(end - cap - 1, word.to + TAG_ROOM / STEP);
       if (far - near < 1) continue;
-      context.beginPath();
-      for (let at = near; at < far + 2; at += 2) {
-        samplePath(ribbon, Math.min(at, far), sample);
-        context.lineTo(sample.x, sample.y);
-      }
-      context.stroke();
+      const room = cap + 1 / STEP;
+      run('tag', ribbon, near - room, far + room, [near, far], (dark ? DARK : LIGHT)[1], textAlpha, half);
     }
     for (const { at, char, isTag } of ribbon.glyphs) {
       if (at < from || at >= to) continue;
@@ -152,22 +155,9 @@ export function paintRibbons(
       if (!glyph) continue;
       samplePath(ribbon, at, sample);
       if (sample.x < left || sample.x > right) continue;
-      const cos = Math.cos(sample.angle) * TYPE_SCALE * fit.scale;
-      const sin = Math.sin(sample.angle) * TYPE_SCALE * fit.scale;
-      context.setTransform(cos, sin, -sin, cos, sample.x * fit.scale + fit.x, sample.y * fit.scale + fit.y);
-      context.drawImage(
-        isTag === dark ? atlas.black : atlas.white,
-        glyph.x,
-        0,
-        glyph.width,
-        ATLAS_HEIGHT,
-        -glyph.width / 2,
-        -ATLAS_HEIGHT / 2,
-        glyph.width,
-        ATLAS_HEIGHT
-      );
+      const tone = LETTERS[isTag === dark ? 1 : 0];
+      ink.letter(sample.x, sample.y, sample.angle, TYPE_SCALE, glyph.x, glyph.width, tone, textAlpha);
     }
-    context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
   };
 
   ribbons.forEach((ribbon, index) => layOut(ribbon, atlas, index, t, sheetTaut(menu.sheets[index])));
@@ -191,13 +181,7 @@ export function paintRibbons(
     }
   });
   for (const { ribbon, surface, front } of layers) if (front) drawPiece(ribbon, surface, surface.start, surface.end);
-  context.globalAlpha = 1;
-  if (whole < 1) {
-    context.globalCompositeOperation = 'destination-in';
-    context.fillStyle = `rgba(0,0,0,${whole.toFixed(3)})`;
-    context.fillRect(left, -200, right - left, 1300);
-    context.globalCompositeOperation = 'source-over';
-  }
+  if (whole < 1) ink.fade(whole);
 }
 
 /** Enough of the ribbon in front to cover the crossing, without cutting through a letter or a tag. */

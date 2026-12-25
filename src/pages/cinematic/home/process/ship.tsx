@@ -15,6 +15,7 @@ import { GithubMark } from '@/components/icons/github-mark';
 import type { Pile } from '@/components/space/pile';
 import { deploymentSteps, frontendTestCounts, pipelineCommands, pipelineGates } from '@/data/cinematic/home-process';
 import { clamp, easeInOutCubic, easeOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
+import type { Task } from '@/lib/cinematic/pieces';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 import { content } from '@/lib/content';
@@ -286,7 +287,7 @@ export interface ShipHandle {
   /** Paints the pipeline; true while a connection is still catching up with the scroll. */
   paint(frame: HomeFrame, pile: Pile): boolean;
   /** Measure the links ahead of time, while the page is idle. */
-  prepare(): void;
+  prepare(): readonly Task[];
 }
 
 /** What waits is dark, what runs is grey, and what has passed is a white key, as a module is. */
@@ -369,9 +370,7 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
   useImperativeHandle(
     ref,
     () => ({
-      prepare() {
-        dom.current?.paths.forEach(curveOf);
-      },
+      prepare: () => (dom.current?.paths ?? []).map((path, link) => () => void curveOf(path, link)),
       paint({ t, now, dt, reducedMotion }, pile) {
         const view = dom.current;
         if (!view) return false;

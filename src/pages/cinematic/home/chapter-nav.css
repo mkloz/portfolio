@@ -159,3 +159,13 @@
 .cin-chapters button:focus-visible {
   outline: 1px solid white;
 }
+/* In a low window, as at 400% on a big screen, there is only so much room between the hero's menu and the foot. */
+@media (max-height: 520px) {
+  .cin-chapters {
+    justify-content: flex-end;
+    padding-bottom: 84px;
+  }
+  .cin-chapter {
+    height: 28px;
+  }
+}

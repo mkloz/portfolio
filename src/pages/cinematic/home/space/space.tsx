@@ -15,6 +15,8 @@ import { FINDAFEW_PICTURES } from './around';
 export interface SpaceHandle {
   /** Draws what the sections put on the pile in this frame, in the dust they all stand in. */
   paint(frame: HomeFrame): FrameDemand;
+  /** Asks for the pictures round the app, which otherwise come once the build is on its way. */
+  fetch(): void;
 }
 
 interface SpaceProps {
@@ -50,19 +52,20 @@ export const Space = forwardRef<SpaceHandle, SpaceProps>(function Space({ pile, 
     };
   }, [invalidate, pile]);
 
-  useImperativeHandle(
-    ref,
-    () => ({
+  useImperativeHandle(ref, () => {
+    const fetch = () => {
+      if (asked.current || !host.current) return;
+      asked.current = true;
+      host.current.load(FINDAFEW_PICTURES.map((name) => `/project-media/findafew/${name}-480.webp`));
+    };
+    return {
+      fetch,
       paint({ scrollUnits, ...view }) {
-        if (!asked.current && scrollUnits >= PICTURES_FROM) {
-          asked.current = true;
-          host.current?.load(FINDAFEW_PICTURES.map((name) => `/project-media/findafew/${name}-480.webp`));
-        }
+        if (scrollUnits >= PICTURES_FROM) fetch();
         return host.current?.paint({ ...view, scrolled: scrollUnits, shown: 1 });
       }
-    }),
-    []
-  );
+    };
+  }, []);
 
   return <div ref={element} className="contents" aria-hidden="true" />;
 });

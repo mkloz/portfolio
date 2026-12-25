@@ -5,7 +5,7 @@ import { STAGE_WIDTH } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import { content } from '@/lib/content';
 
-import { all, opacity, required, style } from '../frame-dom';
+import { all, attribute, opacity, required, style } from '../frame-dom';
 import {
   moduleByName,
   type ModuleFocus,
@@ -183,7 +183,8 @@ export function paintNames(
     const label = view.labelsText[i];
     const beside = i === 0 ? easeSegment(t, K.tilt) : i === 3 ? 1 - flattened : 1;
     opacity(label, shown > 0 ? (hovered < 0 || hovered === i ? 1 : 0.3) : 0);
-    style(label, 'pointerEvents', shown > 0.6 && beside === 1 && tilted > 0.9 ? 'auto' : 'none');
+    attribute(label, 'data-lit', String(hovered === i));
+    style(label, 'pointerEvents', shown > 0.4 && beside === 1 && tilted > 0 ? 'auto' : 'none');
     if (shown <= 0) return;
     const corner = t < (drawsBack + drawnBack) / 2 ? READ_CORNER : MAP_CORNER;
     const [cornerX, cornerY] = i === 0 ? corner.map((at) => at * (1 - beside)) : [0, 0];

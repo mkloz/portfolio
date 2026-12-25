@@ -148,8 +148,10 @@ function wayBack(layer: Layer, { stack, app, veil, calls, near }: Clocks): reado
   return [{ seconds: 0.3, stack: [stack, K.match[1]] }, { seconds: 1.1, stack: K.matchOut }, settles];
 }
 
-/** So far has the page to be scrolled, in thousand pixels, for a visitor to have moved on. */
+/** So far has the page to be scrolled, in thousand pixels, for a visitor to have moved on. For so many seconds after a
+ * press the page may still be coming to rest. */
 const MOVED_ON = 0.04;
+const RESTS = 0.6;
 
 const lengthOf = (legs: readonly Leg[]) =>
   legs.reduce((sum, { seconds }) => sum + (Number.isFinite(seconds) ? seconds : 0), 0);
@@ -164,7 +166,7 @@ export function createTour() {
     before: number;
     clocks: Clocks;
     leaving: boolean;
-    readonly from: number;
+    from: number;
   } | null = null;
 
   const leave = () => {
@@ -214,7 +216,8 @@ export function createTour() {
     /** Runs on by a frame; returns the times to draw, or null when nothing plays. */
     step(dt: number, standing: Standing, units: number): Clocks | null {
       if (!playing) return null;
-      if (Math.abs(units - playing.from) > MOVED_ON) leave();
+      if (!playing.leaving && playing.before + playing.seconds < RESTS) playing.from = units;
+      else if (Math.abs(units - playing.from) > MOVED_ON) leave();
       playing.seconds += dt;
       while (playing.leg < playing.legs.length && playing.seconds >= playing.legs[playing.leg].seconds) {
         const { seconds } = playing.legs[playing.leg];

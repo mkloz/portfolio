@@ -4,6 +4,34 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 25 Dec 2026 (night): Never an empty frame
+
+| Decision | Reason | Source |
+| --- | --- | --- |
+| The strips' pictures are printed in dots while the loader still shows, the middle ones first, and a piece of the work waits for an idle moment no longer than 40 ms. | Loaded early, they still were printed only a few seconds after the loader, in idle moments a film at 144 Hz hardly has: whoever scrolled quickly met frames covered by an empty canvas. | User report: screenshot |
+| Until its dots are printed, a picture shows itself, and the dots come up over it. A canvas that is printed again for another size keeps what it shows until the new print is whole. | However slow the computer, there is something to see. | Follows from the above |
+| Once the film has had the window it asks for, it stays down to 800 by 450. Zooming in is told apart by the size of a pixel and still leads to the simple version, and so does a window that was small from the start. | "Why cinematic mode switches to simple one on devtools open?" | User question, fix approved |
+| In a window lower than 520 pixels the marks of the chapters stand on the foot of the menu, closer together. | At 400% on a 4K screen the first of them lay over "Simple view", and the names ran into the foot. | Audit, fix approved |
+| `mkloz.com` leads to `www.mkloz.com`, and `security.txt` is published with the rest. | The site had two addresses; the file was left out of the build that is deployed, as its folder counts as hidden. | Audit, fix approved |
+
+## 25 Dec 2026 (late evening): As many frames as the screen shows (branch `order`, not live)
+
+Asked for: "dive deep into optimisation and optimise to the point of deminishing returns. I dont want it to lag", "Images on first load loads too late. prefeatch them if posible (images from section 3)", on the four boards of the simple version: "also fix and polish those", and on the stack: "make layer highlight on hover. also it should be clickable not just when animation at certain state progress".
+
+Measured on the user's laptop (Iris Xe, screens of 130 and 144 Hz), as none of this can be seen on a machine that draws by software: there a read-back costs nothing and everything else too much.
+
+| Decision | Reason | Source |
+|---|---|---|
+| A small canvas that is read back at once lives in main memory (`willReadFrequently`), as the glass's maps do (`glass/glass.ts`). | On the graphics card each read waits for all the card has to do: 10 to 29 ms, up to twenty times a second as the pointer crosses words. It was the longest hold-up of all. | Found by measuring |
+| The picture in front of the name has a canvas of its own, and each of the two is no larger than what is on it (`pictures/picture-stage.ts`). It replaces one canvas copied to another in every frame. | The copy took longer than all the drawing: at 4K 80% of the frames came late, and none do now. | Found by measuring |
+| The ribbons of the skills and the letters in the air are drawn with WebGL (`skills/ink-gl.ts`). The portrait's canvas holds only what has landed, and is as large as the portrait. | A browser works large curved shapes out on the processor and uploads them, in every frame: 25 to 45% of them came late there. | Found by measuring |
+| In the space, what is solid is drawn first, the nearest first (`Pile`, `space-gl.ts`). | Three windows' worth of tables and shadows were drawn as the camera goes in, and then covered by the board over them. | Found by measuring |
+| What the film would work out on the first frame of a section is done ahead in pieces of a few milliseconds (`cinematic/pieces.ts`), and waits while the visitor scrolls (`whenIdle`). Each shader draws once where nobody sees it. | In one piece it was a hitch of its own. | Found by measuring |
+| How finely the space and the pictures are drawn follows the screen: a machine that cannot fill a 144 Hz screen gives up samples nobody misses, and pixels only when movement stutters (`cinematic/pace.ts`). | "Slow" was 21 ms, which on a quick screen is three frames. One long frame counts for little, as before. | My design |
+| The strips' pictures are asked for as soon as the loader has its own, and printed once the first screen has played in; the build's come after them. Not with Save-Data. | They were asked for when the projects were on screen. A visitor who scrolls at once is there in three seconds. | User request |
+| Under the pointer a board, what lies on it and its name light up, and the others step back; the pointer says "Play". It can be pressed from the moment the boards come apart until the camera is well inside; from there the film goes back to the layers first. A press while the page still rolls counts. | It answered within 340 px of the scroll, and only the name showed it. | User request |
+| The four stills of the simple version's build are drawn anew: everything stands inside its board, with even margins, on one grey until it is pointed at; the 127 tables lie in rows; the pipeline ends in two places, as the note says. They fill their cells. | Tables, keys and icons hung over the edges, one board was white and three dark, and at their size on the page the details were lost. | User request |
+
 ## 25 Dec 2026 (evening): Every device, every browser, and what a visitor does not notice (branch `order`, not live)
 
 Asked for: "polish it across every device, every browser support, accessability, seo and other things which user normaly will not even notice unless it relates to him", and meanwhile on screenshots: "also work on the API layer animation", "those bg blocks teleports", "move bottom ones sepparate to the bottom on the screen", "there should not be elements which wraps but on click do nothing", "bg images should be grayscale(at least some of them here). data has too much tables in the bg", "polish those images position and transition animation … too many of them on the hero … make my image expandable … I dont like the text near it", "not cleaner transition to projects but rather from loading".

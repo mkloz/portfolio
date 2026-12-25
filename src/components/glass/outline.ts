@@ -1,3 +1,5 @@
+import { inPieces, type Task, whole } from '@/lib/cinematic/pieces';
+
 import { type GlassLook, keepMap, paintMap } from './glass';
 
 // Glass in the shape of what is drawn and not of its box: a letter, a word, a figure cut out of a photo. The thing is
@@ -195,32 +197,37 @@ const kept = new Map<string, Outline | null>();
 
 /** The outline of what `draw` draws in a box of this size, this far out from it, with inner corners at least `fill` round.
  * What is drawn for the same key has to be the same. One that is to be turned into others keeps the usual `count`. */
-export function traceOutline(
+export function traceOutline(...order: Order): Outline | null {
+  const known = kept.get(order[0]);
+  if (known !== undefined) return known;
+  return keep(order[0], whole(make(...order)));
+}
+
+/** The same ahead of time, in pieces. */
+export const traceAhead = (...order: Order): Task =>
+  inPieces(
+    make(...order),
+    (made) => keep(order[0], made),
+    () => !kept.has(order[0])
+  );
+
+type Order = [
   key: string,
-  [width, height]: readonly [number, number],
+  size: readonly [number, number],
   room: number,
   fill: number,
   draw: (context: CanvasRenderingContext2D) => void,
-  { count = POINTS, cells = CELLS }: { readonly count?: number; readonly cells?: number } = {}
-): Outline | null {
-  const known = kept.get(key);
-  if (known !== undefined) return known;
+  more?: { readonly count?: number; readonly cells?: number }
+];
+function keep(key: string, made: Outline | null) {
   if (kept.size >= KEPT_MOST) kept.delete(kept.keys().next().value ?? '');
-  const made = make(key, width, height, room, fill, draw, count, cells);
   kept.set(key, made);
   return made;
 }
 
-function make(
-  key: string,
-  width: number,
-  height: number,
-  room: number,
-  fill: number,
-  draw: (context: CanvasRenderingContext2D) => void,
-  count: number,
-  cells: number
-): Outline | null {
+function* make(
+  ...[key, [width, height], room, fill, draw, { count = POINTS, cells = CELLS } = {}]: Order
+): Generator<undefined, Outline | null> {
   const pad = room + fill + 4;
   const scale = Math.min(1, Math.sqrt(cells / ((width + 2 * pad) * (height + 2 * pad))));
   const canvas = document.createElement('canvas');
@@ -232,12 +239,15 @@ function make(
   context.fillStyle = '#fff';
   draw(context);
   const near = distancesToInk(context, wide, high);
+  yield;
   const reach = (room + fill) * scale;
   const deepIn = distances((cell) => near[cell] > reach, wide, high);
+  yield;
   // The cells are taken for in or out, so the line would step along anything that runs at a slant.
   const field = Float32Array.from(deepIn, (value) => value - fill * scale - 0.5);
   soften(field, wide, high, 1);
   soften(field, wide, high, 1);
+  yield;
   const line = trace(field, wide, high);
   if (line.length < 24) return null;
   const points = spread(line, count);

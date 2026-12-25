@@ -18,6 +18,8 @@ import { pins, type Traffic } from './traffic';
 const BOARD = { thick: 17, past: 16, corner: 30, bevel: 3 } as const;
 /** How light each board is, from the lowest. */
 const BOARD_TONES = [0.105, 0.12, 0.15, 0.135] as const;
+/** How much lighter a board and what lies on it get under the pointer. */
+const GLOWS = { board: [0.15, 0.13, 0.13, 0.22], table: 0.2, key: 0.3, panel: 0.16, stud: 0.3 } as const;
 /** The shadow a board throws on what is under it, from over the viewer's left shoulder, and how dark it is. */
 const CASTS = { x: 34, y: 30, soft: 120, dark: 0.32 } as const;
 /** A key: how tall it stands, and how far it comes off its board when it is asked for. */
@@ -87,6 +89,8 @@ export interface StackScene {
   /** How high each board is, and how much of it there is. */
   readonly depths: readonly number[];
   readonly shown: readonly number[];
+  /** How lit each is for the pointer. */
+  readonly glows: readonly number[];
   /** 1 once the boards are boards: flat, the tables hang in the open. */
   readonly boards: number;
   /** How much of its height a key has. */
@@ -126,8 +130,22 @@ function nearness(view: Matrix, x: number, y: number, z: number, pointer: Point 
 }
 
 export function layStack(pile: Pile, scene: StackScene) {
-  const { time, depths, shown, boards, standing, there, tones, lifts, routes, entered, apiReveal, lit, traffic } =
-    scene;
+  const {
+    time,
+    depths,
+    shown,
+    glows,
+    boards,
+    standing,
+    there,
+    tones,
+    lifts,
+    routes,
+    entered,
+    apiReveal,
+    lit,
+    traffic
+  } = scene;
   const [DATA, MODULES, API, INTERFACE] = [0, 1, 2, 3] as const;
 
   /** What is solid comes out of the dark and goes back into it, rather than turning to glass: nothing shows through. */
@@ -150,7 +168,7 @@ export function layStack(pile: Pile, scene: StackScene) {
         corner: BOARD.corner,
         tall: BOARD.thick,
         bevel: BOARD.bevel,
-        tone: BOARD_TONES[level]
+        tone: BOARD_TONES[level] + GLOWS.board[level] * glows[level]
       },
       shown
     );
@@ -216,7 +234,7 @@ export function layStack(pile: Pile, scene: StackScene) {
         curl: flying ? 14 * away * Math.sin(sway * 1.7) + 26 * Math.sin(Math.PI * own) : 0,
         kind: TABLE,
         tone: lerp(
-          lerp(TABLE_TONES.map, TABLE_TONES.board, boards),
+          lerp(TABLE_TONES.map, TABLE_TONES.board, boards) + GLOWS.table * glows[DATA],
           lerp(...TABLE_TONES.far, far.depth) + TORCH.light * near,
           away
         ),
@@ -257,7 +275,8 @@ export function layStack(pile: Pile, scene: StackScene) {
     modules.forEach(({ centerX, centerY }, i) => {
       const came = lands(there[i]);
       const mine = i === entered.index;
-      const tone = mine ? lerp(tones[i], ENTERED_TONE, entered.tone) : tones[i];
+      const lighter = tones[i] + GLOWS.key * glows[MODULES] * (1 - tones[i]);
+      const tone = mine ? lerp(lighter, ENTERED_TONE, entered.tone) : lighter;
       const tall = Math.max(0.5, KEY.tall * standing);
       solid(
         {
@@ -300,7 +319,7 @@ export function layStack(pile: Pile, scene: StackScene) {
           corner: KEY.corner,
           tall: PANEL.tall,
           bevel: 1,
-          tone: lerp(PANEL.tone, PANEL.lit, busy),
+          tone: lerp(PANEL.tone, PANEL.lit, busy) + GLOWS.panel * glows[API],
           label: COUNTS_FROM + i,
           ink: 1,
           print: lerp(0.62, 1, busy)
@@ -325,7 +344,7 @@ export function layStack(pile: Pile, scene: StackScene) {
           corner: wide / 2,
           tall: Math.max(0.8, lerp(...STUD.tall, late + traffic.rise[pin])),
           bevel: 1,
-          tone: lerp(...STUD.tones, light)
+          tone: lerp(...STUD.tones, light) + GLOWS.stud * glows[API]
         },
         shown[API] * there
       );

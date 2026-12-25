@@ -1,3 +1,4 @@
+import { whole } from '../pieces';
 import { createMatchParticipants, MATCH_PARTICIPANT_COUNT, scoreMatchPair } from './scoring';
 
 export const MATCH_INITIAL_SEED = 1;
@@ -97,7 +98,7 @@ function createBestExtensions(capacity: number) {
   };
 }
 
-function findMatchedGroup(scores: Float32Array, anchor: number): readonly number[] {
+function* findMatchedGroup(scores: Float32Array, anchor: number): Generator<undefined, readonly number[]> {
   let beam: MatchCandidate[] = [{ members: [anchor], score: 0 }];
   for (let step = 1; step < MATCH_GROUP_SIZE; step++) {
     const best = createBestExtensions(MATCH_BEAM_WIDTH);
@@ -117,6 +118,7 @@ function findMatchedGroup(scores: Float32Array, anchor: number): readonly number
       members: previous[parent].members.concat(member),
       score
     }));
+    yield;
   }
   return beam[0].members;
 }
@@ -138,7 +140,10 @@ function createPairRanks(): Int16Array {
 }
 
 /** Build fresh matching data for a replay seed owned by the home scene. */
-export function simulateMatch(seed: number, anchor = 0): MatchSimulation {
+export const simulateMatch = (seed: number, anchor = 0): MatchSimulation => whole(simulation(seed, anchor));
+
+/** The same in pieces. */
+export function* simulation(seed: number, anchor = 0): Generator<undefined, MatchSimulation> {
   if (!Number.isInteger(anchor) || anchor < 0 || anchor >= MATCH_PARTICIPANT_COUNT) {
     throw new RangeError('Choose a participant from the simulated pool.');
   }
@@ -156,10 +161,9 @@ export function simulateMatch(seed: number, anchor = 0): MatchSimulation {
     }
   }
 
-  return {
-    participantCount: MATCH_PARTICIPANT_COUNT,
-    scores,
-    pairRanks: createPairRanks(),
-    matchedGroup: findMatchedGroup(scores, anchor)
-  };
+  yield;
+  const pairRanks = createPairRanks();
+  yield;
+  const matchedGroup = yield* findMatchedGroup(scores, anchor);
+  return { participantCount: MATCH_PARTICIPANT_COUNT, scores, pairRanks, matchedGroup };
 }

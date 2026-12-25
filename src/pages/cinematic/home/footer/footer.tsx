@@ -13,13 +13,14 @@ import { useCopyEmail } from '@/components/secrets/use-copy-email';
 import { footer } from '@/data/cinematic/home-copy';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/easing';
+import type { Task } from '@/lib/cinematic/pieces';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 import { isKeyboardClick } from '@/lib/plain-click';
 import { LOST_PAGE, NAME_PAGE } from '@/lib/secrets';
 
 import { type Chapter, chapterTime } from '../chapters';
-import { attribute, style } from '../frame-dom';
+import { all, attribute, layOutAhead, style } from '../frame-dom';
 import type { Layer } from '../process/tours';
 import { READING_IDS } from '../reading-order';
 import { FooterClock } from './footer-clock';
@@ -37,7 +38,7 @@ export interface FooterHandle {
   /** The email link under "Let's talk", where the contact skip link puts focus. */
   talkLink(): HTMLAnchorElement | null;
   /** Lay it out ahead of time, while the page is idle. */
-  prepare(): void;
+  prepare(): readonly Task[];
 }
 
 interface FooterProps {
@@ -83,13 +84,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
 
   useImperativeHandle(ref, () => ({
     talkLink: () => talk.current,
-    prepare() {
-      const node = root.current;
-      if (!node || visible.current) return;
-      style(node, 'contentVisibility', 'visible');
-      void node.offsetHeight;
-      style(node, 'contentVisibility', 'hidden');
-    },
+    prepare: () => (root.current ? layOutAhead(root.current, all(root.current, ':scope > *')) : []),
     paint({ t, pointer, reducedMotion }) {
       const node = root.current;
       if (!node) return;

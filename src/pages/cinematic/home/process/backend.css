@@ -80,7 +80,7 @@
   opacity: 1;
   scale: 1;
 }
-[data-experience='cinematic'] .cin-process .lay:is(:hover, :focus-visible) .lay-play {
+[data-experience='cinematic'] .cin-process .lay:is(:hover, :focus-visible, [data-lit='true']) .lay-play {
   background: #fff;
   color: #000;
   scale: 1.12;

@@ -1,6 +1,8 @@
+import { createPace } from '@/lib/cinematic/pace';
 import type { StageGeometry } from '@/lib/cinematic/types';
 
-import { type CardsRenderer, createCards, type DrawnCard } from './pictures-gl';
+import { style } from '../frame-dom';
+import { type CardsRenderer, type CardsView, createCards, type DrawnCard, reachOf } from './pictures-gl';
 
 /**
  * Where the projects' pictures are drawn: the canvases, the pictures themselves on their way from the network to the
@@ -8,37 +10,83 @@ import { type CardsRenderer, createCards, type DrawnCard } from './pictures-gl';
  */
 
 /** What it costs to draw them, from the best down: the most pixels to a CSS one, and the points a soft one is drawn from. A
- * slow machine steps down while they move, but never under the pixels of an ordinary screen; lying still they are always
- * drawn at the best. */
+ * machine that does not keep up with its screen steps down while they move, to the last one only where movement stutters,
+ * and never under the pixels of an ordinary screen; lying still they are always drawn at the best. */
 const DETAIL = [
   { density: 2, samples: 22 },
   { density: 1.5, samples: 18 },
   { density: 1.25, samples: 14 },
   { density: 1.25, samples: 8 }
 ] as const;
-/** Frames of moving pictures, averaged, that take longer than this are slow. */
-const SLOW_MS = 21;
-const SLOW_AFTER = 12;
-/** One frame counts for no more than this: a single long one is something else that held the page up. */
-const LONGEST_MS = { moving: 40, drift: 150 } as const;
-/** Drift frames this far apart, averaged, mean the machine has no time to spare for them. */
+/** So many frames are looked at together. */
+const LOOKED_AT = 12;
+/** Drift frames this far apart, averaged, mean the machine has no time to spare for them. One counts for no more than
+ * `DRIFT_LONGEST_MS`. */
 const DRIFT_SLOW_MS = 90;
+const DRIFT_LONGEST_MS = 150;
+/** A canvas is no larger than what is on it needs, in steps of so many pixels, and is made smaller once that fills less
+ * than this much of it. */
+const GROWS = 128;
+const SHRINKS = 0.55;
 /** The large files are this wide. */
 const SMALL_WIDTH = 560;
 
 export const pictureFile = (picture: string, large: boolean) => `/project-media/${picture}${large ? '' : '-480'}.webp`;
 
 export function createPictureStage(invalidate: () => void) {
-  let renderer: CardsRenderer | null = null;
+  /** Under the letters, and over them. Each has a canvas of its own: one canvas copied to the other in every frame would
+   * hold up the graphics card longer than all the pictures take. */
+  let under: CardsRenderer | null = null;
+  let over: CardsRenderer | null = null;
   let hosts: { under: HTMLElement; over: HTMLElement } | null = null;
-  /** The pictures asked for, and the ones that came. */
+  /** The pictures asked for, those of them that go over the letters, and the ones that came. */
   const asked = new Set<string>();
+  const inFront = new Set<string>();
   const came = new Map<string, ImageBitmap>();
   const since = new Map<string, number>();
-  const pace = { at: 0, moving: false, slow: 0, frames: 0, late: 0, drifts: 0 };
+  const pace = { at: 0, moving: false, late: 0, drifts: 0, ...createPace(LOOKED_AT) };
   let detail = 0;
   /** The pictures were drawn with fewer pixels than the window has. */
   let rough = false;
+
+  /** Draws pictures on a canvas that covers them and little more. */
+  const drawOn = ({ canvas, draw }: CardsRenderer, view: CardsView, cards: DrawnCard[]) => {
+    let [left, top, right, bottom] = [view.width, view.height, 0, 0];
+    for (const card of cards) {
+      const reach = reachOf(card, view.scale) * view.scale;
+      const x = view.offsetX + card.place.x * view.scale;
+      const y = view.offsetY + card.place.y * view.scale;
+      left = Math.min(left, x - reach);
+      right = Math.max(right, x + reach);
+      top = Math.min(top, y - reach);
+      bottom = Math.max(bottom, y + reach);
+    }
+    left = Math.max(0, Math.floor(left));
+    top = Math.max(0, Math.floor(top));
+    const seen = right > left && bottom > top;
+    style(canvas, 'visibility', seen ? 'inherit' : 'hidden');
+    if (!seen) return;
+    const [wide, high] = [
+      [left, right, view.width],
+      [top, bottom, view.height]
+    ].map(([from, to, most]) => Math.min(most, Math.ceil((Math.min(most, to) - from) / GROWS) * GROWS));
+    // A new size costs a little, so it keeps the one it has until that is too small, or much too large.
+    const { width: hadWide, height: hadHigh } = canvas;
+    const keeps =
+      wide <= hadWide &&
+      high <= hadHigh &&
+      hadWide <= view.width &&
+      hadHigh <= view.height &&
+      wide * high > SHRINKS * hadWide * hadHigh;
+    const [width, height] = keeps ? [hadWide, hadHigh] : [wide, high];
+    // Nor does it go past the window.
+    left = Math.min(left, view.width - width);
+    top = Math.min(top, view.height - height);
+    style(canvas, 'width', `${width / view.ratio}px`);
+    style(canvas, 'height', `${height / view.ratio}px`);
+    style(canvas, 'transform', `translate(${left / view.ratio}px,${top / view.ratio}px)`);
+    draw({ ...view, width, height, offsetX: view.offsetX - left, offsetY: view.offsetY - top }, cards);
+  };
 
   const stage = {
     /** WebGL is not to be had, or was taken away. */
@@ -56,34 +104,39 @@ export function createPictureStage(invalidate: () => void) {
     get rough() {
       return rough;
     },
-    attach(under: HTMLElement, over: HTMLElement) {
-      hosts = { under, over };
+    attach(behind: HTMLElement, before: HTMLElement) {
+      hosts = { under: behind, over: before };
     },
     /** Whether there is something to draw on, now or in a moment. */
     open(): boolean {
-      if (renderer || stage.without || !hosts) return !!renderer;
-      renderer = createCards(() => {
+      if (under || stage.without || !hosts) return !!under;
+      const lost = () => {
         stage.close();
         stage.without = true;
         invalidate();
-      });
-      if (!renderer) {
-        stage.without = true;
+      };
+      under = createCards(lost);
+      over = under && createCards(lost);
+      if (!under || !over) {
+        lost();
         return false;
       }
-      hosts.under.append(renderer.behind);
-      hosts.over.append(renderer.before);
+      hosts.under.append(under.canvas);
+      hosts.over.append(over.canvas);
       return true;
     },
     close() {
-      renderer?.dispose();
-      renderer = null;
+      under?.dispose();
+      over?.dispose();
+      under = over = null;
       since.clear();
     },
     /** Whether the shaders are ready; asking does not make the browser wait for them. */
-    ready: () => renderer?.ready() ?? false,
-    /** Asks for a picture, once. They are decoded off the main thread; the large files are for where they show large. */
-    want(picture: string, large: boolean) {
+    ready: () => !!under?.ready() && !!over?.ready(),
+    /** Asks for a picture, once, which may go over the letters. They are decoded off the main thread; the large files are
+     * for where they show large. */
+    want(picture: string, large: boolean, front = false) {
+      if (front) inFront.add(picture);
       if (asked.has(picture)) return;
       asked.add(picture);
       void fetch(pictureFile(picture, large))
@@ -100,16 +153,16 @@ export function createPictureStage(invalidate: () => void) {
     large: (width: number, { scale, viewport }: StageGeometry) => width * scale * viewport.dpr > SMALL_WIDTH,
     /** Hands one picture to the graphics card, which takes it a moment; returns whether there was one. */
     hand(now: number): boolean {
-      if (!renderer) return false;
       for (const [picture, bitmap] of came) {
-        if (renderer.has(picture)) continue;
-        renderer.setPicture(picture, bitmap);
-        since.set(picture, now);
+        const waits = [under, inFront.has(picture) ? over : null].find((renderer) => renderer?.has(picture) === false);
+        if (!waits) continue;
+        waits.setPicture(picture, bitmap);
+        if (stage.has(picture)) since.set(picture, now);
         return true;
       }
       return false;
     },
-    has: (picture: string) => renderer?.has(picture) ?? false,
+    has: (picture: string) => !!under?.has(picture) && (!inFront.has(picture) || !!over?.has(picture)),
     /** When it was first there to be drawn. */
     since: (picture: string) => since.get(picture) ?? Infinity,
     /** Draws them, from the far one to the near one; `changed` when more than their drift has moved them, and `still`
@@ -125,14 +178,11 @@ export function createPictureStage(invalidate: () => void) {
       const took = now - pace.at;
       if (changed && pace.moving) {
         // Two frames of movement in a row: the time between them is what a frame costs here.
-        pace.slow += (Math.min(took, LONGEST_MS.moving) - pace.slow) / Math.min(++pace.frames, SLOW_AFTER);
-        if (pace.frames >= SLOW_AFTER && pace.slow > SLOW_MS && detail < DETAIL.length - 1) {
-          detail++;
-          pace.frames = 0;
-        }
+        const verdict = pace.step(took);
+        if (verdict && detail < DETAIL.length - (verdict === 'stutters' ? 1 : 2)) detail++;
       } else if (!changed && !pace.moving && !still) {
-        pace.late += (Math.min(took, LONGEST_MS.drift) - pace.late) / Math.min(++pace.drifts, SLOW_AFTER);
-        if (pace.drifts >= SLOW_AFTER && pace.late > DRIFT_SLOW_MS) {
+        pace.late += (Math.min(took, DRIFT_LONGEST_MS) - pace.late) / Math.min(++pace.drifts, LOOKED_AT);
+        if (pace.drifts >= LOOKED_AT && pace.late > DRIFT_SLOW_MS) {
           pace.drifts = 0;
           if (detail < DETAIL.length - 1) detail++;
           else stage.calm = true;
@@ -144,18 +194,17 @@ export function createPictureStage(invalidate: () => void) {
       const ratio = Math.min(dpr, density);
       rough = ratio < Math.min(dpr, DETAIL[0].density);
       const far = (a: DrawnCard, b: DrawnCard) => a.place.z - b.place.z;
-      renderer?.draw(
-        {
-          width: Math.round(width * ratio),
-          height: Math.round(height * ratio),
-          scale: scale * ratio,
-          offsetX: offsetX * ratio,
-          offsetY: offsetY * ratio,
-          samples
-        },
-        behind.sort(far),
-        before.sort(far)
-      );
+      const view = {
+        width: Math.round(width * ratio),
+        height: Math.round(height * ratio),
+        ratio,
+        scale: scale * ratio,
+        offsetX: offsetX * ratio,
+        offsetY: offsetY * ratio,
+        samples
+      };
+      if (under) drawOn(under, view, behind.sort(far));
+      if (over) drawOn(over, view, before.sort(far));
     },
     /** Nothing is on it: the next movement is not a slow frame. */
     rest() {

@@ -8,6 +8,7 @@ import { lookAgain } from '@/components/motion/look-again';
 import type { Pile } from '@/components/space/pile';
 import { accessibleProcess } from '@/data/cinematic/home-copy';
 import { easeSegment, lerp, segmentProgress, smoothstep } from '@/lib/cinematic/easing';
+import type { Task } from '@/lib/cinematic/pieces';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import { beatAt, type Parts, unitsAt } from '@/lib/cinematic/score';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
@@ -16,7 +17,7 @@ import type { HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 import type { WordType } from '../bridge/skills-word';
 import { GIVES_WAY } from '../bridge/strips';
 import { LAYERS_T } from '../chapters';
-import { attribute, opacity, setInert, style } from '../frame-dom';
+import { all, attribute, layOutAhead, opacity, setInert, style } from '../frame-dom';
 import { hangPictures } from '../space/around';
 import { Backend, type BackendHandle } from './backend';
 import { WINDOW_WIDTH } from './geometry';
@@ -52,12 +53,14 @@ export interface ProcessHandle {
   play(layer: Layer, sought?: boolean): void;
   /** The layer that plays, and how far it has got, 0 to 1. */
   playing(): { readonly layer: Layer; readonly played: number } | null;
-  /** Do ahead of time, while the page is idle, the work the section would otherwise do on its first frame. */
-  prepare(): void;
+  /** The work the section would otherwise do on its first frame, a piece for each idle moment. */
+  prepare(): readonly Task[];
 }
 
 interface ProcessProps {
   readonly invalidate: () => void;
+  /** The film is to go to where the layers stand. */
+  readonly onLayers: () => void;
   /** The live app was pressed. The list of projects has the equivalent native link. */
   readonly onSelectFindafew?: () => void;
 }
@@ -77,7 +80,10 @@ const SHIP_WINDOW_TURN = { pitch: 7, yaw: -19, roll: 3.5 } as const;
 const PIPELINE_GIVES = [1.6, 2.6] as const;
 const WINDOW_GIVES = [4, 7] as const;
 
-export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process({ invalidate, onSelectFindafew }, ref) {
+export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
+  { invalidate, onLayers, onSelectFindafew },
+  ref
+) {
   const backend = useRef<BackendHandle>(null);
   const matching = useRef<MatchingHandle>(null);
   const appWindow = useRef<InterfaceHandle>(null);
@@ -102,9 +108,13 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
     /** It was pressed on the stack itself, so the film is there. */
     readonly here?: boolean;
   } | null>(null);
-  const play = (layer: Layer) => {
-    // Another one plays: this one waits until that has put the stack back.
-    if (tour.layer !== null) {
+  const play = (layer: Layer, here: boolean) => {
+    if (!here && tour.layer === null) {
+      // The camera is on its way in already: it comes back out first.
+      asked.current = { layer, sought: false, at: performance.now() };
+      onLayers();
+    } else if (tour.layer !== null) {
+      // Another one plays: this one waits until that has put the stack back.
       asked.current = { layer, sought: false, at: performance.now(), here: true };
       tour.leave();
     } else tour.start(layer, stands.current, stands.current.units);
@@ -172,7 +182,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
           setInert(back.current, !leaves);
         }
         const { t, geometry, reducedMotion } = frame;
-        const stack = backend.current?.paint(sheets, pile, parts, played);
+        const stack = backend.current?.paint(sheets, pile, parts, played && { ...played, leaving: tour.leaving });
         const matchingMoving = matching.current?.paint(sheets, stack?.matching ?? 0, parts.turns, word);
         const shipMoving = ship.current?.paint(frame, pile);
         const shipIn = easeSegment(t, K.shipIn) * (1 - easeSegment(t, K.shipOut));
@@ -234,18 +244,18 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         return moving ? 'active' : undefined;
       },
       outline: () => backend.current?.outline() ?? matching.current?.outline() ?? null,
-      says: () => matching.current?.says() ?? null,
+      says: () => backend.current?.says() ?? matching.current?.says() ?? null,
       hint: (x, y) => backend.current?.hint(x, y) ?? matching.current?.hint() ?? null,
       prepare() {
-        // Laid out ahead: left to the scroll, that came due on the frame the app sets off.
         const panel = scene.current;
-        if (panel?.style.contentVisibility === 'hidden') {
-          style(panel, 'contentVisibility', 'visible');
-          void panel.offsetHeight;
-          style(panel, 'contentVisibility', 'hidden');
-        }
-        matching.current?.prepare();
-        ship.current?.prepare();
+        if (!panel) return [];
+        // Its pictures do not wait until they are seen.
+        for (const image of all<HTMLImageElement>(panel, 'img')) image.loading = 'eager';
+        return [
+          ...layOutAhead(panel, all(panel, '.plane, .proc-match')),
+          () => matching.current?.prepare(),
+          ...(ship.current?.prepare() ?? [])
+        ];
       },
       play(layer, sought = false) {
         asked.current = { layer, sought, at: performance.now() };

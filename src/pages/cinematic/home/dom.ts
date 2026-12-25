@@ -1,3 +1,4 @@
+import type { Task } from '@/lib/cinematic/pieces';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import { createViewport, fitStage } from '@/lib/cinematic/stage';
 import type { StageGeometry } from '@/lib/cinematic/types';
@@ -67,26 +68,41 @@ export const loaderRect = (box: DOMRect, radius: number): LoaderRect => ({
   radius
 });
 
+/** A page that is on the move is looked at again after so long, and after so long altogether the work no longer waits. */
+const STILL_MS = 120;
+const PATIENCE_MS = 3000;
+
 /**
  * Run tasks one at a time while the page is idle, starting after a delay. Each task is one piece of work the film
- * would otherwise do on the frame that first needs it. Returns a cancel.
+ * would otherwise do on the frame that first needs it. `calm` ones wait for a while until nobody scrolls. A page that
+ * is never idle does each task `within` so many ms all the same. Returns a cancel.
  */
-export function whenIdle(tasks: readonly (() => void)[], delay: number): () => void {
+export function whenIdle(tasks: readonly Task[], delay: number, { calm = false, within = 2000 } = {}): () => void {
   const queue = [...tasks];
+  let place = window.scrollY;
+  let waited = calm ? 0 : PATIENCE_MS;
   let cancelled = false;
   let timer = 0;
   let idle = 0;
   const next = () => {
+    if (cancelled) return;
+    if (place !== window.scrollY && waited < PATIENCE_MS) {
+      place = window.scrollY;
+      waited += STILL_MS;
+      timer = window.setTimeout(next, STILL_MS);
+      return;
+    }
     const task = queue.shift();
-    if (cancelled || !task) return;
+    if (!task) return;
     const run = () => {
       if (cancelled) return;
-      task();
+      const rest = task();
+      if (rest) queue.unshift(rest);
       next();
     };
     // Safari has no idle callbacks; a short timer is the nearest it has.
-    if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(run, { timeout: 2000 });
-    else timer = window.setTimeout(run, 50);
+    if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(run, { timeout: within });
+    else timer = window.setTimeout(run, Math.min(50, within));
   };
   timer = window.setTimeout(next, delay);
   return () => {

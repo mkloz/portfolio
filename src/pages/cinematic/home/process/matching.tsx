@@ -10,7 +10,8 @@ import { RollText } from '@/components/motion/roll-text';
 import { matchingCopy } from '@/data/cinematic/home-copy';
 import { matchingFormula } from '@/data/cinematic/home-process';
 import { clamp, easeInOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
-import { MATCH_INITIAL_SEED, simulateMatch } from '@/lib/cinematic/matching/beam-search';
+import { MATCH_INITIAL_SEED, simulateMatch, simulation } from '@/lib/cinematic/matching/beam-search';
+import { inPieces, type Task } from '@/lib/cinematic/pieces';
 import { clientToStage, intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
@@ -54,7 +55,7 @@ export interface MatchingHandle {
   says(): string | null;
   hint(): Hint | null;
   /** Run the first search ahead of time, while the page is idle. */
-  prepare(): void;
+  prepare(): Task;
 }
 
 function cacheMatching(root: HTMLDivElement) {
@@ -187,9 +188,12 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
   useImperativeHandle(
     ref,
     () => ({
-      prepare() {
-        state.current.simulation ??= simulateMatch(state.current.seed);
-      },
+      prepare: () =>
+        inPieces(
+          simulation(state.current.seed),
+          (made) => (state.current.simulation = made),
+          () => !state.current.simulation
+        ),
       outline() {
         const { hover, byKeys, layout, geometry } = state.current;
         if (!hover || byKeys || !layout || !geometry) return null;

@@ -5,6 +5,7 @@ import { forwardRef, useEffect, useEffectEvent, useImperativeHandle, useLayoutEf
 
 import type { GlassBox } from '@/components/glass/glass-box';
 import type { Hint } from '@/components/motion/cursor-words';
+import { lookAgain } from '@/components/motion/look-again';
 import { LIGHT, type Pile } from '@/components/space/pile';
 import { layers } from '@/data/cinematic/home-process';
 import { projectRows } from '@/data/cinematic/home-reel';
@@ -14,7 +15,7 @@ import { beatAt, type Parts } from '@/lib/cinematic/score';
 import { clientToStage, intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
-import { hintWanted, learnHint } from '@/lib/hints';
+import { learnHint } from '@/lib/hints';
 
 import { attribute, opacity, style } from '../frame-dom';
 import { hangKeys, hangPairs } from '../space/around';
@@ -45,8 +46,13 @@ import type { Clocks, Layer } from './tours';
 
 /** What the pointer is told on the stack, until it has been turned. */
 const TURN_HINT: Hint = { key: 'stack', words: 'Turn it' };
-/** And before that, that its layers can be pressed. */
-const PLAY_HINT: Hint = { key: 'layers', words: 'Press a layer' };
+/** The boards can be pressed from where they are turned this far, and until the camera is this far into them. */
+const APART = 0.25;
+const DEEP = 0.5;
+/** So much of a board is there before it answers. */
+const ANSWERS = 0.3;
+/** What is left of the light of the other boards while one is pointed at: by its name, or itself. */
+const OTHERS = { byName: 0.2, itself: 0.5 } as const;
 /** The room round a small table for its glass, and how round that is. */
 const TABLE_ROOM = 4;
 const TABLE_CORNER = 6;
@@ -73,9 +79,16 @@ export interface StackPaint {
 
 export interface BackendHandle {
   /** Paints the build's names and puts its boards and what lies on them into the space. */
-  paint(frame: HomeFrame, pile: Pile, parts: Parts, playing: Clocks | null): StackPaint | undefined;
+  paint(
+    frame: HomeFrame,
+    pile: Pile,
+    parts: Parts,
+    playing: (Clocks & { leaving: boolean }) | null
+  ): StackPaint | undefined;
   /** The key, the routes or the table under the pointer, as it lies in the standing stack. */
   outline(): GlassBox | null;
+  /** What a press does under the pointer. */
+  says(): string | null;
   /** What the pointer, on the standing stack, is told about it. */
   hint(x: number, y: number): Hint | null;
 }
@@ -87,8 +100,8 @@ export const Backend = forwardRef<
     matching: ReactNode;
     sceneRef: RefObject<HTMLDivElement | null>;
     invalidate: () => void;
-    /** A layer of the standing stack was pressed. */
-    onPlay: (layer: Layer) => void;
+    /** A layer of the stack was pressed; `here` is whether it can play from where the stack is. */
+    onPlay: (layer: Layer, here: boolean) => void;
   }
 >(function Backend({ children, matching, sceneRef, invalidate, onPlay }, ref) {
   const schemaPlane = useRef<SchemaHandle>(null);
@@ -97,8 +110,15 @@ export const Backend = forwardRef<
   const dom = useRef<({ stack: HTMLDivElement; data: HTMLDivElement } & ReturnType<typeof cacheLabels>) | null>(null);
   const state = useRef({
     labelHover: -1,
+    /** The board under the pointer, or -1, and whether that is on a control of the page instead. */
+    boardHover: -1,
+    onControl: false,
+    /** How much of its light each board has, and how lit it is for the pointer. */
     weights: layers.map(() => 1),
-    /** Whether it can be taken and turned now, and whether a point of the window is on it. */
+    glows: layers.map(() => 0),
+    /** Whether its boards can be pressed now; whether it stands apart, so that it can be taken and turned and a layer plays
+     * from there; and whether a point of the window is on it. */
+    presses: false,
     stands: false,
     block: null as ((x: number, y: number) => boolean) | null,
     /** The layer at a point of the window, the upper one where two lie over each other. */
@@ -107,8 +127,9 @@ export const Backend = forwardRef<
     /** Whether the tables that are read were in sight in the last frame, and still moving by themselves. */
     readable: false,
     reaching: false,
-    /** The part of the stack under the pointer, as the last frame drew it. */
+    /** The part of the stack under the pointer, as the last frame drew it, and what a press does there. */
     outline: null as GlassBox | null,
+    says: null as string | null,
     focus: createStackFocus()
   });
 
@@ -123,9 +144,8 @@ export const Backend = forwardRef<
   }, []);
 
   const play = useEffectEvent((layer: Layer) => {
-    learnHint(PLAY_HINT.key);
     state.current.labelHover = -1;
-    onPlay(layer);
+    onPlay(layer, state.current.stands);
   });
   // While the requests play, a module that is pressed gets a crowd of its own.
   useEffect(() => {
@@ -133,18 +153,26 @@ export const Backend = forwardRef<
       if (button !== 0 || !(target instanceof Element) || target.closest('a,button')) return;
       if (state.current.focus.press()) invalidate();
     };
+    const over = ({ target }: PointerEvent) => {
+      state.current.onControl = target instanceof Element && !!target.closest('a,button');
+    };
     window.addEventListener('pointerdown', press);
-    return () => window.removeEventListener('pointerdown', press);
+    window.addEventListener('pointerover', over, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', press);
+      window.removeEventListener('pointerover', over);
+    };
   }, [invalidate]);
   useEffect(
     () =>
       onGrab<Point & { readonly layer: Layer | null }>({
         take({ target, clientX, clientY }) {
-          const { stands, turn, layerAt } = state.current;
-          if (!stands || !(target instanceof Element) || !target.closest('.cin-home-pin')) return null;
+          const { presses, turn, layerAt } = state.current;
+          if (!presses || !(target instanceof Element) || !target.closest('.cin-home-pin')) return null;
           return target.closest('a,button') ? null : { ...turn.at(), layer: layerAt?.(clientX, clientY) ?? null };
         },
         move(from, by) {
+          if (!state.current.stands) return;
           state.current.turn.draw(from, by);
           learnHint(TURN_HINT.key);
           invalidate();
@@ -164,10 +192,10 @@ export const Backend = forwardRef<
     ref,
     () => ({
       outline: () => state.current.outline,
+      says: () => state.current.says,
       hint(x, y) {
         const { stands, block } = state.current;
-        if (!stands || !block?.(x, y)) return null;
-        return hintWanted(PLAY_HINT.key) ? PLAY_HINT : TURN_HINT;
+        return stands && block?.(x, y) ? TURN_HINT : null;
       },
       paint(frame, pile, { turns, arrive, app: made }, playing) {
         const view = dom.current;
@@ -180,7 +208,10 @@ export const Backend = forwardRef<
         const { moduleDepth, apiDepth, interfaceDepth, overMatching, aroundMatching, standing, apiReveal } = moment;
         // Turned by hand, it swings back to its place, and is let go when the film goes on.
         const stood = current.stands;
-        current.stands = tilted === 1 && zoom === 0 && uiDrop === 1 && !reducedMotion && !playing;
+        const apart = t >= K.uiDrop[0] && tilted > APART;
+        const entering = t >= K.matchIn[0] && t < K.matchIn[1] && zoom < DEEP;
+        current.stands = apart && !reducedMotion && !playing;
+        current.presses = (apart || entering) && !reducedMotion && (!playing || playing.leaving);
         if (stood && !current.stands) current.turn.letGo();
         const swinging = current.turn.step(dt, reducedMotion);
         const camera = stackCamera(moment, frame, current.turn.at(), pile.time, near);
@@ -192,12 +223,7 @@ export const Backend = forwardRef<
         const remain = (1 - segmentProgress(t, K.flat[0] + 0.06, K.flat[1] - 0.02)) * veiled;
         const hovered = pointer.on ? current.labelHover : -1;
         if (labelsRef.current) opacity(labelsRef.current, segmentProgress(arrive, 0.8, 1) * veiled);
-        if (labelsRef.current) attribute(labelsRef.current, 'data-plays', String(current.stands));
-        const { settle, moving } = settling(frame);
-        const weights = current.weights;
-        weights.forEach((weight, i) => {
-          weights[i] = settle(weight, hovered < 0 || hovered === i ? 1 : 0.14, 0.004, 14);
-        });
+        if (labelsRef.current) attribute(labelsRef.current, 'data-plays', String(current.presses));
         const dataProgress = easeSegment(t, K.dataIn);
         // The page draws the tables that are read. Under them lie the same ones as the space draws them, which take over
         // as the board begins to turn.
@@ -223,6 +249,29 @@ export const Backend = forwardRef<
           segmentProgress(uiDrop, 0, 0.12) * remain
         ];
         paintMatchName(view, moment, project, turns);
+        current.layerAt = (x, y) => {
+          const point = intoGrown(clientToStage(geometry, { x, y }), geometry.grow);
+          const on = [...depths.keys()].reverse().find((level) => {
+            const corners = quadCorners(project, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, depths[level]);
+            return visibility[level] > ANSWERS && containsQuad(corners, point);
+          });
+          return on === undefined ? null : (on as Layer);
+        };
+        // The one under the pointer lights up, by its name or itself, and the others step back.
+        const { offsetX, offsetY, scale } = geometry;
+        const under =
+          pointer.on && current.presses && !current.onControl
+            ? current.layerAt(offsetX + pointer.stage.x * scale, offsetY + pointer.stage.y * scale)
+            : null;
+        current.boardHover = under ?? -1;
+        const lighted = hovered >= 0 ? hovered : current.boardHover;
+        const { settle, moving } = settling(frame);
+        const { weights, glows } = current;
+        const others = hovered >= 0 ? OTHERS.byName : OTHERS.itself;
+        weights.forEach((weight, i) => {
+          weights[i] = settle(weight, lighted < 0 || lighted === i ? 1 : others, 0.004, 14);
+          glows[i] = settle(glows[i], lighted === i ? 1 : 0, 0.004, 14);
+        });
 
         const { focus, hit, pointed, told, running } = current.focus.step(frame, pile, {
           ...moment,
@@ -234,21 +283,14 @@ export const Backend = forwardRef<
           mapped: schemaPlane.current?.pointed() ?? -1
         });
         const { tones, lifts, routes, lit, traffic } = current.focus;
-        current.layerAt = (x, y) => {
-          const point = intoGrown(clientToStage(geometry, { x, y }), geometry.grow);
-          const on = [...depths.keys()].reverse().find((level) => {
-            const corners = quadCorners(project, 0, 0, WINDOW_WIDTH, WINDOW_HEIGHT, depths[level]);
-            return containsQuad(corners, point);
-          });
-          return on === undefined ? null : (on as Layer);
-        };
         current.block = (x, y) =>
           inBlock(project, intoGrown(clientToStage(geometry, { x, y }), geometry.grow), apiDepth);
 
         // The pointer's glass lies on what it is on: a key as far up as that has come, a module's routes, a table.
-        // Nothing here answers a press while the stack is on its way, and the glass takes no shape of it.
+        // While the stack is on its way the glass takes no shape of it.
         current.outline = null;
-        const answers = current.stands || (near > 0 && current.focus.calls());
+        const rests = current.stands && tilted === 1 && uiDrop === 1;
+        const answers = rests || (near > 0 && current.focus.calls());
         if (!answers) current.outline = null;
         else if (pointed >= 0) {
           // A table is small and turns white, so the glass is round it.
@@ -266,6 +308,11 @@ export const Backend = forwardRef<
           const over = hit.kind === 'module' && apiReveal > 0 && underBoard(project, corners, apiReveal, apiDepth);
           if (!over) current.outline = stageSheet(geometry, corners, KEY.corner);
         }
+
+        // On what has a word of its own, that is said and not this.
+        const says = current.boardHover >= 0 && !hit && pointed < 0 ? 'Play' : null;
+        if (says !== current.says) lookAgain();
+        current.says = says;
 
         paintTip(view, moment, project, { focus, hit, told: told?.about ?? null }, lifts);
 
@@ -297,6 +344,7 @@ export const Backend = forwardRef<
             apiProgress * remain * overMatching * weights[2],
             visibility[3] * weights[3]
           ],
+          glows,
           boards: segmentProgress(stands, 0.05, 0.7),
           standing,
           around: aroundMatching,
@@ -321,7 +369,7 @@ export const Backend = forwardRef<
           flows: near || 1
         });
         // While the requests play it is their layer that is spoken of.
-        const named = near > 0 && hovered < 0 ? 2 : hovered;
+        const named = near > 0 && hovered < 0 ? 2 : lighted;
         paintNames(view, t, moment, project, depths, visibility, named, made, told?.counted ?? null);
         return {
           tilted,
@@ -366,7 +414,7 @@ export const Backend = forwardRef<
             className="lay"
             aria-label={`${name}, ${count}: play`}
             key={name}
-            onClick={() => onPlay(index as Layer)}
+            onClick={() => onPlay(index as Layer, state.current.stands)}
             onPointerEnter={() => {
               state.current.labelHover = index;
               invalidate();

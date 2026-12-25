@@ -86,9 +86,9 @@ const Stage = ({ stage: { label, detail, tools, insight, board }, open, onToggle
       </h3>
       <span
         aria-hidden
-        className="build-board col-start-2 row-span-2 row-start-1 mx-auto w-full max-w-64 sm:my-7 sm:max-w-none xl:my-9">
+        className="build-board col-start-2 row-span-2 row-start-1 mx-auto w-full max-w-64 sm:-mx-[clamp(0.5rem,1.1vw,1.375rem)] sm:my-6 sm:w-auto sm:max-w-none xl:my-8">
         {board.map((picture) => (
-          <img key={picture} src={picture} width={800} height={470} alt="" loading="lazy" decoding="async" />
+          <img key={picture} src={picture} width={920} height={567} alt="" loading="lazy" decoding="async" />
         ))}
       </span>
       <div className="build-caption grid text-sm leading-snug xl:text-base">

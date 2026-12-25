@@ -101,6 +101,8 @@ interface Run {
   readonly kind: PileKind;
   readonly view: Matrix;
   readonly light: Light;
+  /** Nothing shows through any of it. */
+  readonly solid: boolean;
   readonly from: number;
   to: number;
 }
@@ -139,10 +141,10 @@ export class Pile {
     this.view = this.air = air;
     this.light = LIGHT;
   }
-  private run(kind: PileKind, at: number) {
+  private run(kind: PileKind, at: number, solid = false) {
     const last = this.runs[this.runs.length - 1];
-    if (last?.kind === kind && last.view === this.view) last.to = at + 1;
-    else this.runs.push({ kind, view: this.view, light: this.light, from: at, to: at + 1 });
+    if (last?.kind === kind && last.view === this.view && last.solid === solid) last.to = at + 1;
+    else this.runs.push({ kind, view: this.view, light: this.light, solid, from: at, to: at + 1 });
   }
   sheet(sheet: Sheet) {
     const { data, count } = this.sheets;
@@ -198,6 +200,6 @@ export class Pile {
     data[at++] = block.label ?? -1;
     data[at++] = block.ink ?? 0;
     data[at] = block.print ?? 1;
-    this.run('blocks', this.blocks.count++);
+    this.run('blocks', this.blocks.count++, block.alpha >= 1);
   }
 }

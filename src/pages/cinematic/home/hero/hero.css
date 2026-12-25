@@ -153,9 +153,9 @@
   z-index: 1;
 }
 .cin-cards canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 /* Never seen: the flight to a project's page takes the picture from here. */
 .cin-card-copy {

@@ -20,6 +20,7 @@ import { partsAt, restAt, timeAt, unitsAt } from '@/lib/cinematic/score';
 import { HOME_SCROLL_END, HOME_SCROLL_UNIT, HOME_TIMELINE, homeScrollUnits } from '@/lib/cinematic/timeline';
 import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 import { lastProjectIndex } from '@/lib/last-project';
+import { savesData } from '@/lib/media';
 import { preloadPortfolioRoute } from '@/lib/route-preload';
 
 import { Bridge, type BridgeHandle } from './bridge/bridge';
@@ -176,6 +177,10 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     measure: measureDestination,
     takeRow: (row, now) => cards.current?.open(row, now) ?? false,
     invalidate,
+    // The strips' pictures come next: a visitor who scrolls at once is there in a few seconds.
+    onLoaded: () => {
+      if (!savesData()) bridge.current?.prepare(geometry.current);
+    },
     // The whole film renders again for it while the hero plays in, so it is done in slices.
     onDone: () => startTransition(() => setShowLoader(false))
   });
@@ -384,8 +389,19 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
   // no frame.
   useEffect(() => {
     if (showLoader) return;
-    const ahead = [process, skills, footerRef].map((section) => () => section.current?.prepare());
-    return whenIdle(ahead, HERO_INTRO_MS);
+    const early = !savesData();
+    // Where no loader has seen to it.
+    if (early) bridge.current?.prepare(geometry.current);
+    return whenIdle(
+      [
+        ...(process.current?.prepare() ?? []),
+        ...(early ? [() => space.current?.fetch()] : []),
+        () => skills.current?.prepare(),
+        ...(footerRef.current?.prepare() ?? [])
+      ],
+      HERO_INTRO_MS,
+      { calm: true }
+    );
   }, [showLoader]);
 
   // The picture that was clicked becomes the way in: it grows over the film, and the project's page is behind it.
@@ -425,6 +441,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
           <Process
             ref={process}
             invalidate={invalidate}
+            onLayers={() => seek(LAYERS_T, glide)}
             onSelectFindafew={() => openProject('findafew', undefined, null, stage.current?.querySelector('.proc-pUI'))}
           />
           <div aria-owns={READ_AFTER_BUILD} />

@@ -368,7 +368,7 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
         current.geometry = geometry;
         // Under the loader everything is made ready for its row to be taken over.
         const early = wanted && startedAt === null && !reducedMotion && stage.open();
-        if (shown || early) CARDS.forEach(({ picture }) => stage.want(picture, true));
+        if (shown || early) CARDS.forEach(({ picture, byName }) => stage.want(picture, true, byName));
         if (!shown) {
           if (early && stage.ready()) stage.hand(now);
           stage.rest();

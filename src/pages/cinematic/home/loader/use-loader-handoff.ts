@@ -20,6 +20,8 @@ interface LoaderHandoffOptions {
   /** Gives the loader's row to what floats round the name, if that is ready for it. */
   readonly takeRow: (row: readonly RowCard[], now: number) => boolean;
   readonly invalidate: () => void;
+  /** All that the loader waits for is there. */
+  readonly onLoaded: () => void;
   /** The loader has finished and can go. */
   readonly onDone: () => void;
 }
@@ -28,7 +30,15 @@ interface LoaderHandoffOptions {
  * The loader's hand-off to the film: where it lands, how much of what it waits for has loaded, and the
  * hero intro that starts when it lands.
  */
-export function useLoaderHandoff({ loader, showLoader, measure, takeRow, invalidate, onDone }: LoaderHandoffOptions) {
+export function useLoaderHandoff({
+  loader,
+  showLoader,
+  measure,
+  takeRow,
+  invalidate,
+  onLoaded,
+  onDone
+}: LoaderHandoffOptions) {
   const intro = useRef<HeroIntro>(showLoader ? { startedAt: null, handedAt: Infinity } : { startedAt: -1 });
   const destination = useRef<LoaderDestination | null>(null);
   const progress = useRef({ loaded: 0, total: 1 });
@@ -43,6 +53,7 @@ export function useLoaderHandoff({ loader, showLoader, measure, takeRow, invalid
       showLoader
         ? settleLoaderAssets(resolve(), (loaded, total) => {
             progress.current = { loaded, total };
+            if (loaded === total) onLoaded();
             invalidate();
           })
         : undefined,

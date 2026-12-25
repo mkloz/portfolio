@@ -1,6 +1,7 @@
 import { glassPath } from '@/components/glass/glass';
 import type { GlassShape } from '@/components/glass/glass-box';
 import { easeSegment, lerp, segmentProgress, smoothstep } from '@/lib/cinematic/easing';
+import { inPieces } from '@/lib/cinematic/pieces';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, StageGeometry } from '@/lib/cinematic/types';
 
@@ -27,6 +28,8 @@ const cleared = (past: number) =>
   1 - 0.85 * segmentProgress(past, 0, 0.3) * (1 - smoothstep(segmentProgress(past, 0.5, 1.7)));
 /** The dots are printed for the window as it is, and again once it has grown or shrunk by more than this share. */
 const PRINT_HOLDS = 0.1;
+/** The film may leave no idle moment at all: a piece of the printing waits for one no longer than this. */
+const PIECE_WITHIN_MS = 40;
 
 export function createFilms(root: HTMLElement) {
   const films = all<HTMLElement>(root, '.cin-bridge-strip').map((element, row) => ({
@@ -36,6 +39,7 @@ export function createFilms(root: HTMLElement) {
     frames: all<HTMLElement>(element, '.cin-bridge-picture').map((picture, i) => ({
       element: picture,
       dots: required<HTMLCanvasElement>(picture, 'canvas'),
+      width: STRIPS[row].frames[i].width,
       middle: STRIPS[row].frames[i].x + STRIPS[row].frames[i].width / 2
     })),
     /** Where its left end is, and how far it has moved up or down, out of the way. */
@@ -43,32 +47,44 @@ export function createFilms(root: HTMLElement) {
     off: 0
   }));
   const goes = films[LEAVES[0]].frames[LEAVES[1]];
-  /** How large the stage was when the pictures were last printed, 0 before that, and those still waiting. */
+  /** How large the stage was when the pictures were last printed, 0 before that; and what is still to be done of it. */
   let printed = 0;
-  let waiting: (() => void)[] = [];
+  let forget = () => {};
   let passing = false;
   let waved = true;
 
-  const forget = () => {
-    for (const cancel of waiting) cancel();
-    waiting = [];
-  };
-  const print = (scale: number) => {
+  const print = async (scale: number) => {
     printed = scale;
     forget();
-    for (const picture of films.flatMap(({ images }) => images)) {
-      picture.src ||= picture.dataset.src ?? '';
-      const dots = picture.parentElement?.querySelector('canvas');
-      if (!dots) continue;
-      const { width, height } = picture;
-      void picture.decode().then(
-        () => {
-          // One picture to an idle moment: together they would hold up the reel.
-          if (printed === scale)
-            waiting.push(whenIdle([() => printDots(dots, picture, width * scale, height * scale)], 0));
-        },
-        () => undefined
-      );
+    // The middle of a strip is on the screen for longest, so those come first.
+    const pictures = films
+      .flatMap(({ images, frames }, row) =>
+        frames.map((frame, i) => ({ ...frame, image: images[i], out: Math.abs(frame.middle - STRIPS[row].width / 2) }))
+      )
+      .sort((a, b) => a.out - b.out)
+      .map((picture) => {
+        const { element, image } = picture;
+        image.src ||= image.dataset.src ?? '';
+        const there = image.decode().then(
+          () => !!(element.dataset.has ??= 'picture'),
+          () => false
+        );
+        return { ...picture, there };
+      });
+    // Those behind the pointer's glass are the same files.
+    for (const { images } of films) for (const image of images) image.src ||= image.dataset.src ?? '';
+    // One after another, a piece at a time: together they would hold up the film.
+    for (const { element, dots, width, image, there } of pictures) {
+      if (!(await there)) continue;
+      if (printed !== scale) return;
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          element.dataset.has = 'dots';
+          resolve();
+        };
+        const work = printDots(dots, image, width * scale, STRIP_HEIGHT * scale);
+        forget = whenIdle([inPieces(work, done)], 0, { within: PIECE_WITHIN_MS });
+      });
     }
   };
 
@@ -77,9 +93,9 @@ export function createFilms(root: HTMLElement) {
       printed = 0;
       forget();
     },
-    /** Its pictures load once the reel is on screen, not with the page. */
+    /** Asks for the pictures and prints them, and again for a window of another size. */
     load({ scale }: StageGeometry) {
-      if (Math.abs(scale / printed - 1) > PRINT_HOLDS) print(scale);
+      if (Math.abs(scale / printed - 1) > PRINT_HOLDS) void print(scale);
     },
     /** Where the picture is that comes forward. */
     leaving: () => ({

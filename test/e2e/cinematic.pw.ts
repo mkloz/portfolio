@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { lerp } from '../../src/lib/cinematic/easing';
+import { beatAt } from '../../src/lib/cinematic/score';
 import { HOME_TIMELINE as K } from '../../src/lib/cinematic/timeline';
 import { loaded, settle, SETTLE_MS, standAt } from '../support';
 
@@ -63,6 +64,25 @@ test('a stationary pointer releases the project image when the reel scrolls away
   await expect(page.locator('.cin-bridge-statement')).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
   await expect(label).not.toHaveClass(/is-on/);
   await expect(next).toHaveCSS('filter', 'none');
+});
+
+test('no picture beside the paragraph is an empty frame, however soon a visitor is there', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await standAt(page, READING);
+  await expect(page.locator('.cin-bridge-statement')).toHaveCSS('opacity', '1', { timeout: SETTLE_MS });
+  /** A picture is itself, or printed in dots: its canvas never covers it with nothing. */
+  const pictures = () =>
+    page.locator('.cin-bridge-picture').evaluateAll((all) =>
+      all.map((picture) => {
+        const [image, dots] = [picture.querySelector('img')!, picture.querySelector('canvas')!];
+        if (!dots.checkVisibility()) return image.naturalWidth ? 'picture' : 'empty';
+        const { data } = dots.getContext('2d')!.getImageData(0, 0, dots.width, dots.height);
+        return data.some(Boolean) ? 'dots' : 'empty';
+      })
+    );
+  expect(await pictures()).not.toContain('empty');
+  await expect.poll(async () => new Set(await pictures()), { timeout: 40_000 }).toEqual(new Set(['dots']));
 });
 
 test('hover lights a word without advancing the paragraph and carries the full stop', async ({ page }) => {
@@ -293,6 +313,38 @@ test('the side menu opens for the layers of the build, and each one pressed play
   await expect(layers).toHaveAttribute('data-open', 'false', { timeout: SETTLE_MS });
 });
 
+test('a layer lights up under the pointer and can be pressed as soon as the stack comes apart', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  const process = page.locator('.cin-process');
+  const lit = page.locator('.lay[data-lit="true"]');
+  // While the boards still draw apart, long before they rest.
+  await page.mouse.move(4, height - 4);
+  await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), 1000 * beatAt('apart', 0.75));
+  await expect(page.locator('.lay').first()).toBeVisible({ timeout: SETTLE_MS });
+  await expect(lit).toHaveCount(0);
+  await page.mouse.move(0.6 * width, 0.5 * height, { steps: 3 });
+  await expect(lit).toHaveCount(1, { timeout: SETTLE_MS });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(process).toHaveAttribute('data-playing', 'true', { timeout: SETTLE_MS });
+  await page.keyboard.press('Escape');
+  await expect(process).toHaveAttribute('data-playing', 'false', { timeout: SETTLE_MS });
+  // The camera is on its way in already: it comes back out, and then the layer plays.
+  await page.mouse.move(4, height - 4);
+  const deep = 1000 * beatAt('enter', 0.25);
+  await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), deep);
+  // The interface is up and away before it sets off.
+  await expect(page.locator('.lay').last()).toBeHidden({ timeout: SETTLE_MS });
+  await page.mouse.move(0.4 * width, 0.7 * height, { steps: 3 });
+  await expect(lit).toHaveCount(1, { timeout: SETTLE_MS });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(process).toHaveAttribute('data-playing', 'true', { timeout: 2 * SETTLE_MS });
+  expect(await page.evaluate(() => scrollY)).toBeLessThan(deep - 100);
+});
+
 test('the full stop of "Skills." runs over the letters when it is pressed, and comes back', async ({ page }) => {
   await page.goto('/');
   await settle(page);
@@ -401,16 +453,26 @@ test('the version switch sits on the home only, keeps the page both ways and is 
 
 test('a window narrower than a desktop gets the simple version', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/');
-  await settle(page);
-
   await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto('/');
   await expect(page.locator('html')).not.toHaveAttribute('data-experience', 'cinematic');
   await expect(page.getByRole('heading', { name: 'Mykhailo Kloz', level: 1 })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await settle(page);
   expect(errors).toEqual([]);
+});
+
+test('the film stays while the tools of the browser take room beside it', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  const film = page.locator('.cin-home');
+  await page.setViewportSize({ width: 900, height: 800 });
+  // The window is judged a moment after it last changed.
+  await page.waitForTimeout(600);
+  await expect(film).toHaveCount(1);
+  await page.setViewportSize({ width: 700, height: 800 });
+  await expect(film).toHaveCount(0);
 });
 
 test.describe('a phone with motion on', () => {

@@ -1,5 +1,5 @@
 const CANONICAL_HOSTNAME = 'www.mkloz.com';
-const ALIAS_HOSTNAMES = new Set(['me.mkloz.com', 'mkloz-portfolio.pages.dev', 'portfolio.mkloz.com']);
+const ALIAS_HOSTNAMES = new Set(['mkloz.com', 'me.mkloz.com', 'mkloz-portfolio.pages.dev', 'portfolio.mkloz.com']);
 
 export async function onRequest(context) {
   const url = new URL(context.request.url);

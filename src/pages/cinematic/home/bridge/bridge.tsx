@@ -41,6 +41,8 @@ const RING = 1000;
 
 export interface BridgeHandle {
   measure(): void;
+  /** Asks for the strips' pictures and prints them, so that they are there however quickly the film gets to them. */
+  prepare(geometry: StageGeometry): void;
   paint(frame: HomeFrame, parts: Parts): boolean;
   /** Where Findafew's picture is that comes forward out of its strip, in stage units. */
   leaving(): { readonly x: number; readonly y: number; readonly width: number } | undefined;
@@ -160,6 +162,7 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
       dom.current?.kick.measure();
       dom.current?.word.measure();
     },
+    prepare: (geometry) => dom.current?.films.load(geometry),
     leaving: () => dom.current?.films.leaving(),
     word: () => dom.current?.word.type() ?? null,
     paint(frame, { word: wordTime, arrive }) {
@@ -265,14 +268,22 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
                       onOpenProject(project, event.currentTarget.querySelector('img'));
                     }
                   }}>
-                  <img data-src={src} alt="" width={width} height={STRIP_HEIGHT} decoding="async" />
+                  <img data-src={src} alt="" width={width} height={STRIP_HEIGHT} decoding="async" fetchPriority="low" />
                   <canvas />
                 </a>
               ))}
               {/* The pictures themselves, seen only where the pointer's glass is. */}
               <div className="cin-bridge-clear">
                 {frames.map(({ src, width }) => (
-                  <img key={src} data-src={src} alt="" width={width} height={STRIP_HEIGHT} decoding="async" />
+                  <img
+                    key={src}
+                    data-src={src}
+                    alt=""
+                    width={width}
+                    height={STRIP_HEIGHT}
+                    decoding="async"
+                    fetchPriority="low"
+                  />
                 ))}
               </div>
             </div>

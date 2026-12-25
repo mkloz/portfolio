@@ -10,7 +10,7 @@ import { MotionContext } from '@/experience/experience-context';
 import type { CinematicEntry, CinematicProps } from '@/experience/experience-gate';
 import { ExperienceGate } from '@/experience/experience-gate';
 import { ExperienceSwitch } from '@/experience/experience-switch';
-import { CINEMATIC_CAPABILITY } from '@/experience/preference';
+import { CINEMATIC_CAPABILITY, MOUSE } from '@/experience/preference';
 import { PORTFOLIO_ROUTE_IDS } from '@/experience/route-ids';
 
 const storageKey = 'mk-experience';
@@ -40,6 +40,8 @@ describe('experience gate', () => {
   let root: Root;
   let capability: ReturnType<typeof createMedia>;
   let motion: ReturnType<typeof createMedia>;
+  /** Whether there still is a mouse once the window is not what the film asks for. */
+  let mouse: ReturnType<typeof createMedia>;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -47,12 +49,15 @@ describe('experience gate', () => {
     vi.stubGlobal('scrollTo', vi.fn());
     capability = createMedia(true);
     motion = createMedia(false);
+    mouse = createMedia(false);
     vi.stubGlobal('matchMedia', (query: string) => {
       if (query === CINEMATIC_CAPABILITY) return capability;
       if (query === motionQuery) return motion;
+      if (query === MOUSE) return mouse;
       throw new Error(`Unexpected media query ${query}`);
     });
     window.localStorage.clear();
+    window.sessionStorage.clear();
     container = document.createElement('div');
     root = createRoot(container);
   });
@@ -119,6 +124,46 @@ describe('experience gate', () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     expect(shell()).toBe('classic');
+  });
+
+  describe('in a window that gets smaller', () => {
+    const shrinkTo = (width: number, height: number, density = 1) =>
+      act(async () => {
+        vi.stubGlobal('innerWidth', width);
+        vi.stubGlobal('innerHeight', height);
+        vi.stubGlobal('devicePixelRatio', density);
+        capability.change(false);
+        await vi.advanceTimersByTimeAsync(300);
+      });
+    beforeEach(() => mouse.change(true));
+
+    it('keeps the film while the tools of the browser stand beside it, until there is hardly any window left', async () => {
+      await start();
+      await shrinkTo(900, 860);
+      expect(shell()).toBe('cinematic');
+      await shrinkTo(1900, 460);
+      expect(shell()).toBe('cinematic');
+      await shrinkTo(700, 860);
+      expect(shell()).toBe('classic');
+    });
+
+    it('gives way to Classic when it is zoomed in, or has no mouse any more', async () => {
+      await start();
+      await shrinkTo(960, 470, 2);
+      expect(shell()).toBe('classic');
+      await shrinkTo(960, 470);
+      expect(shell()).toBe('cinematic');
+      mouse.change(false);
+      await shrinkTo(960, 860);
+      expect(shell()).toBe('classic');
+    });
+
+    it('does not open the film in one that was small from the start', async () => {
+      capability.change(false);
+      const { load } = await start();
+      expect(shell()).toBe('classic');
+      expect(load).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps Classic while no Cinematic entry is registered', async () => {
@@ -235,7 +280,7 @@ describe('experience gate', () => {
     });
     expect(shell()).toBe('cinematic');
     expect(load).toHaveBeenCalledTimes(1);
-    expect(write).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalledWith(storageKey, expect.anything());
   });
 
   it.each(['/projects/findafew', '/projects/uevent', '/projects/missing', '/contact/success', '/missing'])(

@@ -1,11 +1,11 @@
 import './skills.css';
 
 import type { KeyboardEvent } from 'react';
-import { forwardRef, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef } from 'react';
+import { forwardRef, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { cinematicImages } from '@/assets/cinematic/images';
 import { type GlassBox, outlineShape } from '@/components/glass/glass-box';
-import { traceOutline, within } from '@/components/glass/outline';
+import { traceAhead, traceOutline, within } from '@/components/glass/outline';
 import { lookAgain } from '@/components/motion/look-again';
 import { skillGroups } from '@/data/cinematic/home-skills';
 import { dampingFactor, segmentProgress } from '@/lib/cinematic/easing';
@@ -19,22 +19,27 @@ import { whenIdle } from '../dom';
 import { setInert, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
 import { ATLAS_FONT_SIZE, createGlyphAtlas, type GlyphAtlas, releaseGlyphAtlas, SKILLS_FONT } from './glyph-atlas';
+import { createInk, type Ink } from './ink-gl';
 import {
   buildPortraitCache,
   createGatherCache,
+  FIRST_LANDS,
   GATHER_COMPLETE,
   type GatherCache,
   makeSilhouette,
+  paintFlight,
   paintPortrait,
   photoFormed,
   type PortraitReveal,
+  rasterOf,
+  rasterSize,
   rehearsePortrait,
   releaseGatherCache,
   releasePortraitCache,
   updatePortraitReveal
 } from './portrait-art';
 import { createPortraitLetters, type PortraitLetters, portraitPhoto } from './portrait-letters';
-import { type CanvasFit, paintRibbons } from './ribbon-art';
+import { type CanvasFit, CLEAR, paintRibbons } from './ribbon-art';
 import {
   closeRibbonMenu,
   createRibbonMenu,
@@ -66,6 +71,9 @@ import { SkillBand, type SkillBandHandle } from './skill-band';
 
 // Until the display face loads, the atlas is drawn in the prototype's fallback.
 const FALLBACK_FONT = "400 96px Impact, 'Arial Narrow', sans-serif";
+/** How often to ask whether the shaders are ready, and how many times what was lost is made again. */
+const ASK_MS = 60;
+const RENEWS = 2;
 /** A window that has not changed for this long has the size it was dragged to. */
 const RESIZED_MS = 300;
 // The ribbons light up at the menu's rate.
@@ -137,10 +145,13 @@ function createScene() {
     fit,
     /** The stage in the window, for the glass. */
     window: { scale: 1, x: 0, y: 0 },
-    /** The canvas's own pixels, which it has only while something is drawn on it. */
+    /** What prints the ribbons and the letters in the air, whose letters it has, and how often it was made again. */
+    ink: null as Ink | null,
+    inked: null as GlyphAtlas | null,
+    renews: 0,
+    /** The window in the canvas's own pixels. */
     size: [0, 0],
-    drawn: false,
-    /** What the landed portrait was last drawn from; while it stays the same the canvas is left as it is. */
+    /** What both canvases were last drawn from; while it stays the same they are left as they are. */
     still: '',
     t: 0,
     /** Where the pointer is on the stage, while it is there. */
@@ -155,9 +166,9 @@ const FIGURE_FILL = 7;
 /** The photo fades out at the bottom of the window. The glass does not end there: the figure goes on this far below. */
 const FIGURE_BELOW = 60;
 const FIGURE_CELLS = 110_000;
-function figureLine(silhouette: HTMLCanvasElement, scale: number) {
+function figureOrder(silhouette: HTMLCanvasElement, scale: number): Parameters<typeof traceOutline> {
   const [width, height, below] = [portraitPhoto.width, portraitPhoto.height, FIGURE_BELOW].map((side) => side * scale);
-  return traceOutline(
+  return [
     `figure ${width.toFixed(0)}`,
     [width, height + below],
     FIGURE_ROOM * scale,
@@ -170,12 +181,12 @@ function figureLine(silhouette: HTMLCanvasElement, scale: number) {
         context.drawImage(silhouette, 0, row, silhouette.width, 1, 0, height * 0.96, width, height * 0.04 + below);
     },
     { cells: FIGURE_CELLS }
-  );
+  ];
 }
 /** The footer's portrait, once it is the photo and the pointer is on it or just beside it. */
 function figureUnder({ silhouette, t, pointer, window: { scale, x, y } }: Scene): GlassBox | null {
   if (!silhouette || !pointer || t < K.toPhoto[1]) return null;
-  const line = figureLine(silhouette, scale);
+  const line = traceOutline(...figureOrder(silhouette, scale));
   if (!line) return null;
   const at = [x + portraitPhoto.x * scale, y + portraitPhoto.y * scale] as const;
   const box = outlineShape(line, ...at, 'panel', FIGURE_ROOM * scale);
@@ -191,6 +202,8 @@ function releaseScene(scene: Scene) {
   scene.cacheKey = '';
   scene.gather = null;
   scene.gatherKey = '';
+  scene.ink?.dispose();
+  scene.ink = scene.inked = null;
 }
 
 /** The part of the list that its sheet has opened, in the list's own pixels: the text shows no further than that. */
@@ -209,6 +222,7 @@ function openedPart(sheet: Sheet, top: number) {
 
 export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ onSeek, invalidate }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const groups = useRef<HTMLDivElement>(null);
   const groupButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -216,6 +230,9 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
   const sceneRef = useRef<Scene | null>(null);
   if (!sceneRef.current) sceneRef.current = createScene();
   const scene = sceneRef.current;
+  const [missing, setMissing] = useState(false);
+  // Without it the simple version takes the film's place, as it does without the space (space.tsx).
+  if (missing) throw new Error('The film needs WebGL 2.');
 
   const bandFor = (ribbon: number) => bands.current[scene.ribbons[ribbon].group];
   const fontReady = () => document.fonts?.check(SKILLS_FONT) ?? false;
@@ -236,6 +253,33 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         advance: (char) => (atlas.glyphs.get(char)?.advance ?? 0) / ATLAS_FONT_SIZE
       });
     return atlas;
+  }
+
+  /** What prints the ribbons, once its shaders are ready. */
+  function ensureInk(atlas: GlyphAtlas) {
+    if (!scene.ink && paper.current) {
+      scene.ink = createInk(CLEAR, () => {
+        scene.ink?.dispose();
+        scene.ink = scene.inked = null;
+        scene.still = '';
+        if (scene.renews++ < RENEWS) invalidate();
+        else setMissing(true);
+      });
+      if (scene.ink) paper.current.append(scene.ink.canvas);
+      else setMissing(true);
+    }
+    const { ink } = scene;
+    try {
+      if (!ink?.ready()) return null;
+    } catch {
+      setMissing(true);
+      return null;
+    }
+    if (scene.inked !== atlas) {
+      scene.inked = atlas;
+      ink.setLetters(atlas.white);
+    }
+    return ink;
   }
 
   function ensureCache(atlas: GlyphAtlas) {
@@ -262,19 +306,29 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
   /** Everything the portrait takes, a piece for each idle moment. */
   function makeReady(delay = 0) {
     scene.ahead?.();
-    const portrait = () => (fontReady() && scene.silhouette ? scene.atlas && ensureCache(scene.atlas) : null);
+    const portrait = () => (fontReady() && scene.silhouette && scene.atlas ? ensureCache(scene.atlas) : null);
     scene.ahead = whenIdle(
       [
         // Made in the fallback face, it would be made again once the display face loads.
-        () => fontReady() && ensureAtlas(),
-        portrait,
+        () => void (fontReady() && ensureAtlas()),
+        () => void (fontReady() && scene.atlas && ensureInk(scene.atlas)),
+        () => void portrait(),
         () => {
           const cache = portrait();
           if (cache) rehearsePortrait(cache, ensureGather(), scene.fit);
         },
-        () => scene.silhouette && figureLine(scene.silhouette, scene.window.scale)
+        () => {
+          // Its first drawing takes the graphics card longest.
+          const ink = scene.t < K.thIn[0] && scene.atlas && ensureInk(scene.atlas);
+          if (!ink) return;
+          ink.begin(scene.size[0], scene.size[1], scene.fit);
+          ink.letter(0, 0, 0, 1, 0, 1, 1, 0);
+          ink.end();
+        },
+        () => (scene.silhouette ? traceAhead(...figureOrder(scene.silhouette, scene.window.scale)) : undefined)
       ],
-      delay
+      delay,
+      { calm: true }
     );
   }
 
@@ -384,8 +438,15 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       if (!view) return;
       const dpr = Math.min(geometry.viewport.dpr || 1, MAX_CANVAS_DPR);
       scene.size = [geometry.viewport.width, geometry.viewport.height].map((side) => Math.round(side * dpr));
-      if (scene.drawn) [view.width, view.height] = scene.size;
       scene.fit = { scale: geometry.scale * dpr, x: geometry.offsetX * dpr, y: geometry.offsetY * dpr };
+      // As large as the portrait, and no larger.
+      const [width, height] = rasterSize(scene.fit);
+      const { left, top } = rasterOf(scene.fit);
+      if (view.width !== width) view.width = width;
+      if (view.height !== height) view.height = height;
+      style(view, 'width', `${width / dpr}px`);
+      style(view, 'height', `${height / dpr}px`);
+      style(view, 'transform', `translate(${left / dpr}px,${top / dpr}px)`);
       scene.window = { scale: geometry.scale, x: geometry.offsetX, y: geometry.offsetY };
       scene.still = '';
       if (scene.ahead) makeReady(RESIZED_MS);
@@ -415,22 +476,14 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
             band?.clearUsage();
           }
         }
-        if (scene.drawn) {
-          // As large as the window, it would lie over the whole film as an empty layer.
-          view.width = view.height = 0;
-          style(view, 'visibility', 'hidden');
-          scene.drawn = false;
-        }
+        // Shown, they would lie over the whole film as empty layers.
+        style(view, 'visibility', 'hidden');
+        if (paper.current) style(paper.current, 'visibility', 'hidden');
         scene.still = '';
         return;
       }
       const atlas = ensureAtlas();
       if (!atlas) return;
-      if (!scene.drawn) {
-        [view.width, view.height] = scene.size;
-        style(view, 'visibility', 'visible');
-        scene.drawn = true;
-      }
       const context = view.getContext('2d');
       if (!context) return;
       const { fit } = scene;
@@ -503,14 +556,26 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
           : t >= K.brk[1]
             ? `gather|${t}|${scene.cacheKey}`
             : '';
+      // The ribbons and the letters in the air are printed on one canvas, and what of the portrait has landed is on
+      // the other, under it.
+      const flying = t < GATHER_COMPLETE || !cache;
+      const landed = t > FIRST_LANDS && !!cache;
+      if (paper.current) style(paper.current, 'visibility', flying ? 'visible' : 'hidden');
+      style(view, 'visibility', landed ? 'visible' : 'hidden');
       if (!still || still !== scene.still) {
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        context.clearRect(0, 0, view.width, view.height);
-        context.setTransform(fit.scale, 0, 0, fit.scale, fit.x, fit.y);
-        paintRibbons(context, atlas, fit, ribbons, menu, t);
-        const gathering = t > K.gather[0] && t < GATHER_COMPLETE ? ensureGather() : null;
-        if (portrait) paintPortrait(context, atlas, fit, portrait, ribbons, t, cache, reveal, gathering);
-        context.globalAlpha = 1;
+        const ink = flying ? ensureInk(atlas) : null;
+        if (flying && !ink) return now + ASK_MS;
+        if (ink) {
+          ink.begin(scene.size[0], scene.size[1], fit);
+          paintRibbons(ink, atlas, fit, scene.size[0], ribbons, menu, t);
+          if (portrait) paintFlight(ink, atlas, portrait, ribbons, t, !!cache);
+          ink.end();
+        }
+        if (landed && portrait) {
+          context.globalAlpha = 1;
+          context.clearRect(0, 0, view.width, view.height);
+          paintPortrait(context, fit, portrait, t, cache, reveal, t < GATHER_COMPLETE ? ensureGather() : null);
+        }
       }
       scene.still = still;
 
@@ -564,7 +629,8 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
 
   return (
     <>
-      <canvas ref={canvas} className="cin-skills-canvas" style={{ visibility: 'hidden' }} aria-hidden="true" />
+      <canvas ref={canvas} className="cin-skills-canvas" aria-hidden="true" />
+      <div ref={paper} className="cin-skills-paper" aria-hidden="true" />
       <div
         id={READING_IDS.skillGroups}
         ref={groups}

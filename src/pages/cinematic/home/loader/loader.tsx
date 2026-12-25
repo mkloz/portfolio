@@ -5,7 +5,15 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { CinematicImageAsset } from '@/assets/cinematic/images';
 import { createSheetRenderer, flightCloth, type Sheet, type SheetRenderer } from '@/components/motion/sheet-gl';
 import { ExperienceSwitch } from '@/experience/experience-switch';
-import { clamp, easeInOutCubic, easeInOutExpo, easeOutExpo, lerp, smoothstep } from '@/lib/cinematic/easing';
+import {
+  clamp,
+  dampingFactor,
+  easeInOutCubic,
+  easeInOutExpo,
+  easeOutExpo,
+  lerp,
+  smoothstep
+} from '@/lib/cinematic/easing';
 import { reducedMotion } from '@/lib/media';
 import { cn } from '@/lib/utils';
 
@@ -41,6 +49,8 @@ export interface LoaderProps {
 // An asset-gated progress line, then the row opens, the cards fly in and the black gives way to the page.
 const MIN_PRELOAD_MS = 700;
 const MAX_PRELOAD_MS = 2600;
+/** The line follows what has loaded at this rate, per second. */
+const LINE_FOLLOWS = 13.4;
 // The row, timed as on surya-aditya.com: each side card slides out from behind the middle one over 1.3 s,
 // 60 ms after the one inside it.
 const REVEAL_DELAY_MS = 580;
@@ -94,6 +104,8 @@ interface LoaderElements {
 
 interface LoaderState {
   start?: number;
+  /** When it was painted last. */
+  at?: number;
   progress: number;
   ready?: number;
   flight?: number;
@@ -245,9 +257,12 @@ export const Loader = forwardRef<LoaderHandle, LoaderProps>(function Loader(
         };
         if (frame.reducedMotion) return settle();
         current.start ??= frame.now;
+        const dt = (frame.now - (current.at ?? frame.now)) / 1000;
+        current.at = frame.now;
         const elapsed = frame.now - current.start;
         const real = Math.min(1, frame.loaded / Math.max(1, frame.total));
-        current.progress += (Math.min(real, Math.min(1, elapsed / MIN_PRELOAD_MS)) - current.progress) * 0.2;
+        const goal = Math.min(real, elapsed / MIN_PRELOAD_MS);
+        current.progress += (goal - current.progress) * dampingFactor(dt, LINE_FOLLOWS);
         if (elapsed > MAX_PRELOAD_MS) current.progress = 1;
         if (current.ready === undefined && current.progress > 0.995 && elapsed >= MIN_PRELOAD_MS) {
           current.ready = frame.now;

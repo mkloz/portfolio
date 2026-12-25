@@ -74,6 +74,14 @@ describe('what a layer of the build plays', () => {
       }
   });
 
+  it('begins although the page is still coming to rest', () => {
+    const tour = started(0);
+    for (let units = 7; units < 7.2; units += 0.01) tour.step(FRAME, HERE, units);
+    expect(tour.leaving).toBe(false);
+    run(tour, 4, 7.2);
+    expect(tour.leaving).toBe(false);
+  });
+
   it('is left when the visitor scrolls on', () => {
     const tour = started(0);
     run(tour, 4);

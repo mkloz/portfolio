@@ -42,6 +42,21 @@ export function setInert(element: HTMLElement, value: boolean) {
   if (element.inert !== value) element.inert = value;
 }
 
+/**
+ * Lays out what is hidden with `content-visibility` ahead of time, a part for each piece of work: left to the scroll, all
+ * of it came due on the frame that shows it.
+ */
+export const layOutAhead = (host: HTMLElement, parts: readonly HTMLElement[]) =>
+  parts.map((_, i) => () => {
+    if (host.style.contentVisibility !== 'hidden') return;
+    const later = parts.slice(i + 1);
+    for (const part of later) part.style.contentVisibility = 'hidden';
+    style(host, 'contentVisibility', 'visible');
+    void host.offsetHeight;
+    style(host, 'contentVisibility', 'hidden');
+    for (const part of later) part.style.contentVisibility = '';
+  });
+
 export function resizeCanvas(canvas: HTMLCanvasElement, width: number, height: number, density: number) {
   const w = Math.round(width * density);
   const h = Math.round(height * density);

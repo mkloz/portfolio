@@ -91,6 +91,8 @@ jobs:
         with:
           name: portfolio-pages-${{ github.sha }}
           path: dist
+          # .well-known/security.txt is in a folder that counts as hidden.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 

@@ -1,9 +1,16 @@
-[data-experience='cinematic'] .cin-skills-canvas {
+/* The portrait, and over it the ribbons and the letters on their way into it (skills.tsx). */
+[data-experience='cinematic'] :is(.cin-skills-canvas, .cin-skills-paper) {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+[data-experience='cinematic'] :is(.cin-skills-paper, .cin-skills-paper canvas) {
+  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
 
 [data-experience='cinematic'] .cin-skills-layer {

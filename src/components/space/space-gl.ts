@@ -342,28 +342,29 @@ const IDLE_FRAMES = 240;
  * is soft at its edges by itself. So a frame that has blocks is drawn in a room of its own and copied to the canvas.
  */
 function createSolidRoom(gl: WebGL2RenderingContext) {
-  const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  const most = gl.getParameter(gl.MAX_SAMPLES);
   let room: { frame: WebGLFramebuffer; colour: WebGLRenderbuffer; depth: WebGLRenderbuffer } | null = null;
   let size = '';
   let idle = 0;
   const parts = [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT];
   return {
     /** From here on it is drawn in there. */
-    enter(width: number, height: number) {
+    enter(width: number, height: number, samples: number) {
       idle = 0;
       if (!room) {
         room = { frame: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() };
         size = '';
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, room.frame);
-      if (size === `${width} ${height}`) return;
-      size = `${width} ${height}`;
+      const next = `${width} ${height} ${samples}`;
+      if (size === next) return;
+      size = next;
       for (const [buffer, format, part] of [
         [room.colour, gl.RGBA8, gl.COLOR_ATTACHMENT0],
         [room.depth, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]
       ] as const) {
         gl.bindRenderbuffer(gl.RENDERBUFFER, buffer);
-        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, width, height);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(samples, most), format, width, height);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, part, gl.RENDERBUFFER, buffer);
       }
     },
@@ -391,6 +392,8 @@ interface Scene {
   readonly height: number;
   /** The canvas's pixels to one of the stage's units. */
   readonly pixel: number;
+  /** How many samples smooth the edge of a block. */
+  readonly samples: number;
   readonly dust: Dust;
   /** The things of the scene, and how they are seen. */
   readonly pile: Pile;
@@ -400,6 +403,9 @@ export interface Space {
   readonly canvas: HTMLCanvasElement;
   /** Whether the shaders are ready. */
   ready(): boolean;
+  /** Draws a little of each kind where nobody sees it. The first time takes the graphics card much longer than all the
+   * others, and would fall in the middle of a movement. */
+  rehearse(): void;
   /** The headers of the tables, in a grid of so many cells, each so many pixels to one of the schema's units. */
   setTables(tables: HTMLCanvasElement, grid: readonly [number, number], fine: number): void;
   /** The names printed on the blocks, in a grid of so many cells. */
@@ -582,6 +588,29 @@ export function createSpace(onLost: () => void): Space | null {
       );
       stale = true;
     },
+    rehearse() {
+      const flat = new Float32Array(16);
+      for (const inRoom of [false, true]) {
+        if (inRoom) solid.enter(4, 4, 4);
+        gl.viewport(0, 0, 4, 4);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthFunc(gl.LEQUAL);
+        for (const program of [programs.ring, programs.dust]) {
+          gl.disable(gl.DEPTH_TEST);
+          program.begin();
+          gl.bindVertexArray(nothing);
+          gl.drawArrays(program === programs.dust ? gl.POINTS : gl.TRIANGLE_STRIP, 0, 4);
+        }
+        if (inRoom) gl.enable(gl.DEPTH_TEST);
+        for (const kind of ['sheets', 'blocks'] as const) {
+          paint(kind, flat, [0, 0, 1]);
+          models[kind].draw(0, 1);
+        }
+        gl.bindVertexArray(null);
+      }
+      solid.leave(4, 4);
+    },
     draw(scene) {
       const { width, height, pixel, dust, pile } = scene;
       const { ring, specks } = pile;
@@ -593,7 +622,7 @@ export function createSpace(onLost: () => void): Space | null {
         gl.activeTexture(gl.TEXTURE0 + PICTURES);
         gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
       }
-      if (blocks) solid.enter(width, height);
+      if (blocks) solid.enter(width, height, scene.samples);
       else solid.skip();
       gl.viewport(0, 0, width, height);
       gl.depthMask(true);
@@ -632,7 +661,10 @@ export function createSpace(onLost: () => void): Space | null {
       if (blocks) gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       for (const kind of ['sheets', 'blocks'] as const) if (pile[kind].count) models[kind].fill(pile[kind]);
-      for (const { kind, view, light, from, to } of pile.runs) {
+      // What is solid comes first, the nearest before the ones behind it: of all that lies under it nothing is worked
+      // out then. The order is kept for the rest, which is laid over what is there.
+      const solids = pile.runs.filter((run) => run.solid).reverse();
+      for (const { kind, view, light, from, to } of [...solids, ...pile.runs.filter((run) => !run.solid)]) {
         paint(kind, view, light);
         models[kind].draw(from, to);
       }
