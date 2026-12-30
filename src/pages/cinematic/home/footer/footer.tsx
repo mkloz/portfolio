@@ -16,6 +16,7 @@ import { easeInOutCubic, easeOutCubic, segmentProgress } from '@/lib/cinematic/e
 import type { Task } from '@/lib/cinematic/pieces';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
+import { learnHint } from '@/lib/hints';
 import { isKeyboardClick } from '@/lib/plain-click';
 import { LOST_PAGE, NAME_PAGE } from '@/lib/secrets';
 
@@ -27,6 +28,11 @@ import { FooterClock } from './footer-clock';
 
 /** Where the paragraph has been read to its full stop. */
 const STOP_T = 12.46;
+/** Where "Skills." stands white. */
+const WORD_T = 13.24;
+
+/** Beside "Let's talk", for whoever has a keyboard under the other hand. */
+const HIRE_HINT = 'Or type HIRE';
 
 /** How far the footer's letters shift with the pointer, in the stage's units. */
 const MARK_GIVES = 22;
@@ -48,11 +54,13 @@ interface FooterProps {
   readonly onPlay: (layer: Layer) => void;
   /** Keyboard and touch keep the letters behind the photo shown; a mouse simply hovers. */
   readonly onPortraitLock: (locked: boolean) => void;
+  /** Pressed with a mouse, the portrait goes to pieces. */
+  readonly onPortraitBurst: () => void;
   readonly onLeave: () => void;
 }
 
 export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
-  { onSeek, onPlay, onPortraitLock, onLeave },
+  { onSeek, onPlay, onPortraitLock, onPortraitBurst, onLeave },
   ref
 ) {
   const root = useRef<HTMLElement>(null);
@@ -130,6 +138,8 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
           aria-label={footer.heading}
           data-glass="caps"
           data-cursor={copied ? answer : undefined}
+          data-hint={HIRE_HINT}
+          data-hint-key="hire"
           // Without a mail program nothing opens, so the address is copied as well, and the page says so beside it.
           onClick={() => {
             setAside(true);
@@ -186,13 +196,20 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
         type="button"
         className="cin-foot-reveal"
         data-glass="drop"
+        data-hint="Press me"
+        data-hint-key="face"
+        data-secret="face"
         aria-pressed={locked}
         aria-label={locked ? 'Show the photo again' : 'Show the portrait in letters'}
         onPointerDown={(event: PointerEvent) => {
           pointerType.current = event.pointerType;
         }}
         onClick={(event) => {
-          if (event.detail !== 0 && pointerType.current === 'mouse') return;
+          if (event.detail !== 0 && pointerType.current === 'mouse') {
+            learnHint('face');
+            onPortraitBurst();
+            return;
+          }
           lock(!locked);
         }}
         onBlur={() => {
@@ -221,13 +238,16 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
           onReach={() => onSeek(chapterTime.contact, null)}
           onLeave={onLeave}
           places={{
+            drop: () => onSeek(chapterTime.top, null),
             name: () => onSeek(chapterTime.top, null),
             table: () => onPlay(0),
             build: () => onPlay(3),
             stop: () => onSeek(STOP_T, null),
+            cut: () => onSeek(WORD_T, null),
+            strum: () => onSeek(chapterTime.skills, null),
+            face: () => onSeek(chapterTime.contact, null),
             names: NAME_PAGE,
-            turn: LOST_PAGE,
-            idle: () => undefined
+            turn: LOST_PAGE
           }}
         />
       </div>

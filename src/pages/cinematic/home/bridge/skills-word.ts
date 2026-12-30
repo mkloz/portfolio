@@ -5,13 +5,15 @@ import { pull, rested, spring } from '@/lib/cinematic/spring';
 import { STAGE_WIDTH } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
+import { findSecret, foundSecrets } from '@/lib/secrets';
 
 import { opacity, style } from '../frame-dom';
+import type { WordCuts } from './word-cuts';
 import { landedOn, runAt, runLasts, type WordPlaces } from './word-run';
 
 // "Skills.", in the middle of the screen. The group that the matching found turns into it (process/group-word.ts).
-// While it stands white its letters are keys: they rise to the pointer, go down when they are pressed, and its full stop
-// can be sent running over them. Then it goes dark and stands behind the ribbons until they fall. Lengths are in stage
+// While it stands white its letters rise to the pointer and can be cut in two (word-cuts.ts), and its full stop can be
+// sent running over them. Then it goes dark and stands behind the ribbons until they fall. Lengths are in stage
 // units.
 
 export const WORD = 'Skills';
@@ -27,10 +29,9 @@ const STOP_ROOM = 0.05;
 const BEHIND = 0.11;
 const GIVES = 16;
 
-/** A letter comes up this far to the pointer, and those beside it less; pressed, it goes down this far. */
+/** A letter comes up this far to the pointer, and those beside it less. */
 const RISES = 12;
 const NEAR = 120;
-const SINKS = 34;
 /** How quickly a letter answers, and how much it wobbles; and how hard the full stop comes down on it, a second. */
 const KEY = [19, 0.36] as const;
 const STAMPS = 620;
@@ -39,6 +40,11 @@ const DRAWN = 0.2;
 const FASTEST = 2600;
 /** Room for the glass round a letter. */
 const ROOM = 8;
+/** Left alone for so long, in seconds, and again so much later, a stroke goes through it by itself until the visitor has
+ * made one. */
+const SHOWS_AFTER = 1.5;
+const SHOWS_AGAIN = 6;
+const SHOWS_MOST = 3;
 
 /** The word as type: where each letter begins, the size and the line it stands on, and its full stop. */
 export interface WordType {
@@ -69,7 +75,11 @@ export function createSkillsWord(root: HTMLElement) {
   let places: WordPlaces = { letters: letters.map(() => 720), stop: 720, floor: 620, capital: HEIGHT };
   /** It stands white and answers. */
   let ready = false;
-  let pressed = -1;
+  let cuts: WordCuts | null = null;
+  let asked = false;
+  /** Seconds it has stood there without a press, and how often it has shown what can be done. */
+  let stands = 0;
+  let shows = 0;
   /** Seconds since the full stop set off, or null while it is in its place. */
   let runs: number | null = null;
   let outline: GlassBox | null = null;
@@ -89,9 +99,9 @@ export function createSkillsWord(root: HTMLElement) {
       if (runs >= runLasts(letters.length)) runs = null;
     }
     const over = pointer && under(pointer) >= 0 ? pointer.x : null;
-    letters.forEach(({ left, width, down }, i) => {
+    letters.forEach(({ left, width, down }) => {
       const away = over === null ? Infinity : (over - left - width / 2) / NEAR;
-      const target = i === pressed ? SINKS : -RISES * Math.exp(-(away ** 2));
+      const target = -RISES * Math.exp(-(away ** 2));
       pull(down, target, ...KEY, dt);
       if (!rested(down, target, 0.05)) moving = true;
     });
@@ -100,8 +110,9 @@ export function createSkillsWord(root: HTMLElement) {
 
   /** The glass round the letter under the pointer. */
   const glassOn = ({ pointer, geometry: { scale, clientRect } }: HomeFrame) => {
-    const letter = letters[under(pointer.stage)];
-    if (!letter) return null;
+    const index = under(pointer.stage);
+    const letter = letters[index];
+    if (!letter || cuts?.cut(index)) return null;
     const line = outlineLetter(letter.char, FACE, letter.width * scale, HEIGHT * scale, ROOM);
     if (!line) return null;
     const top = places.floor - HEIGHT + letter.down.value;
@@ -144,10 +155,39 @@ export function createSkillsWord(root: HTMLElement) {
     outline: () => outline,
     /** Whether its full stop can be pressed. */
     answers: () => ready && runs === null,
-    /** The pointer goes down here, on the stage; or lets go. */
-    press(at: Point | null) {
-      pressed = at ? under(at) : -1;
-      return pressed >= 0;
+    /** The pointer goes down here, on the stage: whether a cut can begin. It may begin beside the word. */
+    press(at: Point) {
+      if (!ready || !cuts || at.y < places.floor - 2 * places.capital || at.y > places.floor + places.capital)
+        return false;
+      stands = 0;
+      cuts.down(at);
+      return true;
+    },
+    draw(at: Point) {
+      cuts?.move(at);
+    },
+    letGo() {
+      cuts?.up();
+    },
+    /** What the cuts are made with comes after the film, which starts without it. */
+    prepare() {
+      if (asked) return;
+      asked = true;
+      void import('./word-cuts').then(
+        ({ createWordCuts }) => {
+          cuts ??= createWordCuts(
+            root,
+            () => ({
+              letters,
+              floor: places.floor,
+              capital: places.capital,
+              inset: (type?.size ?? 0) * BASELINE - places.capital
+            }),
+            () => findSecret('cut')
+          );
+        },
+        () => undefined
+      );
     },
     /** Sends the full stop over the letters. */
     run() {
@@ -165,9 +205,21 @@ export function createSkillsWord(root: HTMLElement) {
       ready = shown && back < 0.4 && !reducedMotion;
       if (!ready) {
         runs = null;
-        pressed = -1;
+        stands = 0;
+        cuts?.clear();
       }
-      const moving = shown && play(dt, pointer.on ? pointer.stage : null);
+      let moving = shown && play(dt, pointer.on ? pointer.stage : null);
+      if (ready && cuts) {
+        stands += Math.min(dt, 0.1);
+        if (shows < SHOWS_MOST && !foundSecrets().includes('cut')) {
+          if (stands > (shows ? SHOWS_AGAIN : SHOWS_AFTER)) {
+            stands = 0;
+            shows++;
+            cuts.show();
+          } else moving = true;
+        }
+        if (cuts.step(dt, (i) => letters[i].down.value)) moving = true;
+      }
       outline = ready && pointer.on ? glassOn(frame) : null;
       if (!shown) return null;
 
@@ -178,6 +230,7 @@ export function createSkillsWord(root: HTMLElement) {
         // A little past its own height, so that nothing of it is left over the floor.
         const y = down.value + leaves(i) * 1.04 * capital;
         style(element, 'transform', y ? `translateY(${y.toFixed(2)}px)` : 'none');
+        style(element, 'visibility', cuts?.cut(i) ? 'hidden' : 'inherit');
       });
 
       const size = STOP * capital;

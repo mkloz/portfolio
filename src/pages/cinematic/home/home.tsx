@@ -15,6 +15,7 @@ import { projectRows, projectSlugs } from '@/data/cinematic/home-reel';
 import { getProjectSummaryBySlug } from '@/data/project-summaries';
 import { SkipIntroContext } from '@/experience/experience-context';
 import type { CinematicProps } from '@/experience/experience-gate';
+import { clamp, easeInOutCubic, easeOutCubic, lerp } from '@/lib/cinematic/easing';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import { partsAt, restAt, timeAt, unitsAt } from '@/lib/cinematic/score';
 import { HOME_SCROLL_END, HOME_SCROLL_UNIT, HOME_TIMELINE, homeScrollUnits } from '@/lib/cinematic/timeline';
@@ -22,6 +23,7 @@ import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
 import { lastProjectIndex } from '@/lib/last-project';
 import { savesData } from '@/lib/media';
 import { preloadPortfolioRoute } from '@/lib/route-preload';
+import { findSecret } from '@/lib/secrets';
 
 import { Bridge, type BridgeHandle } from './bridge/bridge';
 import { ChapterNav, type ChapterNavHandle } from './chapter-nav';
@@ -60,6 +62,16 @@ const HERO_INTRO_MS = 1600;
 // pointer is plain white.
 const INVERT_HERO = HOME_TIMELINE.nameUp[1];
 const INVERT_DROP_TO_RIBBONS = [HOME_TIMELINE.dropGather[0], HOME_TIMELINE.brk[1]] as const;
+
+/** Pressed, the portrait at the end goes back to when its letters were in the air, and comes together again: how long it
+ * takes each way, in ms. */
+const PIECES_T = HOME_TIMELINE.gather[0] + 0.33;
+const [BURSTS_MS, GATHERS_MS] = [520, 1500];
+/** How far it is on its way there, so long after the press; 0 once it is whole again. */
+const burstAt = (since: number) =>
+  since < BURSTS_MS
+    ? Math.max(easeOutCubic(since / BURSTS_MS), 0.001)
+    : 1 - easeInOutCubic(clamp((since - BURSTS_MS) / GATHERS_MS));
 
 /** A project's picture as the loader takes it. */
 const rowImage = (row: number): CinematicImageAsset => ({
@@ -107,6 +119,8 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
   /** Moves what draws the pointer into a dialog, which is over all the rest, and back out of it. */
   const standPointer = useRef<((host: HTMLElement | null) => void) | null>(null);
   const geometry = useRef(initialGeometry);
+  /** When the portrait at the end was pressed, while it is in pieces. */
+  const burst = useRef<number | null>(null);
   const pointer = useRef<HomePointer>(createHomePointer());
   const { schedulerRef, wakeRef, reduced, invalidate, getScheduler } = useFilmLoop(reducedMotion);
   const {
@@ -230,7 +244,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     const loop = sharedLoop();
     const finePointer = matchMedia('(pointer: fine)');
     const pointerCursor = createCursor(dot.current, ring.current, {
-      inScene: (element) => !!element && !!pin.current?.contains(element),
+      inScene: (element) => !!element && (!!pin.current?.contains(element) || !!element.closest('.finds')),
       pointAt: (element) => reel.current?.pointAt(element),
       outline: () =>
         hero.current?.outline() ??
@@ -290,7 +304,9 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
         from: bridge.current?.leaving(),
         word: bridge.current?.word() ?? null
       });
-      const skillsDemand = skills.current?.paint(at(parts.skills));
+      const pieces = burstAt(burst.current === null ? Infinity : now - burst.current);
+      if (!pieces || parts.skills < HOME_TIMELINE.toPhoto[1]) burst.current = null;
+      const skillsDemand = skills.current?.paint(at(lerp(parts.skills, PIECES_T, burst.current === null ? 0 : pieces)));
       footerRef.current?.paint(at(parts.skills));
       chaptersRef.current?.paint(frame, process.current?.playing() ?? null);
       const spaceDemand = space.current?.paint(frame, reelPaint?.ahead ?? 0);
@@ -317,7 +333,13 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       // From the middle of a project's part of the scroll the way to the next one is always the same. Last, as the browser
       // lays the page out to scroll it.
       if (reelPaint?.centre != null) slipTo(reelTimeAt(reelPaint.centre));
-      return earliest(busy ? 'active' : undefined, cardsDemand, processDemand, skillsDemand, spaceDemand);
+      return earliest(
+        busy || burst.current !== null ? 'active' : undefined,
+        cardsDemand,
+        processDemand,
+        skillsDemand,
+        spaceDemand
+      );
     };
     drawNow.current = () => {
       draw({ now: performance.now(), dt: 0, reducedMotion: reduced.current });
@@ -462,6 +484,12 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
               process.current?.play(layer, true);
             }}
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
+            onPortraitBurst={() => {
+              if (reduced.current || burst.current !== null) return;
+              burst.current = performance.now();
+              findSecret('face');
+              invalidate();
+            }}
             onLeave={onLeave}
           />
         </div>

@@ -31,8 +31,16 @@ export const raining = createSwitch();
 /** The mark is out drifting, as nobody is using the film. */
 export const idling = createSwitch();
 
-/** The film's side menu has asked for the list of things to find, which opens once its footer is there. */
-export const listAsked = createSwitch();
+/** The list is open in the corner of the window (corner.tsx). */
+export const cornerOpen = createSwitch();
+/** The footer is on screen, which counts them itself: the corner leaves it to that. */
+export const footCounts = createSwitch();
+
+export type Place = string | (() => void);
+export type Places = Partial<Record<SecretId, Place>>;
+/** Where things are on the page that is open, told by the page itself: a way to go there, or another page; and what it
+ * does before another page opens. */
+export const pagePlaces: { current: Places; leave?: () => void } = { current: {} };
 
 const NEGATIVE_KEY = 'mk-negative';
 

@@ -1,10 +1,10 @@
 import './chapter-nav.css';
 import './chapter-layers.css';
 
-import { Fragment, type Ref, useImperativeHandle, useRef } from 'react';
+import { Fragment, type Ref, useEffect, useImperativeHandle, useRef } from 'react';
 
 import { RollText } from '@/components/motion/roll-text';
-import { listAsked } from '@/components/secrets/switches';
+import { cornerOpen, footCounts } from '@/components/secrets/switches';
 import { layers } from '@/data/cinematic/home-process';
 import { ExperienceSwitch } from '@/experience/experience-switch';
 import { beatAt } from '@/lib/cinematic/score';
@@ -46,6 +46,7 @@ export function ChapterNav({ onJump, onPlay, ref }: ChapterNavProps) {
   const layersRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<(HTMLButtonElement | null)[]>([]);
   const footRef = useRef<HTMLDivElement>(null);
+  useEffect(() => () => footCounts.set(false), []);
   useImperativeHandle(
     ref,
     () => ({
@@ -59,6 +60,7 @@ export function ChapterNav({ onJump, onPlay, ref }: ChapterNavProps) {
           const there = chapters[index]?.[0] === 'contact';
           footRef.current?.parentElement?.toggleAttribute('data-at-foot', there);
           if (footRef.current) setInert(footRef.current, there);
+          footCounts.set(there);
         }
         const node = layersRef.current;
         if (!node) return;
@@ -110,12 +112,7 @@ export function ChapterNav({ onJump, onPlay, ref }: ChapterNavProps) {
         </Fragment>
       ))}
       <div className="cin-chapters-foot" ref={footRef}>
-        <button
-          type="button"
-          onClick={() => {
-            listAsked.set(true);
-            onJump('contact', false);
-          }}>
+        <button type="button" className="cin-chapters-count" onClick={() => cornerOpen.set(true)}>
           <RollText text={countWords(found.length, secretsFor('film', true, found).length)} hover />
         </button>
         <ExperienceSwitch />

@@ -199,7 +199,7 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
   /** The card under a point of the window, where the page has nothing of its own to click there. */
   const cardUnder = (x: number, y: number, target: Element | null) => {
     const { geometry } = state.current;
-    if (!geometry || !target?.closest('.cin-home-pin') || target.closest('a,button')) return null;
+    if (!geometry || !target?.closest('.cin-home-pin') || target.closest('a,button,.cin-loose')) return null;
     // The letters lie over the cards behind them.
     return cardAt(clientToStage(geometry, { x, y }), !!target.closest('.cin-hero-name'));
   };

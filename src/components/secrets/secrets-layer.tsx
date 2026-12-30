@@ -1,12 +1,15 @@
-import { type ReactNode, useCallback, useEffect, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { getDiscoveryRoute } from '@/data/discovery';
 import type { Point } from '@/lib/cinematic/types';
 import { findSecret, type SecretId } from '@/lib/secrets';
 
+import { watchThings } from './beckon';
 import { greet } from './console-greeting';
+import { Corner } from './corner';
 import { FindCaption } from './find-caption';
+import { watchHire } from './hire';
 import { watchIdle } from './idle';
 import { endLead, lead } from './lead';
 import { restoreNegative } from './negative';
@@ -23,7 +26,8 @@ export default function SecretsLayer({ news }: { news: readonly SecretId[] }): R
     if (negativeKept()) restoreNegative();
     // The rain is fetched by now, so the first drop falls as the city is pressed.
     void import('./rain');
-    return watchIdle();
+    const stops = [watchIdle(), watchThings(), watchHire()];
+    return () => stops.forEach((stop) => stop());
   }, []);
 
   useEffect(() => {
@@ -48,9 +52,11 @@ export default function SecretsLayer({ news }: { news: readonly SecretId[] }): R
 
   // Before any pointer is seen, the middle of the window, which leaves a caption at the foot.
   const lastPointer = useCallback(() => pointer.current ?? { x: innerWidth / 2, y: innerHeight / 2 }, []);
+  const [said, setSaid] = useState(0);
   return (
     <>
-      <FindCaption news={news} pointer={lastPointer} />
+      <Corner coming={news.length - said} />
+      <FindCaption news={news} pointer={lastPointer} onSaid={setSaid} />
       <Paper />
     </>
   );

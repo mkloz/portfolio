@@ -9,7 +9,7 @@ import { dipToBlack } from '@/lib/view-transition';
 import { showWay } from './show-way';
 import { StepText } from './step-text';
 import { IDLE_MS, onAnything } from './stillness';
-import { pressPoint } from './switches';
+import { type Place, pressPoint } from './switches';
 
 /** How often the count of the seconds is looked at. */
 const COUNT_MS = 250;
@@ -20,9 +20,6 @@ const consoleKeys = () => {
   if (/Firefox/.test(navigator.userAgent)) return '⌥⌘K';
   return /Chrome/.test(navigator.userAgent) ? '⌥⌘J' : '⌥⌘C';
 };
-
-/** In sight of the list, so there is nowhere to go first. */
-const BESIDE: readonly SecretId[] = ['rain', 'negative'];
 
 /** Pressed, it counts the time without a mouse, and starts again whenever the mouse moves. */
 const StillLine = ({ words, on }: { words: string; on: boolean }) => {
@@ -58,7 +55,15 @@ const ConsoleLine = ({ words }: { words: string }) => {
   );
 };
 
-export type Place = string | (() => void);
+/** Pressed, it asks for the word itself. */
+const HireLine = ({ words }: { words: string }) => {
+  const [told, setTold] = useState(false);
+  return (
+    <button type="button" onClick={() => setTold(true)}>
+      <StepText text={told ? 'Go on, type it.' : words} hover />
+    </button>
+  );
+};
 
 /** One of them, found or not: a link straight to the thing. */
 export const Line = ({
@@ -66,20 +71,32 @@ export const Line = ({
   words,
   place,
   open,
+  beside,
+  onGo,
   onLeave
 }: {
   id: SecretId;
   words: string;
   place?: Place;
   open: boolean;
+  /** On this page, with nowhere to go first. */
+  beside: readonly SecretId[];
+  /** The visitor is on the way there. */
+  onGo?: () => void;
   onLeave?: () => void;
 }) => {
-  if (id === 'idle' && place) return <StillLine words={words} on={open} />;
+  if (id === 'idle') return <StillLine words={words} on={open} />;
+  if (id === 'hire') return <HireLine words={words} />;
   if (id === 'console') return <ConsoleLine words={words} />;
   const label = <StepText text={words} hover />;
   if (id === 'paper')
     return (
-      <button type="button" onClick={() => window.print()}>
+      <button
+        type="button"
+        onClick={() => {
+          onGo?.();
+          window.print();
+        }}>
         {label}
       </button>
     );
@@ -96,19 +113,20 @@ export const Line = ({
         preloadPortfolioRoute(to, true)
       );
     return (
-      <Link to={to} routeTransition={onLeave && leave}>
+      <Link to={to} routeTransition={onLeave && leave} onClick={onGo}>
         {label}
       </Link>
     );
   }
   // Found in the other version, which has it.
-  if (!place && !BESIDE.includes(id)) return label;
+  if (!place && !beside.includes(id)) return label;
   return (
     <a
       href={`/${findHash(id)}`}
       onClick={(event) => {
         if (!isPlainClick(event)) return;
         event.preventDefault();
+        onGo?.();
         place?.();
         showWay(id, pressPoint(event), isKeyboardClick(event));
       }}>

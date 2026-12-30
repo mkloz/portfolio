@@ -207,6 +207,23 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+/* The two parts of a letter that was cut (word-cuts.ts), and the blade that went through it. */
+[data-experience='cinematic'] .cin-skills-word b {
+  position: absolute;
+  top: 0;
+  font-weight: 400;
+  will-change: transform;
+}
+.cin-blade {
+  position: absolute;
+  left: 0;
+  top: -1.5px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #fff 30% 70%, transparent);
+  mix-blend-mode: difference;
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
 [data-experience='cinematic'] .cin-skills-word span {
   display: inline-block;
   transform-origin: 50% 0.9235em;

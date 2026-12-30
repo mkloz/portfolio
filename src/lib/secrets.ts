@@ -3,25 +3,30 @@ import { useSyncExternalStore } from 'react';
 import { readStoredJson, writeStored } from './storage';
 
 /**
- * Things to find. Any part of the site calls `findSecret` when the visitor comes across one; the footer counts them
- * and says how to find each of the rest.
+ * Things to find, in the order the film comes by them. Any part of the site calls `findSecret` when the visitor comes
+ * across one; the corner of the window and the footer count them and say how to find each of the rest.
  */
 export const SECRETS = [
+  { id: 'drop', where: 'film', clue: 'Knock KLOZ off the wall.', found: 'Lost my last name' },
   { id: 'name', where: 'film', clue: 'Type MYKHAILO on the first screen.', found: 'Played the name' },
-  { id: 'table', where: 'film', clue: 'Throw a table out of the data.', found: 'Dropped a table' },
-  { id: 'build', where: 'film', clue: 'Press a check while the build ships.', found: 'Broke the build' },
+  { id: 'rain', where: 'both', clue: 'Press Manchester.', found: 'Made it rain' },
   {
     id: 'stop',
     where: 'both',
-    clue: 'Press the last full stop after the projects.',
-    simply: 'Press the full stop on a lost page.',
+    clue: 'Kick the last full stop after the projects.',
+    simply: 'Kick the full stop on a lost page.',
     found: 'Kicked a full stop'
   },
-  { id: 'idle', where: 'film', clue: 'Leave the mouse alone for 10 seconds.', found: 'Did nothing, very well' },
+  { id: 'table', where: 'film', clue: 'Throw a table out of the data.', found: 'Dropped a table' },
+  { id: 'build', where: 'film', clue: 'Press a check while the build ships.', found: 'Broke the build' },
+  { id: 'cut', where: 'film', clue: 'Cut SKILLS in half in one stroke.', found: 'Cut my skills in half' },
+  { id: 'strum', where: 'film', clue: 'Sweep the mouse across all the ribbons.', found: 'Strummed the stack' },
+  { id: 'face', where: 'film', clue: 'Press my portrait at the end.', found: 'Took me to pieces' },
   { id: 'combo', where: 'simple', clue: 'Cut the portrait three times, quickly.', found: 'Cut a combo' },
-  { id: 'names', where: 'both', clue: "Press a project's name on its page.", found: 'Put a name to work' },
-  { id: 'rain', where: 'both', clue: 'Press Manchester.', found: 'Made it rain' },
   { id: 'negative', where: 'both', clue: 'Press the © at the foot of the page.', found: 'Developed the negative' },
+  { id: 'names', where: 'both', clue: "Press a project's name on its page.", found: 'Put a name to work' },
+  { id: 'hire', where: 'both', keyboard: true, clue: 'Type HIRE, anywhere.', found: 'Had a good idea' },
+  { id: 'idle', where: 'film', clue: 'Leave the mouse alone for 10 seconds.', found: 'Did nothing, very well' },
   { id: 'turn', where: 'both', clue: 'Open a page that is not there.', found: 'Took a wrong turn' },
   {
     id: 'paper',

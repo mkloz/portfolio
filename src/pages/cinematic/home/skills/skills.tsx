@@ -13,6 +13,7 @@ import { driftDemand, type FrameDemand } from '@/lib/cinematic/scheduler';
 import { MAX_CANVAS_DPR } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
+import { findSecret, foundSecrets } from '@/lib/secrets';
 
 import { chapterTime } from '../chapters';
 import { whenIdle } from '../dom';
@@ -63,6 +64,7 @@ import {
   restAt,
   RIBBON_WIDTH,
   ribbonForGroup,
+  ribbonYAtX,
   samplePath,
   wordAt
 } from './ribbon-paths';
@@ -85,6 +87,19 @@ const TEXT_DRIFT = 14;
 const THROWN = 0.3;
 const SNAP = 420;
 const SNAPS_AT = 0.3;
+/** All of them struck within this long, in ms, is a strum, which each answers with a swing of its own. */
+const STRUM_MS = 900;
+const RINGS = 760;
+/** A struck ribbon lights up and goes out again, this quickly, per second. */
+const STRUCK_FADES = 2.2;
+/** Left alone for so long, in ms, and again so much later, a hand goes over the ribbons, here on the stage, until the
+ * visitor has strummed them: from one to the next in this time, at this speed. */
+const SHOWS_AFTER = 2600;
+const SHOWS_AGAIN = 9000;
+const SHOWS_MOST = 3;
+const SHOWS_X = 900;
+const SHOWS_NEXT = 95;
+const SHOWS_SPEED = 420;
 
 // Round a word the glass keeps this much room at its ends, where the type is at its own size. It is as high as the
 // ribbon, a little less, but always with this much room above and below the letters, in the window's pixels: there it
@@ -129,8 +144,10 @@ function createScene() {
     menu: createRibbonMenu(ribbons.length),
     /** How far below each ribbon's own place the pointer is, where it caught the one it holds, and how far each list
      * was open: all as of the last frame. */
-    fingers: ribbons.map(() => ({ below: Number.NaN, caught: null as number | null, open: 0 })),
+    fingers: ribbons.map(() => ({ below: Number.NaN, caught: null as number | null, open: 0, struck: -Infinity })),
     lastPointer: { x: Number.NaN, y: Number.NaN },
+    /** Since when nobody has touched the ribbons, how often a hand went over them, and which it has yet to strike. */
+    alone: { since: 0, shows: 0, next: [] as number[], at: 0 },
     reveal,
     atlas: null as GlyphAtlas | null,
     atlasFont: '',
@@ -496,12 +513,45 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         Math.abs(target - value) < 0.002 ? target : value + (target - value) * rate;
       let lighting = false;
       let unsettled = false;
+      const { alone } = scene;
+      if (!active || reducedMotion || menu.hover >= 0 || menu.open >= 0) {
+        alone.since = now;
+        alone.next = [];
+      } else if (
+        alone.shows < SHOWS_MOST &&
+        now - alone.since > (alone.shows ? SHOWS_AGAIN : SHOWS_AFTER) &&
+        !foundSecrets().includes('strum')
+      ) {
+        alone.since = now;
+        alone.shows++;
+        alone.next = ribbons
+          .map((_, i) => i)
+          .sort((a, b) => ribbonYAtX(ribbons[a], SHOWS_X) - ribbonYAtX(ribbons[b], SHOWS_X));
+      }
+      if (alone.next.length && now >= alone.at) {
+        const index = alone.next.shift() as number;
+        alone.at = now + SHOWS_NEXT;
+        ribbons[index].string.pluck(restAt(ribbons[index], SHOWS_X).at, SHOWS_SPEED);
+        fingers[index].struck = now;
+      }
+      if (alone.next.length) unsettled = true;
+      /** The pointer struck a ribbon: all of them, one after another, are a strum. */
+      const strike = (index: number) => {
+        fingers[index].struck = now;
+        if (fingers.some(({ struck }) => now - struck > STRUM_MS) || !findSecret('strum')) return;
+        ribbons.forEach((one, i) => one.string.pluck(restAt(one, pointer.stage.x).at, RINGS * (i % 2 ? -1 : 1)));
+      };
       ribbons.forEach((ribbon, index) => {
         const sheet = menu.sheets[index];
         const pointed = index === menu.hover;
         const lit = pointed || sheetShown(sheet) || (ribbon.group === 0 && menu.hover < 0 && menu.open < 0);
         ribbon.light = ease(ribbon.light, lit ? 1 : 0, lightRate);
         if (ribbon.light !== (lit ? 1 : 0)) lighting = true;
+        const glow = 1 - ((now - fingers[index].struck) / 1000) * STRUCK_FADES;
+        if (glow > 0 && !reducedMotion) {
+          ribbon.light = Math.max(ribbon.light, glow);
+          lighting = true;
+        }
         if (!pointed && !reducedMotion) ribbon.textOffset += dt * TEXT_DRIFT * ribbon.direction;
 
         if (reducedMotion) ribbon.string.still();
@@ -512,13 +562,16 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
           const speed = dt > 0 ? (pointer.stage.y - before.y) / dt : 0;
           if (pointed) {
             // Caught, it goes with the pointer until that slides off its edge.
+            if (finger.caught === null) strike(index);
             finger.caught ??= below;
             ribbon.string.hold(at, GIVE * (below - finger.caught));
           } else if (finger.caught !== null) {
             finger.caught = null;
             ribbon.string.release();
-          } else if (active && pointer.on && speed && !sheetShown(sheet) && below > 0 !== finger.below > 0)
+          } else if (active && pointer.on && speed && !sheetShown(sheet) && below > 0 !== finger.below > 0) {
             ribbon.string.pluck(at, THROWN * speed);
+            strike(index);
+          }
           finger.below = below;
           if (menu.open !== index && finger.open > SNAPS_AT && sheet.open.value <= SNAPS_AT)
             ribbon.string.pluck(restAt(ribbon, sheet.from).at, SNAP);
@@ -630,7 +683,7 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
   return (
     <>
       <canvas ref={canvas} className="cin-skills-canvas" aria-hidden="true" />
-      <div ref={paper} className="cin-skills-paper" aria-hidden="true" />
+      <div ref={paper} className="cin-skills-paper" data-secret="strum" aria-hidden="true" />
       <div
         id={READING_IDS.skillGroups}
         ref={groups}

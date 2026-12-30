@@ -203,8 +203,10 @@ test('the footer counts what has been found and says how to find the rest', asyn
   await page.goto('/');
   const footer = page.locator('footer');
   await footer.getByRole('button', { name: /things to find/ }).click();
-  await expect(footer.getByText('Press the © at the foot of the page.')).toBeVisible();
+  const list = page.getByRole('group', { name: 'Things to find' });
+  await expect(list.getByText('Press the © at the foot of the page.')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
 
   const negative = footer.getByRole('button', { name: /negative/i });
   await negative.click();

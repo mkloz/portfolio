@@ -4,6 +4,23 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 30 Dec 2026: Easter eggs that are found
+
+Asked for: "most of the easter eggs on the main page are hardly discoverable [...] as well as easter eggs counter list in the bottom. lets make those eggs more discoverable, and once one of them is discovered it goes in the bottom right corner to show that there is more in the list. also cross the discovered eggs in the list. [...] letters highlights like in the name or skills which do a basic jump on the click - improve it into something more advanced. also I think we can add more cool easter eggs."
+
+| Decision | Reason | Source |
+| --- | --- | --- |
+| Whatever is still to be found and lies still in the window sends out a ring, and the next time two or three words beside it, four times a visit at most and one thing at a time (`secrets/beckon.ts`). It is the ring that the list leads to things with. | One sign for all of them: answered once, it is known anywhere. | User request, my design |
+| What the film draws itself shows itself: the Z of the name hangs loose, a stroke goes through "Skills", a hand runs over the ribbons. | A thing that looks as if it could be touched needs no words. | My design |
+| A find is captioned as before, and then flies into the bottom right corner and stays there as the count. The first one says how many are left. The count opens the list wherever the visitor is, over a page that steps back (`secrets/corner.tsx`). | "Once one of them is discovered it goes in the bottom right corner to show that there is more in the list." | User request |
+| There is one list for both versions and all pages; the footers only count and open it. Found lines keep their clue and are crossed out, one after another as it opens. | "Cross the discovered eggs in the list." Two lists that say the same were one too many. | User request, my design |
+| A pressed letter of the name comes off the wall, falls, turns over its corners, lies on the others, and can be thrown. After a while they go back up; as the film goes on the floor opens (`hero/loose-letters.ts`, `lib/cinematic/tumble.ts`). Typing still plays them as keys. | "Improve it into something more advanced." | User request, my design |
+| The letters of "Skills" are cut where they are pressed or along a stroke, and close again; one stroke through all six takes the top off the word (`bridge/word-cuts.ts`). | The same press does something else here, as the visitor has seen the first. The cut is that of the portrait in the simple version. | User request, my design |
+| New to find: the last name off the wall, "Skills" cut in half, the ribbons strummed, the portrait at the end taken to pieces, and HIRE typed anywhere, which answers "Good idea" and leads to the contacts. | "Add more cool easter eggs." Each is something one would try there anyway; the last says what the site is for. | User request, my design |
+| Letters keep clear of the count in the corner, from the find on: they lie beside it, and nothing stands on the place kept for it (`Tumble.block`). | In the review film the Z lay under the count and read as a 7. | Review of the film |
+| The letter that hangs goes with the name, and comes loose again whenever the visitor is back at it, until the last name has been off the wall. Rings wait three and a half seconds after a press or a key. | Scrolled past once, the sign was gone for good; and nobody should be called away from what they are doing. | Review of the film |
+| What the letters fall by and are cut with loads after the film. | The film's own script stays within its budget. | Budget |
+
 ## 25 Dec 2026 (night): Never an empty frame
 
 | Decision | Reason | Source |

@@ -129,7 +129,7 @@ html[data-experience='cinematic'] body {
 /* The pointer: a dot that is the pointer, and a ring that trails it. Only with a mouse, and never under forced
    colours or a request for more contrast, where the system pointer stays. */
 @media (pointer: fine) and (forced-colors: none) and (prefers-contrast: no-preference) {
-  [data-experience='cinematic'] :is(.cin-home-pin, .cin-home-pin *) {
+  [data-experience='cinematic'] :is(.cin-home-pin, .cin-home-pin *, .finds, .finds *) {
     cursor: none !important;
   }
 }

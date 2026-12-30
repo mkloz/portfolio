@@ -26,6 +26,28 @@
   display: inline-block;
   white-space: pre;
 }
+/* A letter that has come off the wall (loose-letters.ts), over the pictures, in the window's pixels. */
+.cin-loose-letters {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cin-loose {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #fff;
+  font-family: 'Cinematic Anton', sans-serif;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  white-space: pre;
+  user-select: none;
+  pointer-events: auto;
+  will-change: transform;
+}
 [data-experience='cinematic'] .cin-hero-name .selection-copy {
   /* Follows the name, which takes the pointer while its letters are keys. */
   pointer-events: inherit;

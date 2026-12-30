@@ -2,7 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { createNameKeys, letterTyped } from '@/pages/cinematic/home/hero/name-keys';
+import { letterTyped } from '@/lib/letter-typed';
+import { createNameKeys } from '@/pages/cinematic/home/hero/name-keys';
 
 const NAME = 'Mykhailo Kloz';
 

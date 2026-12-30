@@ -20,16 +20,18 @@ import {
 } from '@/lib/cinematic/easing';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
-import { hintWanted, learnHint } from '@/lib/hints';
+import { learnHint } from '@/lib/hints';
+import { letterTyped } from '@/lib/letter-typed';
 import { reducedMotion } from '@/lib/media';
 import { isKeyboardClick, isPlainClick } from '@/lib/plain-click';
-import { findSecret } from '@/lib/secrets';
+import { findSecret, foundSecrets } from '@/lib/secrets';
 
 import type { Chapter } from '../chapters';
 import { opacity, setInert, style } from '../frame-dom';
 import { READING_IDS } from '../reading-order';
-import { NAME_BOX, NAME_SIZE, type NameLetter } from './name-box';
-import { createNameKeys, letterTyped, PAUSE_MS } from './name-keys';
+import type { LetterHome, LooseLetters } from './loose-letters';
+import { CAPITAL_AT, NAME_BOX, NAME_SIZE, type NameLetter } from './name-box';
+import { createNameKeys, PAUSE_MS } from './name-keys';
 import { PhotoViewer } from './photo-viewer';
 import { createTypedGlass, type TypedGlass } from './typed-glass';
 
@@ -61,9 +63,7 @@ interface HeroElements {
 }
 
 const NAME = hero.name.toUpperCase();
-/** Where a capital of the name begins in its line, as a share of the size of the type, and the room between it and the
- * glass round it. */
-const LETTER_TOP = 0.063;
+/** The room between a letter and the glass round it. */
 const LETTER_ROOM = 8;
 /** The same for letters that are typed. */
 const RUN_ROOM = 10;
@@ -74,11 +74,12 @@ const KEY_DIP = 11;
 const COVER_RATE = 12;
 /** The keys play up to this time, while the name is still whole. */
 const KEYS_UNTIL = 0.12;
-/** A press that moves this far is a selection, and lets the letter go. */
-const PRESS_SLIP = 6;
-/** Seconds the name stands still before its letters show that they are keys, and the time from one to the next. */
-const NOD_AFTER = 3;
+/** Seconds the name stands still before a hand runs along its letters and the last one comes loose, and the time from
+ * one letter to the next. */
+const NOD_AFTER = 2;
 const NOD_MS = 65;
+/** The last name, which is a find once it is off the wall whole. */
+const LAST_NAME = { from: NAME.indexOf(' ') + 1, to: NAME.length } as const;
 // Where the figure sits in the photo, in the photo's pixels.
 const FIGURE = { x: 492, y: 252 };
 /** The card's centre at rest, and how near the pointer must come for the wall to fall into shadow. */
@@ -126,6 +127,13 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
   const places = useRef<readonly NameLetter[]>([]);
   const outline = useRef<ReturnType<HeroHandle['outline']>>(null);
   const typedGlass = useRef<TypedGlass | null>(null);
+  /** Those that were knocked off the wall, and when each came up in its place again, having fallen out. */
+  const loose = useRef<LooseLetters | null>(null);
+  const risen = useRef<number[]>([]);
+  /** How far each letter is off its line, in hundredths of the type. */
+  const shifts = useRef<number[]>([]);
+  /** Where a letter of the name stands in the window. */
+  const homeOf = useRef<(index: number) => LetterHome | null>(() => null);
   /** How much the letters answer the pointer: less as a card comes between. */
   const uncovered = useRef(1);
 
@@ -161,6 +169,7 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
     ref,
     () => ({
       measure() {
+        loose.current?.clear();
         if (!root.current || !elements.current || !card.current || !mark.current) return null;
         places.current = nameLetters(elements.current.letters);
         gone.current = false;
@@ -173,6 +182,7 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
         if (!nodes || !portrait) return false;
         const { t, now, pointer, reducedMotion, geometry } = frame;
         const over = t > HOME_TIMELINE.nameUp[1];
+        if (over) loose.current?.clear();
         if (over && gone.current) return false;
         const played = playable.current;
         const nameScale = 1 + (2 * geometry.bleed) / NAME_BOX.width;
@@ -182,6 +192,24 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
           return easeOutCubic(clamp((now - intro.startedAt - delay) / duration));
         };
         const up = segmentProgress(t, ...HOME_TIMELINE.nameUp);
+        homeOf.current = (index) => {
+          const { letter, left, width } = places.current[index];
+          const { scale, clientRect } = geometry;
+          const size = NAME_SIZE * nameScale * scale;
+          return {
+            letter,
+            left: clientRect.left + (720 + (NAME_BOX.left + left - 720) * nameScale) * scale,
+            // Where it is drawn now: it may have risen to the pointer.
+            top: clientRect.top + NAME_BOX.top * scale + (CAPITAL_AT + (shifts.current[index] ?? 0) / 100) * size,
+            width: width * nameScale * scale,
+            height: CAPITAL * size,
+            size
+          };
+        };
+        const { width: windowWidth, height: windowHeight } = geometry.viewport;
+        const falling =
+          loose.current?.step({ now, dt: frame.dt, width: windowWidth, height: windowHeight, open: up > 0 }) ?? false;
+        let rising = false;
         const hover = !reducedMotion && pointer.on ? 1 - segmentProgress(t, 0, 0.12) : 0;
         const keysMoving = keys.step(now, frame.dt, reducedMotion);
         let glassMoving = false;
@@ -197,11 +225,18 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
           const dx = (pointer.stage.x - center) / 150;
           const lift = hover * uncovered.current * -8 * Math.exp(-(dx ** 2)) * (pointer.stage.y < 360 ? 1 : 0.45);
           const dip = (keys.down(i) * KEY_DIP * 100) / NAME_SIZE;
-          const shift = -112 * easeInOutCubic(clamp(up * 2.2 - i * 0.07)) + lift + dip + (1 - enter(i * 42, 820)) * 112;
+          const again = risen.current[i] ? easeOutCubic(clamp((now - risen.current[i]) / 620)) : 1;
+          if (again < 1) rising = true;
+          const shift =
+            -112 * easeInOutCubic(clamp(up * 2.2 - i * 0.07)) + lift + dip + (1 - enter(i * 42, 820) * again) * 112;
+          shifts.current[i] = shift;
           style(letter, 'transform', `translateY(${shift.toFixed(2)}%)`);
+          const out = loose.current?.out(i) ?? false;
+          style(letter, 'visibility', out ? 'hidden' : 'inherit');
+          if (out) return;
           const wide = (place.width / 2) * nameScale + LETTER_ROOM;
           if (!answers || !place.letter.trim() || Math.abs(pointer.stage.x - center) > wide) return;
-          const top = NAME_BOX.top + (LETTER_TOP + shift / 100) * NAME_SIZE * nameScale - LETTER_ROOM;
+          const top = NAME_BOX.top + (CAPITAL_AT + shift / 100) * NAME_SIZE * nameScale - LETTER_ROOM;
           const height = CAPITAL * NAME_SIZE * nameScale + 2 * LETTER_ROOM;
           if (pointer.stage.y < top || pointer.stage.y > top + height) return;
           const { scale, clientRect } = geometry;
@@ -227,7 +262,7 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
               RUN_ROOM * scale
             );
           if (line) {
-            const top = clientRect.top + (NAME_BOX.top + LETTER_TOP * NAME_SIZE * nameScale) * scale;
+            const top = clientRect.top + (NAME_BOX.top + CAPITAL_AT * NAME_SIZE * nameScale) * scale;
             typedGlass.current.close(line, {
               x: across(typed[0].left) + line.left + line.width / 2,
               y: top + line.top + line.height / 2
@@ -277,7 +312,8 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
         light.current += (wanted - light.current) * dampingFactor(frame.dt, LIGHT_RATE);
         if (Math.abs(wanted - light.current) < 0.002) light.current = wanted;
         style(nodes.shade, 'opacity', (light.current * SHADE).toFixed(3));
-        const moving = light.current !== wanted || uncovered.current !== free || keysMoving || glassMoving;
+        const moving =
+          light.current !== wanted || uncovered.current !== free || keysMoving || glassMoving || falling || rising;
         gone.current = over && !moving && !played;
         return moving;
       }
@@ -291,10 +327,9 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
   // still does what it does for the browser, and the name can still be selected.
   useEffect(() => {
     const typing = new Map<string, number>();
-    let pressed: { index: number; x: number; y: number } | null = null;
     let forgets = 0;
-    const play = (index: number, onKeyboard = false) => {
-      if (keys.press(index, performance.now(), onKeyboard)) {
+    const play = (index: number) => {
+      if (keys.press(index, performance.now(), true)) {
         spelled();
         findSecret('name');
       }
@@ -313,7 +348,7 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
       const index = keys.find(letter, performance.now());
       if (index < 0) return invalidate();
       typing.set(event.code, index);
-      play(index, true);
+      play(index);
       if (keys.learned()) learnHint('name');
     };
     const onKeyUp = (event: KeyboardEvent) => {
@@ -322,59 +357,76 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
       typing.delete(event.code);
       letGo(index);
     };
-    const onPointerDown = (event: PointerEvent) => {
+    /** The letter of the name a press falls on. */
+    const letterUnder = (event: PointerEvent) => {
       const heading = elements.current?.name;
       const target = event.target as Element;
-      if (event.button !== 0 || !playable.current || !heading?.contains(target)) return;
-      if (isCovered(event.clientX, event.clientY, target)) return;
+      if (!playable.current || reducedMotion() || !heading?.contains(target)) return -1;
+      if (isCovered(event.clientX, event.clientY, target)) return -1;
       const box = heading.getBoundingClientRect();
       const x = ((event.clientX - box.left) / box.width) * NAME_BOX.width;
       const index = places.current.findIndex(({ left, width }) => x >= left && x < left + width);
-      if (index < 0 || NAME[index] === ' ') return;
-      pressed = { index, x: event.clientX, y: event.clientY };
-      play(index);
-    };
-    const onPointerMove = (event: PointerEvent) => {
-      if (pressed && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > PRESS_SLIP) onPointerUp();
-    };
-    const onPointerUp = () => {
-      if (pressed) letGo(pressed.index);
-      pressed = null;
+      return index < 0 || NAME[index] === ' ' || loose.current?.out(index) ? -1 : index;
     };
     const onBlur = () => {
       typing.clear();
-      pressed = null;
       letGo();
     };
-    // Left alone for a moment, the letters go down one after another, once, as if someone ran a hand along them.
+    // What the letters fall by comes after the film, which starts without it.
+    let live = true;
+    const layer = document.createElement('div');
+    layer.className = 'cin-loose-letters';
+    layer.setAttribute('aria-hidden', 'true');
+    // Over the whole window, and not only the stage.
+    root.current?.closest('.cin-home-pin')?.append(layer);
+    void import('./loose-letters').then(
+      ({ createLooseLetters }) => {
+        if (!live) return;
+        loose.current = createLooseLetters({
+          layer,
+          home: (index) => homeOf.current(index) as LetterHome,
+          under: letterUnder,
+          onOff(off) {
+            learnHint('drop');
+            const last = Array.from({ length: LAST_NAME.to - LAST_NAME.from }, (_, i) => LAST_NAME.from + i);
+            if (last.every(off)) findSecret('drop');
+          },
+          onBack(index, fell) {
+            if (fell) risen.current[index] = performance.now();
+          },
+          invalidate
+        });
+      },
+      () => undefined
+    );
+    // Left alone for a moment, the letters go down one after another as if someone ran a hand along them, and the last
+    // one comes loose; again whenever the visitor is back at them, until the last name has been off the wall.
     let resting = 0;
     let nods: number[] = [];
     const watch = window.setInterval(() => {
-      resting = playable.current && !document.hidden ? resting + 1 : 0;
-      if (resting < NOD_AFTER) return;
-      window.clearInterval(watch);
-      if (!hintWanted('name') || reducedMotion()) return;
-      nods = Array.from(NAME, (_, i) =>
-        // eslint-disable-next-line @eslint-react/web-api-no-leaked-timeout -- the cleanup clears every one in the list
-        window.setTimeout(() => {
-          if (!playable.current) return;
-          keys.nod(i, performance.now());
-          invalidate();
-        }, i * NOD_MS)
-      );
+      resting = playable.current && loose.current && !document.hidden ? resting + 1 : 0;
+      if (resting !== NOD_AFTER || reducedMotion() || foundSecrets().includes('drop')) return;
+      const nod = (i: number) => {
+        if (!playable.current) return;
+        keys.nod(i, performance.now());
+        if (i === NAME.length - 1) loose.current?.hang(i);
+        invalidate();
+      };
+      // eslint-disable-next-line @eslint-react/web-api-no-leaked-timeout -- the cleanup clears every one in the list
+      nods = Array.from(NAME, (_, i) => window.setTimeout(() => nod(i), i * NOD_MS));
     }, 1000);
     const listening = new AbortController();
     const listens = { passive: true, signal: listening.signal };
     window.addEventListener('keydown', onKeyDown, listens);
     window.addEventListener('keyup', onKeyUp, listens);
-    window.addEventListener('pointerdown', onPointerDown, listens);
-    window.addEventListener('pointermove', onPointerMove, listens);
-    window.addEventListener('pointerup', onPointerUp, listens);
-    window.addEventListener('pointercancel', onPointerUp, listens);
     window.addEventListener('blur', onBlur, listens);
     return () => {
       window.clearInterval(watch);
       window.clearTimeout(forgets);
+      live = false;
+      loose.current?.dispose();
+      loose.current = null;
+      layer.remove();
       typedGlass.current?.dispose();
       typedGlass.current = null;
       nods.forEach(window.clearTimeout);
@@ -389,9 +441,9 @@ export const Hero = forwardRef<HeroHandle, HeroProps>(function Hero(
         translate="no"
         aria-label={hero.name}
         data-hover
-        data-hint="Type my name"
-        data-hint-key="name"
-        data-secret="name">
+        data-hint="Knock it off"
+        data-hint-key="drop"
+        data-secret="drop name">
         {Array.from(NAME, (letter, i) => (
           <span className="cin-hero-letter" data-piece={letter} aria-hidden="true" key={i} />
         ))}

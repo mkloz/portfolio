@@ -13,7 +13,11 @@ import { currentVersion } from './switches';
 // beside it until it is found, or something else is pressed.
 
 /** What to do there. */
-const WORDS: Partial<Record<SecretId, string>> = {
+export const WORDS: Partial<Record<SecretId, string>> = {
+  drop: 'Knock it off',
+  cut: 'Cut through it',
+  strum: 'Sweep across',
+  face: 'Press me',
   name: 'Type MYKHAILO',
   table: 'Throw it',
   build: 'Press it',
@@ -35,6 +39,8 @@ const ARC_MOST = 170;
 const STAYS_MS = 9000;
 const RING_MS = 1300;
 const LEAVES_MS = 460;
+/** What takes several goes keeps its words until it is done. */
+const TAKES_GOES: readonly SecretId[] = ['combo', 'drop', 'cut', 'strum'];
 /** For this long the thing is all there is light on, with this much room round it. */
 const LIT_MS = 1700;
 const LIT_ROOM = 14;
@@ -50,11 +56,11 @@ let end: (() => void) | null = null;
 export const endLead = () => end?.();
 
 /** The thing, where it can be seen and pressed now; of several, the one nearest the middle of the window. */
-function findThing(id: SecretId): HTMLElement | null {
+export function findThing(id: SecretId): HTMLElement | null {
   const [midX, midY] = [innerWidth / 2, innerHeight / 2];
   let nearest: HTMLElement | null = null;
   let least = Infinity;
-  for (const thing of document.querySelectorAll<HTMLElement>(`[data-secret="${id}"]`)) {
+  for (const thing of document.querySelectorAll<HTMLElement>(`[data-secret~="${id}"]`)) {
     const { x, y, inside } = middleOf(thing);
     if (!inside || thing.closest('[inert]')) continue;
     if (thing.checkVisibility && !thing.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
@@ -65,7 +71,7 @@ function findThing(id: SecretId): HTMLElement | null {
   }
   return nearest;
 }
-function middleOf(thing: HTMLElement): Point & { readonly box: DOMRect; readonly inside: boolean } {
+export function middleOf(thing: HTMLElement): Point & { readonly box: DOMRect; readonly inside: boolean } {
   const box = thing.getBoundingClientRect();
   const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
   return { x, y, box, inside: box.width > 0 && x > 0 && y > 0 && x < innerWidth && y < innerHeight };
@@ -104,6 +110,8 @@ export function lead(id: SecretId, from: Point | null, focus = false) {
     node.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
   };
   const placeWords = ({ x, y, box }: ReturnType<typeof middleOf>) => {
+    // On something as large as the window they stand in the middle of it, under the ring.
+    if (box.height > innerHeight / 2) return place(label, { x: x - wide / 2, y: y + 2 * GAP + 20 });
     const right = box.right + LIT_ROOM + GAP;
     // At the edge of a phone they stand over it instead.
     const wider = box.height <= LOW || box.width > 2 * box.height;
@@ -159,7 +167,7 @@ export function lead(id: SecretId, from: Point | null, focus = false) {
         // On a page it may stand outside the window.
         asked = true;
         document
-          .querySelector(`[data-secret="${id}"]`)
+          .querySelector(`[data-secret~="${id}"]`)
           ?.scrollIntoView({ block: 'center', behavior: still ? 'instant' : 'smooth' });
       }
       return;
@@ -197,9 +205,8 @@ export function lead(id: SecretId, from: Point | null, focus = false) {
       light.remove();
     }, LEAVES_MS);
   };
-  // What takes several goes keeps its words until it is done.
   const onPress = ({ target }: PointerEvent) => {
-    if (id !== 'combo' || !thing?.contains(target as Node)) finish();
+    if (!TAKES_GOES.includes(id) || (id === 'combo' && !thing?.contains(target as Node))) finish();
   };
   const onKey = ({ key }: KeyboardEvent) => {
     if (key === 'Escape') finish();

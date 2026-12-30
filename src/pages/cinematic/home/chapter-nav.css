@@ -125,6 +125,13 @@
     opacity 200ms,
     transform 240ms;
 }
+/* Once something is found the count is always there, in the same place (secrets/corner.css). */
+html[data-finds] .cin-chapters-foot {
+  bottom: calc(clamp(10px, 2.2vh, 26px) + 32px);
+}
+html[data-finds] .cin-chapters-count {
+  display: none;
+}
 /* The foot of the page has both of these itself, and keeps the light it has. */
 .cin-chapters[data-at-foot] .cin-chapters-foot {
   visibility: hidden;

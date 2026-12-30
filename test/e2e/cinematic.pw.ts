@@ -237,11 +237,11 @@ test('on a wide window what stands beside the stage answers the pointer, from it
   }
   const sections = footer.getByRole('navigation', { name: 'Sections' });
   await sections.getByRole('link', { name: 'Skills' }).click({ trial: true });
-  // The list of finds takes the menu's place instead of lying over it.
+  const list = page.getByRole('group', { name: 'Things to find' });
   await footer.getByRole('button', { name: /to find$|found$/ }).click();
-  await expect(sections).toBeHidden();
+  await expect(list).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(sections).toBeVisible();
+  await expect(list).toBeHidden();
 });
 
 test('each line in the list of finds is a link to the thing, here, elsewhere in the film and on another page', async ({
@@ -256,32 +256,141 @@ test('each line in the list of finds is a link to the thing, here, elsewhere in 
     await expect(footer).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
     await footer.getByRole('button', { name: /to find$|found$/ }).click();
   };
+  const finds = page.getByRole('group', { name: 'Things to find' });
   await list();
-  await footer.getByRole('link', { name: 'Press Manchester.' }).click();
+  await finds.getByRole('link', { name: 'Press Manchester.' }).click();
+  await expect(finds).toBeHidden();
   await expect(words).toHaveText('Press it');
   await expect(words).toHaveAttribute('data-on', 'true');
   // The clock is one of the places it rains from.
   await footer.getByRole('button', { name: /^Manchester \d\d:\d\d/ }).click();
   await expect(footer.getByText('Manchester, as advertised')).toHaveAttribute('aria-hidden', 'false');
-  await expect(footer.getByRole('button', { name: '1 of 11 found' })).toBeVisible();
+  await expect(footer.getByRole('button', { name: '1 of 16 found' })).toBeVisible();
   await expect(words).toHaveCount(0);
 
   // A found one still leads there.
-  await footer.getByRole('button', { name: '1 of 11 found' }).click();
-  await expect(footer.getByRole('link', { name: 'Made it rain' })).toHaveAttribute('href', '/#find-rain');
-  await footer.getByRole('link', { name: 'Throw a table out of the data.' }).click();
+  await footer.getByRole('button', { name: '1 of 16 found' }).click();
+  await expect(finds.getByRole('link', { name: 'Press Manchester.' })).toHaveAttribute('href', '/#find-rain');
+  await expect(finds.getByRole('listitem').filter({ hasText: 'Press Manchester.' })).toHaveAttribute(
+    'data-found',
+    'true'
+  );
+  await finds.getByRole('link', { name: 'Throw a table out of the data.' }).click();
   await expect(words).toHaveText('Throw it', { timeout: SETTLE_MS });
   await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
   await expect(page.locator('.proc-pData')).toHaveClass(/is-live/);
 
   await list();
-  await footer.getByRole('link', { name: "Press a project's name on its page." }).click();
+  await expect(finds.getByRole('link', { name: 'Open a page that is not there.' })).toHaveAttribute(
+    'href',
+    '/wrong-turn'
+  );
+  await finds.getByRole('link', { name: "Press a project's name on its page." }).click();
   await sharedProject(page, 'findafew');
   await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
 
   // Back leads to where the film was, and the simple version's loader never shows.
   await page.getByRole('link', { name: 'Back', exact: true }).click();
   await expect(footer).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
+});
+
+const foundOnes = (page: Page) => page.evaluate(() => localStorage.getItem('mk-secrets') ?? '');
+
+test('the last name comes off the wall, goes back up, and the find goes into the corner with its list', async ({
+  page
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/');
+  await settle(page);
+  const corner = page.locator('.finds-count');
+  await expect(corner).toBeHidden();
+  const letters = page.locator('.cin-hero-letter');
+  const loose = page.locator('.cin-loose');
+  // What the letters fall by is there once the first of them hangs loose.
+  await expect(loose).toHaveCount(1, { timeout: SETTLE_MS });
+  for (const index of [12, 11, 10, 9]) {
+    // One that falls past may take the press for another.
+    await expect
+      .poll(async () => {
+        const box = await letters.nth(index).boundingBox();
+        const visible = await letters.nth(index).evaluate((letter) => letter.style.visibility !== 'hidden');
+        if (box && (visible || index === 12)) await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
+        return letters.nth(index).evaluate((letter) => letter.style.visibility);
+      })
+      .toBe('hidden');
+  }
+  await expect.poll(() => foundOnes(page)).toContain('drop');
+  await expect(corner).toBeVisible({ timeout: 12_000 });
+  await expect(corner).toHaveAccessibleName('1 / 16 hidden things found');
+  // Left alone, they are all in the name again.
+  await expect(loose).toHaveCount(0, { timeout: 2 * SETTLE_MS });
+  await corner.click();
+  const line = page.getByRole('listitem').filter({ hasText: 'Knock KLOZ off the wall.' });
+  await expect(line).toHaveAttribute('data-found', 'true');
+  await page.getByRole('link', { name: 'Kick the last full stop after the projects.' }).click();
+  await expect(page.locator('.lead-words')).toHaveText('Kick it', { timeout: SETTLE_MS });
+  expect(errors).toEqual([]);
+});
+
+test('"Skills" is cut by a stroke, the ribbons are strummed, and the portrait goes to pieces and back', async ({
+  page
+}) => {
+  await page.goto('/');
+  await settle(page);
+  await standAt(page, K.word[1] + 0.005);
+  const word = page.locator('.cin-skills-word');
+  await expect(word).toHaveCSS('opacity', '1');
+  const box = (await word.boundingBox())!;
+  const middle = box.y + box.height / 2;
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(box.x - 60, middle + 30);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width + 60, middle - 30, { steps: 24 });
+        await page.mouse.up();
+        return foundOnes(page);
+      },
+      { timeout: SETTLE_MS }
+    )
+    .toContain('cut');
+  // Closed again, it is the word itself.
+  await expect(word.locator('b')).toHaveCount(0, { timeout: 2 * SETTLE_MS });
+
+  await standAt(page, 14.6);
+  await expect
+    .poll(
+      async () => {
+        await page.mouse.move(900, 4);
+        await page.mouse.move(900, 890, { steps: 12 });
+        return foundOnes(page);
+      },
+      { timeout: SETTLE_MS }
+    )
+    .toContain('strum');
+
+  await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
+  await expect(page.getByRole('contentinfo')).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
+  await page.mouse.click(720, 640);
+  await expect.poll(() => foundOnes(page)).toContain('face');
+});
+
+test('HIRE, typed anywhere, leads to the contacts', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  await standAt(page, 10);
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.type('hire');
+        return page.locator('.hire').count();
+      },
+      { timeout: SETTLE_MS }
+    )
+    .toBe(1);
+  await expect(page.getByRole('contentinfo')).toHaveAttribute('data-reached', 'true', { timeout: SETTLE_MS });
+  await expect.poll(() => foundOnes(page)).toContain('hire');
+  await expect(page.locator('.hire')).toHaveCount(0);
 });
 
 test('the address of a find opens the film at it, and becomes an ordinary one again', async ({ page }) => {
@@ -594,8 +703,13 @@ test('zooming to 200% drops to a simple version that scrolls, and zooming out br
     .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).overflow), { timeout: 6_000 })
     .toBe('visible');
   await page.mouse.move(360, 300);
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  // A turn of the wheel just before the scroll is let go is lost.
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 600);
+      return page.evaluate(() => scrollY);
+    })
+    .toBeGreaterThan(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('html')).toHaveAttribute('data-experience', 'cinematic', { timeout: SETTLE_MS });

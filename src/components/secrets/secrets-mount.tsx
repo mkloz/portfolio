@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 
 import { askedFor, onSecretFound, type SecretId } from '@/lib/secrets';
 
-import { negativeKept } from './switches';
+import { cornerOpen, negativeKept } from './switches';
 
 // Without it, on a connection that dropped, the site is whole and only the eggs are missing.
 const SecretsLayer = lazy(() => import('./secrets-layer').catch(() => ({ default: () => null })));
@@ -16,6 +16,7 @@ const SETTLE_MS = 1500;
  */
 export const SecretsMount = () => {
   const [ready, setReady] = useState(() => negativeKept() || !!askedFor(window.location.hash));
+  const asked = cornerOpen.use();
   const [news, setNews] = useState<readonly SecretId[]>([]);
 
   useEffect(
@@ -43,7 +44,7 @@ export const SecretsMount = () => {
   }, [ready]);
 
   return (
-    ready && (
+    (ready || asked) && (
       <Suspense fallback={null}>
         <SecretsLayer news={news} />
       </Suspense>
