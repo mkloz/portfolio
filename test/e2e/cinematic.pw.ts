@@ -228,6 +228,8 @@ test('on a wide window what stands beside the stage answers the pointer, from it
   await settle(page);
   // A trial does everything but press, and fails where the pointer would land on something else.
   const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+  // The last letter of the name comes loose right above it.
+  await expect(page.locator('.cin-loose')).toBeAttached({ timeout: SETTLE_MS });
   await menu.getByRole('button', { name: 'Simple view' }).click({ trial: true });
   await page.getByRole('navigation', { name: 'Portfolio chapters' }).getByRole('button', { name: 'Contact' }).click();
   const footer = page.getByRole('contentinfo');

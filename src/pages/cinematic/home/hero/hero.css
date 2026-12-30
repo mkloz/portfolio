@@ -46,6 +46,8 @@
   white-space: pre;
   user-select: none;
   pointer-events: auto;
+  /* Only the letter takes the pointer: its line of text reaches down over the menu. */
+  clip-path: inset(3% -3% 1%);
   will-change: transform;
 }
 [data-experience='cinematic'] .cin-hero-name .selection-copy {
