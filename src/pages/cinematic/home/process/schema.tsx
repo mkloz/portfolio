@@ -9,8 +9,6 @@ import { intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
 import { content } from '@/lib/content';
-import { learnHint } from '@/lib/hints';
-import { findSecret } from '@/lib/secrets';
 
 import { all, attribute, opacity, required, style } from '../frame-dom';
 import {
@@ -44,9 +42,9 @@ const tableStart = (i: number) => K.tables[0] + i * 0.056;
 const TABLE_DRAWS_FOR = 0.24;
 /** Let go, a table that was drawn away swings back to its place. */
 const HANGS_BACK = [9.5, 0.42] as const;
-const PULL_HINT = 'Pull it';
-/** Let go faster than this, in the window's pixels a second, or this far out, it is thrown out of the data. */
-const DROPPED = { speed: 1100, away: 300 } as const;
+/** It gives to the hand less and less, and never comes further than this, in the schema's own units. */
+const GIVES_WAY = 46;
+const held = (way: number) => GIVES_WAY * Math.tanh(way / (2 * GIVES_WAY));
 /** One that is only pressed hops at this speed, in the schema's own units a second. */
 const HOP = { x: 110, y: -420 } as const;
 
@@ -96,8 +94,6 @@ function DetailedTable({ table, onPoint }: DetailedTableProps) {
   return (
     <div
       className="tb"
-      data-hint={PULL_HINT}
-      data-secret="table"
       style={{ left: table.x, top: table.y, width: table.w, height }}
       onPointerEnter={() => onPoint(table.n, true)}
       onPointerLeave={() => onPoint(table.n, false)}>
@@ -146,7 +142,7 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
   const reaches = useRef(edges.map(() => ({ q: 0, backwards: false })));
   /** How far each table has been drawn from its place, and the one that is held, in the schema's own units. */
   const pulls = useRef(schema.tables.map(() => createPulled(HANGS_BACK, 0.05)));
-  const held = useRef(-1);
+  const taken = useRef(-1);
   const mapped = useRef(-1);
   /** How large they are drawn now, in the window's pixels, and whether they can be taken. */
   const reach = useRef({ size: 1, live: false });
@@ -174,9 +170,8 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
         },
         move({ index, from }, by) {
           const { size } = reach.current;
-          held.current = index;
-          pulls.current[index].hold({ x: from.x + by.x / size, y: from.y + by.y / size });
-          learnHint(PULL_HINT);
+          taken.current = index;
+          pulls.current[index].hold({ x: from.x + held(by.x / size), y: from.y + held(by.y / size) });
           invalidate();
         },
         // Only pressed, it hops off its place and swings back.
@@ -184,12 +179,9 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
           pulls.current[index].release({ x: HOP.x * (index % 2 ? 1 : -1), y: HOP.y });
           invalidate();
         },
-        drop({ index }, by, speed) {
-          const { size } = reach.current;
-          held.current = -1;
-          pulls.current[index].release({ x: speed.x / size, y: speed.y / size });
-          if (Math.hypot(speed.x, speed.y) > DROPPED.speed || Math.hypot(by.x, by.y) > DROPPED.away)
-            findSecret('table');
+        drop({ index }) {
+          taken.current = -1;
+          pulls.current[index].release(STILL);
           invalidate();
         }
       }),
@@ -208,8 +200,8 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
         const scale = lerp(READ_SCALE, SCHEMA_SCALE, zoom);
         const lower = READ_LOWER * (1 - zoom);
         const whole = (i: number) => t >= tableStart(i) + TABLE_DRAWS_FOR;
-        const taken = held.current >= 0 ? schema.tables[held.current].n : under.current;
-        const pointedCore = pointer.on && !tilted && whole(tableIndex(taken)) ? taken || undefined : undefined;
+        const at = taken.current >= 0 ? schema.tables[taken.current].n : under.current;
+        const pointedCore = pointer.on && !tilted && whole(tableIndex(at)) ? at || undefined : undefined;
         const shownCore = !pointedCore && t >= K.edges[1] && t < K.zoom[0] ? FOCUS_TABLE : undefined;
         const nearbyCore = pointedCore ?? shownCore;
         const lit = new Set<string>(nearbyCore ? [nearbyCore] : []);
@@ -218,9 +210,9 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
         const live = t >= K.tables[0] && zoom === 0;
         attribute(data.world, 'data-live', String(live));
         reach.current = { size: scale * geometry.scale * geometry.grow, live };
-        if (!live && held.current >= 0) {
-          pulls.current[held.current].release(STILL);
-          held.current = -1;
+        if (!live && taken.current >= 0) {
+          pulls.current[taken.current].release(STILL);
+          taken.current = -1;
         }
         let reaching = false;
         const poses = schema.tables.map((_, i) => {
@@ -281,7 +273,7 @@ export const Schema = forwardRef<SchemaHandle, { invalidate: () => void }>(funct
             turn || pitch || yaw
               ? ` perspective(1000px) rotateX(${pitch.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) rotate(${turn.toFixed(2)}deg)`
               : '';
-          style(element, 'zIndex', String(held.current === i ? 20 : 1 + Math.round(nearness(i) * 9)));
+          style(element, 'zIndex', String(taken.current === i ? 20 : 1 + Math.round(nearness(i) * 9)));
           style(
             element,
             'transform',

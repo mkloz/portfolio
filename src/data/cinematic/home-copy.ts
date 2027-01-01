@@ -29,7 +29,7 @@ export const footer = {
     ['Skills', 'skills'],
     ['Back to the top ↑', 'top']
   ],
-  copyright: '© 2026 Mykhailo Kloz'
+  copyright: '© 2027 Mykhailo Kloz'
 } as const;
 
 export const matchingCopy = {

@@ -135,51 +135,19 @@
   transition: opacity 0.25s;
 }
 
-[data-experience='cinematic'] .cin-process .sti .xx {
-  opacity: 0;
-}
-[data-experience='cinematic'] .cin-process .is-broken .sti :is(.dn, .ck, .arc) {
-  transition: none;
-}
 [data-experience='cinematic'] .cin-process .sc.is-passed .sti .dn {
   fill: #000;
 }
 [data-experience='cinematic'] .cin-process .sc.is-passed .sti .ck {
   stroke: #fff;
 }
-/* A failed check goes dark, with a cross where its light was. */
-[data-experience='cinematic'] .cin-process .sc.gate.is-broken {
-  --face: #000;
-  --side: #000;
-  --ink: #fff;
-}
-[data-experience='cinematic'] .cin-process .is-broken .sti > circle:first-child {
-  opacity: 0;
-}
-/* The keyboard's way to break a check. The card itself takes the pointer. */
-[data-experience='cinematic'] .cin-process .brk {
-  inset: 0;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  pointer-events: none;
-}
-[data-experience='cinematic'] .cin-process .proc-report {
-  visibility: visible;
-}
-
 /* Pointed at, a card comes up, and one line of it turns over to what is behind it: the command a check runs, the file
    or the address of the rest. It happens in the line's own place, so nothing round it is covered. */
-[data-experience='cinematic'] .cin-process .gate:hover:not(.is-broken) {
+[data-experience='cinematic'] .cin-process .gate:hover {
   --face: #4a4a4a;
 }
-[data-experience='cinematic'] .cin-process .sc.is-passed:hover:not(.is-broken) {
+[data-experience='cinematic'] .cin-process .sc.is-passed:hover {
   --face: #fff;
-}
-/* A check is a key that can be pressed. */
-[data-experience='cinematic'] .cin-process .gate:active {
-  --tall: 1px;
-  translate: 0 3px;
 }
 [data-experience='cinematic'] .cin-process .sc [data-behind] {
   right: 14px;

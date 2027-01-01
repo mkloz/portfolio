@@ -24,10 +24,8 @@ const LOOKED_AT = 12;
  * `DRIFT_LONGEST_MS`. */
 const DRIFT_SLOW_MS = 90;
 const DRIFT_LONGEST_MS = 150;
-/** A canvas is no larger than what is on it needs, in steps of so many pixels, and is made smaller once that fills less
- * than this much of it. */
-const GROWS = 128;
-const SHRINKS = 0.55;
+/** The canvas over the letters is no larger than what came on it so far needs, in steps of so many pixels. */
+const GROWS = 256;
 /** The large files are this wide. */
 const SMALL_WIDTH = 560;
 
@@ -49,8 +47,12 @@ export function createPictureStage(invalidate: () => void) {
   /** The pictures were drawn with fewer pixels than the window has. */
   let rough = false;
 
-  /** Draws pictures on a canvas that covers them and little more. */
-  const drawOn = ({ canvas, draw }: CardsRenderer, view: CardsView, cards: DrawnCard[]) => {
+  /** Canvases that nothing was drawn on yet. */
+  const fresh = new WeakSet<HTMLCanvasElement>();
+
+  /** Draws pictures on a canvas that covers them, or the `whole` window. It takes the browser about 3 ms to make a canvas
+   * another size, half the time there is for a frame, so it is made as seldom as can be and never smaller. */
+  const drawOn = ({ canvas, draw }: CardsRenderer, view: CardsView, cards: DrawnCard[], whole: boolean) => {
     let [left, top, right, bottom] = [view.width, view.height, 0, 0];
     for (const card of cards) {
       const reach = reachOf(card, view.scale) * view.scale;
@@ -66,19 +68,14 @@ export function createPictureStage(invalidate: () => void) {
     const seen = right > left && bottom > top;
     style(canvas, 'visibility', seen ? 'inherit' : 'hidden');
     if (!seen) return;
-    const [wide, high] = [
-      [left, right, view.width],
-      [top, bottom, view.height]
-    ].map(([from, to, most]) => Math.min(most, Math.ceil((Math.min(most, to) - from) / GROWS) * GROWS));
-    // A new size costs a little, so it keeps the one it has until that is too small, or much too large.
-    const { width: hadWide, height: hadHigh } = canvas;
-    const keeps =
-      wide <= hadWide &&
-      high <= hadHigh &&
-      hadWide <= view.width &&
-      hadHigh <= view.height &&
-      wide * high > SHRINKS * hadWide * hadHigh;
-    const [width, height] = keeps ? [hadWide, hadHigh] : [wide, high];
+    const [width, height] = [
+      [left, right, view.width, canvas.width],
+      [top, bottom, view.height, canvas.height]
+    ].map(([from, to, most, had]) => {
+      const needs = whole ? most : Math.min(most, Math.ceil((Math.min(most, to) - from) / GROWS) * GROWS);
+      return had <= most && !fresh.has(canvas) ? Math.max(had, needs) : needs;
+    });
+    fresh.delete(canvas);
     // Nor does it go past the window.
     left = Math.min(left, view.width - width);
     top = Math.min(top, view.height - height);
@@ -121,6 +118,7 @@ export function createPictureStage(invalidate: () => void) {
         lost();
         return false;
       }
+      fresh.add(under.canvas).add(over.canvas);
       hosts.under.append(under.canvas);
       hosts.over.append(over.canvas);
       return true;
@@ -203,8 +201,8 @@ export function createPictureStage(invalidate: () => void) {
         offsetY: offsetY * ratio,
         samples
       };
-      if (under) drawOn(under, view, behind.sort(far));
-      if (over) drawOn(over, view, before.sort(far));
+      if (under) drawOn(under, view, behind.sort(far), true);
+      if (over) drawOn(over, view, before.sort(far), false);
     },
     /** Nothing is on it: the next movement is not a slow frame. */
     rest() {

@@ -63,6 +63,42 @@
     inset -6px 0 7px -5px rgb(255 255 255 / 45%);
 }
 
+/* On an easter egg the same glass has a little colour in it: that one is special. Round something large it has less
+   (--tint, cursor-glass.ts). */
+.cin-cursor-ring {
+  --egg: 255 206 140;
+}
+.cin-cursor-ring i::after,
+.glass-tint {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.35s,
+    visibility 0s 0.35s;
+}
+.cin-cursor-ring i::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgb(var(--egg) / 3%);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--egg) / 15%),
+    inset 0 0 9px rgb(var(--egg) / 13%);
+}
+.glass-tint {
+  fill: none;
+  stroke: rgb(var(--egg) / 30%);
+  stroke-width: 3px;
+}
+.cin-cursor-ring.is-egg i::after,
+.cin-cursor-ring.is-egg .glass-tint {
+  /* Not "visible": that would show it where the glass itself is hidden. */
+  visibility: inherit;
+  opacity: var(--tint);
+  transition-delay: 0s;
+}
+
 /* The words of the pointer stand on white, with an edge for when that lies on something white too. */
 .cin-cursor-label,
 .cin-cursor-hint {

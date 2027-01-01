@@ -6,7 +6,7 @@
  * at the middle of the stage: depth 0 is close to the glass, 1 is far behind it.
  */
 
-import { clamp, easeInOutCubic, easeOutCubic, lerp, segmentProgress, smoothstep } from '@/lib/cinematic/easing';
+import { clamp, easeInOutCubic, easeOutCubic, lerp, smoothstep } from '@/lib/cinematic/easing';
 import type { Point } from '@/lib/cinematic/types';
 
 import { CENTRE, nearness, type Place, turned } from '../pictures/place';
@@ -133,7 +133,7 @@ export const CARDS: readonly Card[] = [
   }
 ];
 
-/** A card in a window of a given width: where it rests, how wide it looks, and its place in the ring round the name. */
+/** A card in a window of a given width: where it rests, how wide it looks, and which way from the name it is. */
 export interface Home {
   readonly x: number;
   readonly y: number;
@@ -144,16 +144,12 @@ export interface Home {
 }
 export interface Layout {
   readonly homes: readonly Home[];
-  readonly ring: { readonly x: number; readonly y: number; readonly rx: number; readonly ry: number };
 }
 
 /** The foot of the words under the name, before the name grows and pushes them down. */
 const WORDS_FOOT = 320;
 const NEAR_Z = 150;
 const FAR_Z = -900;
-/** The ring leans: its back passes behind the letters, its front under them. */
-const RING = { lower: 95, ry: 182 };
-
 export function layOut(cards: readonly Card[], bleed: number): Layout {
   const nameGrow = 1 + (2 * bleed) / NAME_BOX.width;
   const words = WORDS_FOOT + NAME_BOX.height * (nameGrow - 1);
@@ -166,7 +162,7 @@ export function layOut(cards: readonly Card[], bleed: number): Layout {
     width: width * (1 + bleed / 3000) * (byName ? 1 + (nameGrow - 1) / 2 : 1),
     z: lerp(NEAR_Z, FAR_Z, depth)
   }));
-  // Each goes to the place in the ring that is on its own side of the name, so none crosses another on the way.
+  // Each sways by its place round the name, evenly apart.
   const turn = (at: Point) => Math.atan2((at.y - middle.y) * 2.4, at.x - middle.x);
   const order = placed.map((_, i) => i).sort((a, b) => turn(placed[a]) - turn(placed[b]));
   const first = turn(placed[order[0]]);
@@ -174,15 +170,7 @@ export function layOut(cards: readonly Card[], bleed: number): Layout {
     ...place,
     angle: first + (order.indexOf(i) / placed.length) * Math.PI * 2
   }));
-  return {
-    homes,
-    ring: {
-      x: middle.x,
-      y: middle.y + RING.lower * nameGrow,
-      rx: (NAME_BOX.width / 2 - 60) * nameGrow,
-      ry: RING.ry * nameGrow
-    }
-  };
+  return { homes };
 }
 
 // The way back from a throw: how firmly a card is drawn home, per second. It loses its speed on the way and never
@@ -230,15 +218,6 @@ export function thrownAt(thrown: Throw, seconds: number) {
   };
 }
 
-export const GATHER_SECONDS = 1.9;
-/** The ring round the name: how far into it the cards are, and how far it has turned. */
-export function gatherAt(seconds: number) {
-  if (seconds <= 0 || seconds >= GATHER_SECONDS) return { amount: 0, turn: 0 };
-  const near = smoothstep(segmentProgress(seconds, 0, 0.62));
-  const back = smoothstep(segmentProgress(seconds, 1.02, GATHER_SECONDS));
-  return { amount: near * (1 - back), turn: 0.62 * smoothstep(seconds / GATHER_SECONDS) - 0.31 };
-}
-
 /** From the loader's row each opens into its place in this time, the outer ones a little after the inner. */
 export const OPENS_MS = 1250;
 export const OPENS_EACH_MS = 45;
@@ -258,7 +237,6 @@ export interface Moment {
   readonly time: number;
   /** The pointer as the whole field gives to it, -1 to 1 each way. */
   readonly pointer: Point;
-  readonly gather: { readonly amount: number; readonly turn: number };
 }
 /** What the visitor has done to one card. */
 export interface Touch {
@@ -276,20 +254,12 @@ export interface Touch {
 export const UNTOUCHED: Touch = { x: 0, y: 0, turn: 0, pitch: 0, yaw: 0, flat: 0, focus: 0 };
 
 const FAR_AWAY = -5200;
-const RING_WIDTH = 160;
 /** How far the field gives to the pointer, near and far. */
 const GIVE = [30, 7] as const;
 
-export function placeCard(
-  card: Card,
-  home: Home,
-  ring: Layout['ring'],
-  moment: Moment,
-  touch: Touch,
-  arrived = 1
-): Place {
+export function placeCard(card: Card, home: Home, moment: Moment, touch: Touch, arrived = 1): Place {
   const { depth } = card;
-  const { time, gather, pointer } = moment;
+  const { time, pointer } = moment;
   // Every card has a slow sway of its own.
   const own = home.angle * 5.3 + depth * 9;
   const sway = (rate: number, shift: number) => Math.sin(time * rate + own * shift);
@@ -298,13 +268,6 @@ export function placeCard(
   let x = home.x + reach * sway(0.23, 1) - give * pointer.x + touch.x;
   let y = home.y + reach * sway(0.19, 1.7) - give * 0.7 * pointer.y + touch.y;
   let width = home.width;
-  if (gather.amount > 0) {
-    const angle = home.angle + gather.turn;
-    x = lerp(x, ring.x + ring.rx * Math.cos(angle), gather.amount);
-    y = lerp(y, ring.y + ring.ry * Math.sin(angle), gather.amount);
-    const nearer = 1 + 0.22 * Math.sin(angle);
-    width = lerp(width, RING_WIDTH * nearer * (home.width / card.width), gather.amount);
-  }
 
   // In from the depths.
   const z = lerp(FAR_AWAY, home.z, arrived);
@@ -314,14 +277,14 @@ export function placeCard(
   width *= closer;
 
   const loose = 1 - touch.flat;
-  const calm = loose * (1 - 0.55 * touch.focus) * (1 - 0.5 * gather.amount);
+  const calm = loose * (1 - 0.55 * touch.focus);
   const pitch = (card.pitch + 0.05 * sway(0.17, 2.3)) * calm + touch.pitch * loose;
   const yaw = (card.yaw + 0.06 * sway(0.21, 3.1)) * calm + touch.yaw * loose;
-  const roll = (card.roll + 0.022 * sway(0.13, 1.3)) * loose * (1 - 0.5 * gather.amount) + touch.turn * loose;
+  const roll = (card.roll + 0.022 * sway(0.13, 1.3)) * loose + touch.turn * loose;
 
   // At rest a far card is a little out of focus and drawn out along a line of its own; flying in, along
   // the way it flies.
-  const together = (1 - touch.focus) * (1 - touch.flat) * (1 - 0.7 * gather.amount);
+  const together = (1 - touch.focus) * (1 - touch.flat);
   const rest = lerp(3, 23, Math.pow(depth, 1.25)) * together;
   const away = Math.hypot(x - CENTRE.x, y - CENTRE.y) || 1;
   const rush = 60 * (1 - arrived);

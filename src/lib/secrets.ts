@@ -8,7 +8,6 @@ import { readStoredJson, writeStored } from './storage';
  */
 export const SECRETS = [
   { id: 'drop', where: 'film', clue: 'Knock KLOZ off the wall.', found: 'Lost my last name' },
-  { id: 'name', where: 'film', clue: 'Type MYKHAILO on the first screen.', found: 'Played the name' },
   { id: 'rain', where: 'both', clue: 'Press Manchester.', found: 'Made it rain' },
   {
     id: 'stop',
@@ -17,11 +16,8 @@ export const SECRETS = [
     simply: 'Kick the full stop on a lost page.',
     found: 'Kicked a full stop'
   },
-  { id: 'table', where: 'film', clue: 'Throw a table out of the data.', found: 'Dropped a table' },
-  { id: 'build', where: 'film', clue: 'Press a check while the build ships.', found: 'Broke the build' },
-  { id: 'cut', where: 'film', clue: 'Cut SKILLS in half in one stroke.', found: 'Cut my skills in half' },
   { id: 'strum', where: 'film', clue: 'Sweep the mouse across all the ribbons.', found: 'Strummed the stack' },
-  { id: 'face', where: 'film', clue: 'Press my portrait at the end.', found: 'Took me to pieces' },
+  { id: 'face', where: 'film', clue: 'Press my portrait at the end.', found: 'Knocked my skills loose' },
   { id: 'combo', where: 'simple', clue: 'Cut the portrait three times, quickly.', found: 'Cut a combo' },
   { id: 'negative', where: 'both', clue: 'Press the © at the foot of the page.', found: 'Developed the negative' },
   { id: 'names', where: 'both', clue: "Press a project's name on its page.", found: 'Put a name to work' },
@@ -98,6 +94,9 @@ export const onSecretFound = (listener: (id: SecretId) => void) => {
   newcomers.add(listener);
   return () => void newcomers.delete(listener);
 };
+
+/** Whether what is under the pointer is an easter egg, found or not. */
+export const isEgg = (element: Element | null) => !!element?.closest('[data-secret]');
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

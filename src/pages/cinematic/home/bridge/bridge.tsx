@@ -135,43 +135,19 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
 
   // The letters of the word are drawn, not buttons: what is pressed is found by its place.
   useEffect(() => {
-    const listening = new AbortController();
-    const listens = { passive: true, signal: listening.signal };
-    let cutting = false;
-    const letGo = () => {
-      if (!cutting) return;
-      cutting = false;
-      dom.current?.word.letGo();
-      invalidate();
-    };
-    const draw = ({ clientX, clientY }: PointerEvent) => {
-      if (!cutting || !stage.current) return;
-      dom.current?.word.draw(clientToStage(stage.current, { x: clientX, y: clientY }));
-      invalidate();
-    };
-    /** A stroke through the word is no selection. */
-    const keep = (event: Event) => {
-      if (cutting) event.preventDefault();
-    };
     const down = ({ button, target, clientX, clientY }: PointerEvent) => {
       if (button !== 0 || !stage.current || !(target instanceof Element)) return;
       if (target.closest('a,button,[data-hover]') || !target.closest('.cin-home-pin')) return;
       const view = dom.current;
       const at = clientToStage(stage.current, { x: clientX, y: clientY });
-      if (view?.word.press(at)) {
-        cutting = true;
-        invalidate();
-      } else if (view?.statement.press(time.current, at) && !reducedMotion()) {
+      if (view?.word.press(at)) invalidate();
+      else if (view?.statement.press(time.current, at) && !reducedMotion()) {
         view.ripple.start(at);
         invalidate();
       }
     };
-    window.addEventListener('pointerdown', down, listens);
-    window.addEventListener('pointermove', draw, listens);
-    window.addEventListener('pointerup', letGo, listens);
-    window.addEventListener('pointercancel', letGo, listens);
-    window.addEventListener('mousedown', keep, { signal: listening.signal });
-    return () => listening.abort();
+    window.addEventListener('pointerdown', down, { passive: true });
+    return () => window.removeEventListener('pointerdown', down);
   }, [invalidate]);
 
   useImperativeHandle(ref, () => ({
@@ -182,7 +158,6 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
     },
     prepare(geometry) {
       dom.current?.films.load(geometry);
-      dom.current?.word.prepare();
     },
     leaving: () => dom.current?.films.leaving(),
     word: () => dom.current?.word.type() ?? null,
@@ -192,10 +167,7 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
       if (!view) return false;
       time.current = t;
       stage.current = geometry;
-      if (t >= K.workIn[0]) {
-        view.films.load(geometry);
-        view.word.prepare();
-      }
+      if (t >= K.workIn[0]) view.films.load(geometry);
       const said = t >= K.dropGather[0] && t < K.bridgePart[1];
       const visible = said || (wordTime >= K.word[0] && wordTime < WORD_GONE);
       opacity(view.root, visible ? 1 : 0);
@@ -269,7 +241,7 @@ export const Bridge = forwardRef<BridgeHandle, BridgeProps>(function Bridge({ on
   return (
     <div ref={root} className="cin-bridge" aria-hidden="true">
       <div className="cin-bridge-stage">
-        <div className="cin-skills-word" data-secret="cut">
+        <div className="cin-skills-word">
           {Array.from(WORD, (letter, i) => (
             <span key={i}>{letter}</span>
           ))}

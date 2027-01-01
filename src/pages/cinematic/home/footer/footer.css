@@ -163,6 +163,13 @@
   position: relative;
   display: inline-block;
   transform-origin: 50% 100%;
+  transition: opacity 0.5s;
+}
+
+/* While the portrait goes off (portrait-blast.ts), it is night behind him: white on white, half of the words were lost. */
+[data-experience='cinematic'] .cin-foot-mark:has(+ [data-burst]) span {
+  opacity: 0.09;
+  transition-duration: 0.16s;
 }
 
 [data-experience='cinematic'] .cin-foot-nav {

@@ -51,7 +51,7 @@
   will-change: transform;
 }
 [data-experience='cinematic'] .cin-hero-name .selection-copy {
-  /* Follows the name, which takes the pointer while its letters are keys. */
+  /* Follows the name, which takes the pointer while its letters answer. */
   pointer-events: inherit;
   white-space: pre;
   font-kerning: none;
@@ -185,15 +185,5 @@
 .cin-card-copy {
   position: absolute;
   visibility: hidden;
-  pointer-events: none;
-}
-/* Round the letters of the name that were typed (typed-glass.ts), under the pointer. */
-.cin-typed-glass {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 390;
-  visibility: hidden;
-  opacity: 0;
   pointer-events: none;
 }

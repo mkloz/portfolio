@@ -78,6 +78,7 @@ describe('a program for the graphics card', () => {
       VERTEX_SHADER: 1,
       FRAGMENT_SHADER: 2,
       LINK_STATUS: 3,
+      ACTIVE_UNIFORMS: 5,
       getExtension: () => (parallel ? { COMPLETION_STATUS_KHR: 4 } : null),
       createProgram: () => ({}),
       createShader: (type: number) => ({ type }),
@@ -87,7 +88,8 @@ describe('a program for the graphics card', () => {
       deleteShader: vi.fn(),
       linkProgram: vi.fn(),
       useProgram: vi.fn(),
-      getProgramParameter: (_: unknown, what: number) => (what === 4 ? status.done : status.linked),
+      getProgramParameter: (_: unknown, what: number) => ({ 3: status.linked, 4: status.done, 5: 1 })[what],
+      getActiveUniform: () => ({ name: 'uView' }),
       getAttachedShaders: () => [{}],
       getShaderInfoLog: () => 'a word it does not know',
       getProgramInfoLog: () => '',
@@ -101,6 +103,8 @@ describe('a program for the graphics card', () => {
     expect(program.ready()).toBe(false);
     status.done = true;
     expect(program.ready()).toBe(true);
+    // Its uniforms are looked up then and there, and not in the middle of a movement.
+    expect(gl.getUniformLocation).toHaveBeenCalledOnce();
     program.begin();
     expect(gl.useProgram).toHaveBeenCalledOnce();
     program.at('uView');

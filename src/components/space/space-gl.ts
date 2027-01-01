@@ -368,6 +368,14 @@ function createSolidRoom(gl: WebGL2RenderingContext) {
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, part, gl.RENDERBUFFER, buffer);
       }
     },
+    /** It is made before it is needed, in a frame that has the time; otherwise only what is there is kept. */
+    ahead(width: number, height: number, samples: number, time: boolean) {
+      idle = 0;
+      if (!time || (room && size === `${width} ${height} ${samples}`)) return;
+      this.enter(width, height, samples);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    },
     /** What was drawn in there goes to the canvas. */
     leave(width: number, height: number) {
       if (!room) return;
@@ -394,6 +402,9 @@ interface Scene {
   readonly pixel: number;
   /** How many samples smooth the edge of a block. */
   readonly samples: number;
+  /** Blocks are to come before long; and whether this frame has the time to make room for them. */
+  readonly soon?: boolean;
+  readonly time: boolean;
   readonly dust: Dust;
   /** The things of the scene, and how they are seen. */
   readonly pile: Pile;
@@ -411,8 +422,9 @@ export interface Space {
   /** The names printed on the blocks, in a grid of so many cells. */
   setNames(names: HTMLCanvasElement, cells: readonly [number, number]): void;
   setWords(words: HTMLCanvasElement): void;
-  /** A picture of that size. */
+  /** A picture of that size. It can be shown once its smaller copies are made too, which is done for all at once. */
   setPicture(index: number, picture: ImageBitmap): void;
+  finishPictures(): void;
   draw(scene: Scene): void;
   dispose(): void;
 }
@@ -518,10 +530,15 @@ export function createSpace(onLost: () => void): Space | null {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
   texture(PICTURES, gl.TEXTURE_2D_ARRAY);
   let stored = false;
-  /** A picture came, and its smaller copies are still to be made: once for all that come within a frame. */
-  let stale = false;
   let cells: readonly [number, number] = [1, 1];
   let headers: { grid: readonly [number, number]; fine: number } = { grid: [1, 1], fine: 1 };
+
+  const store = () => {
+    if (stored) return;
+    stored = true;
+    const levels = Math.log2(PICTURE_SIDE) + 1;
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, PICTURE_SIDE, PICTURE_SIDE, PICTURES_MOST);
+  };
 
   const print = (unit: number, source: HTMLCanvasElement) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -562,17 +579,7 @@ export function createSpace(onLost: () => void): Space | null {
     setWords: (words) => print(WORDS, words),
     setPicture(index, picture) {
       gl.activeTexture(gl.TEXTURE0 + PICTURES);
-      if (!stored) {
-        stored = true;
-        gl.texStorage3D(
-          gl.TEXTURE_2D_ARRAY,
-          Math.log2(PICTURE_SIDE) + 1,
-          gl.RGBA8,
-          PICTURE_SIDE,
-          PICTURE_SIDE,
-          PICTURES_MOST
-        );
-      }
+      store();
       gl.texSubImage3D(
         gl.TEXTURE_2D_ARRAY,
         0,
@@ -586,9 +593,16 @@ export function createSpace(onLost: () => void): Space | null {
         gl.UNSIGNED_BYTE,
         picture
       );
-      stale = true;
+    },
+    finishPictures() {
+      gl.activeTexture(gl.TEXTURE0 + PICTURES);
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
     },
     rehearse() {
+      // The room for the pictures is only truly made, and emptied, once something goes into it.
+      gl.activeTexture(gl.TEXTURE0 + PICTURES);
+      store();
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, blank);
       const flat = new Float32Array(16);
       for (const inRoom of [false, true]) {
         if (inRoom) solid.enter(4, 4, 4);
@@ -617,12 +631,8 @@ export function createSpace(onLost: () => void): Space | null {
       const blocks = pile.blocks.count > 0;
       if (canvas.width !== width) canvas.width = width;
       if (canvas.height !== height) canvas.height = height;
-      if (stale) {
-        stale = false;
-        gl.activeTexture(gl.TEXTURE0 + PICTURES);
-        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-      }
       if (blocks) solid.enter(width, height, scene.samples);
+      else if (scene.soon) solid.ahead(width, height, scene.samples, scene.time);
       else solid.skip();
       gl.viewport(0, 0, width, height);
       gl.depthMask(true);

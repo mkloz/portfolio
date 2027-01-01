@@ -27,6 +27,8 @@ interface SpaceProps {
 
 /** The pictures round the app come once the build is on its way. */
 const PICTURES_FROM = beatAt('drop');
+/** The blocks are there from the one to the other, or come before long. */
+const BLOCKS = [beatAt('read'), beatAt('turns')] as const;
 
 export const Space = forwardRef<SpaceHandle, SpaceProps>(function Space({ pile, invalidate }, ref) {
   const element = useRef<HTMLDivElement>(null);
@@ -63,7 +65,8 @@ export const Space = forwardRef<SpaceHandle, SpaceProps>(function Space({ pile, 
       fetch,
       paint({ scrollUnits, ...view }, ahead) {
         if (scrollUnits >= PICTURES_FROM) fetch();
-        return host.current?.paint({ ...view, scrolled: scrollUnits + ahead, shown: 1 });
+        const soon = scrollUnits >= BLOCKS[0] && scrollUnits < BLOCKS[1];
+        return host.current?.paint({ ...view, scrolled: scrollUnits + ahead, shown: 1, soon });
       }
     };
   }, []);

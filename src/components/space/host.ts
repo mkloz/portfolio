@@ -72,6 +72,8 @@ interface SpaceView extends FrameTiming {
   readonly shown: number;
   /** Something opaque lies over all of it. */
   readonly covered?: boolean;
+  /** Blocks are to come before long. */
+  readonly soon?: boolean;
 }
 
 export interface SpaceHost {
@@ -120,6 +122,9 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
     bitmaps = [];
   };
   let loading = 0;
+  /** The pictures that are still to go to the graphics card, one in a frame, and those there that lack smaller copies. */
+  let waiting: number[] = [];
+  let sent: number[] = [];
   let detail = 0;
   const pace = createPace(LOOKED_AT);
   let moving = false;
@@ -154,7 +159,8 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
     if (tables) made.setTables(...tables);
     if (names) made.setNames(...names);
     if (words) made.setWords(words);
-    bitmaps.forEach((bitmap, i) => bitmap && made.setPicture(i, bitmap));
+    waiting = bitmaps.flatMap((bitmap, i) => (bitmap ? i : []));
+    sent = [];
     space = made;
     rehearsed = false;
     drawn = '';
@@ -172,6 +178,8 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
       const mine = ++loading;
       letGo();
       pile.pictures.length = 0;
+      waiting = [];
+      sent = [];
       files.forEach((file, i) => {
         if (!file) return;
         void fetch(file)
@@ -184,15 +192,14 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
             }
             bitmaps[i] = bitmap;
             pile.lights[i] = lightOf(bitmap);
-            space?.setPicture(i, bitmap);
-            pile.pictures[i] = still ? -Infinity : pile.time;
+            if (!waiting.includes(i)) waiting.push(i);
             invalidate();
           })
           // A picture that does not come is not there.
           .catch(() => undefined);
       });
     },
-    paint({ now, dt, reducedMotion, geometry, pointer, scrolled, shown, covered }) {
+    paint({ now, dt, reducedMotion, geometry, pointer, scrolled, shown, covered, soon }) {
       still = reducedMotion;
       if (!space) return;
       try {
@@ -200,6 +207,16 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
         if (!rehearsed) {
           rehearsed = true;
           space.rehearse();
+        } else if (waiting.length) {
+          const [i] = waiting.splice(0, 1);
+          const bitmap = bitmaps[i];
+          if (bitmap) space.setPicture(i, bitmap);
+          sent.push(i);
+        } else if (sent.length) {
+          space.finishPictures();
+          for (const i of sent) pile.pictures[i] ??= still ? -Infinity : pile.time;
+          sent = [];
+          drawn = '';
         }
       } catch {
         onMissing();
@@ -249,9 +266,10 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
       // The dust alone needs no more frames than this.
       const wait = at + DRIFT_MS - now;
       moving = moved;
+      const sending = waiting.length + sent.length > 0;
       if (alone && drifting && wait > 1) return now + wait;
       const picture = `${viewport.width} ${viewport.height} ${density} ${input}`;
-      if (alone && !drifting && picture === drawn) return;
+      if (alone && !drifting && picture === drawn) return sending ? 'active' : undefined;
       drawn = picture;
       at = now;
 
@@ -271,6 +289,8 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
           height: Math.round(viewport.height * density),
           pixel: scale * density,
           samples,
+          soon,
+          time: !moved,
           pile,
           dust: {
             time: pile.time,
@@ -284,7 +304,7 @@ export function createSpaceHost({ element, pile, prints, invalidate, onMissing }
             shown
           }
         });
-      if (stirred) return 'active';
+      if (stirred || sending) return 'active';
       return drifting ? driftDemand(now) : undefined;
     },
     dispose() {

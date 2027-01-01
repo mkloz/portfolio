@@ -1,15 +1,6 @@
 import './ship.css';
 
-import {
-  forwardRef,
-  type KeyboardEvent,
-  type Ref,
-  type RefObject,
-  useImperativeHandle,
-  useLayoutEffect,
-  useRef,
-  useState
-} from 'react';
+import { forwardRef, type Ref, type RefObject, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { GithubMark } from '@/components/icons/github-mark';
 import type { Pile } from '@/components/space/pile';
@@ -19,8 +10,6 @@ import type { Task } from '@/lib/cinematic/pieces';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame } from '@/lib/cinematic/types';
 import { content } from '@/lib/content';
-import { hintWanted, learnHint } from '@/lib/hints';
-import { findSecret } from '@/lib/secrets';
 
 import { all, attribute, opacity, required, style } from '../frame-dom';
 import { createOdometer } from '../odometer';
@@ -35,26 +24,6 @@ const LINK_SAMPLES = 128;
  * so a single wheel step would otherwise snap it from nothing to done.
  */
 const LINK_DRAW_SECONDS = 0.6;
-
-/**
- * A check the visitor broke, in ms from the click: it stands failed, runs again and passes, and then what waited for
- * it goes on in turn. All of it lies in time over the scroll: at each step the pipeline shows the scroll's own
- * progress or the recovery's, whichever is less, so when the last step is whole the scroll is all that is left.
- */
-const LIGHTS_OUT = 160;
-const FAILED_UNTIL = 1000;
-const RERUN_UNTIL = FAILED_UNTIL + 850;
-const HANDED_ON = RERUN_UNTIL + 320;
-const DEPLOYED = HANDED_ON + 950;
-const RECOVERED = DEPLOYED + 380;
-/** Where a failed check's bar stops. */
-const STOPPED_AT = 0.62;
-/** How far what waits steps back. */
-const WAITING = 0.62;
-const BREAK_HINT = 'Break it';
-/** The check that gives it away, and when. */
-const SHAKES = 3;
-const SHAKES_T = 6.72;
 
 const GATE_HEIGHT = 42;
 const GATE_STEP = 53;
@@ -85,11 +54,6 @@ const FRONTEND_TRIGGER = 1;
 const gateCard = (i: number) => 2 + i;
 const DEPLOY_CARD = 2 + gates.length;
 const frontCard = (i: number) => DEPLOY_CARD + 1 + i;
-/** Every check, the backend's and then the frontend's: the ones that can be broken. */
-const checks = [
-  ...gates.map(({ name }) => ({ name, side: 'backend' })),
-  ...frontGates.map(({ name }) => ({ name, side: 'frontend' }))
-] as const;
 /** The backend's test suites among its checks, which share its count of tests. */
 const isSuite = (gate: number) => gate >= 3 && gate <= 5;
 const CLOUD_CARD = DEPLOY_CARD + 1 + frontGates.length;
@@ -186,7 +150,6 @@ function Status() {
         strokeLinejoin="round"
         opacity={0}
       />
-      <path className="xx" d="m4.4 4.4 7.2 7.2m0-7.2-7.2 7.2" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" />
     </svg>
   );
 }
@@ -195,12 +158,10 @@ function statusNodes(root: ParentNode) {
   return {
     arc: required<SVGPathElement>(root, '.arc'),
     done: required<SVGCircleElement>(root, '.dn'),
-    check: required<SVGPathElement>(root, '.ck'),
-    cross: required<SVGPathElement>(root, '.xx')
+    check: required<SVGPathElement>(root, '.ck')
   };
 }
-function paintStatus(nodes: ReturnType<typeof statusNodes>, progress: number, failed = false) {
-  style(nodes.cross, 'opacity', failed ? '1' : '0');
+function paintStatus(nodes: ReturnType<typeof statusNodes>, progress: number) {
   style(nodes.arc, 'opacity', progress > 0 && progress < 1 ? '1' : '0');
   attribute(nodes.arc, 'transform', 'rotate(' + Math.round(progress * 900) + ' 8 8)');
   style(nodes.done, 'opacity', progress >= 1 ? '1' : '0');
@@ -239,7 +200,6 @@ function cacheShip(root: HTMLDivElement, tests: HTMLDivElement, behind: HTMLDivE
     name: nameLetters(tests),
     counter: required<HTMLSpanElement>(tests, '.proc-tnum'),
     caption: required<HTMLSpanElement>(tests, '.proc-tlab'),
-    report: required<HTMLDivElement>(root, '.proc-report'),
     gateStatus: gateCards.map(statusNodes),
     gateFills: gateCards.map((node) => required<HTMLDivElement>(node, '.fil')),
     deployStatus: statusNodes(deployment),
@@ -250,37 +210,6 @@ function cacheShip(root: HTMLDivElement, tests: HTMLDivElement, behind: HTMLDivE
     paths: each<SVGPathElement>('flow'),
     dots: each<SVGCircleElement>('dots')
   };
-}
-
-/** A check `since` ms after it was broken, at the scroll's own progress when it was never broken or has recovered. */
-function recheck(scrolled: number, since: number) {
-  const failed = since < FAILED_UNTIL;
-  const progress = Math.min(scrolled, segmentProgress(since, FAILED_UNTIL, RERUN_UNTIL));
-  const stops = lerp(scrolled, Math.min(scrolled, STOPPED_AT), segmentProgress(since, 0, LIGHTS_OUT));
-  return { failed, progress, stopped: failed ? stops : progress };
-}
-
-/** One failed test is enough: the count stands one short until the suite has run again and passed. */
-const oneShort = (tests: number, since: number) => (since < RERUN_UNTIL ? Math.max(0, tests - 1) : tests);
-
-/** How far what stands after a broken check has stepped back while it waits its turn. */
-const waitingFor = (since: number) =>
-  segmentProgress(since, 0, LIGHTS_OUT * 1.5) * (1 - segmentProgress(since, HANDED_ON - 200, HANDED_ON + 100));
-
-/**
- * A connection after a break: its light goes out where it lies, and later it draws again from its start. What the
- * other checks have already sent stands at the deploy's door until the broken one catches up.
- */
-function relink(from: number, since: readonly number[]) {
-  const front = from > DEPLOY_CARD;
-  const side = front ? since.slice(gates.length) : since.slice(0, gates.length);
-  const latest = Math.min(...side);
-  const check = from - (front ? frontCard(0) : gateCard(0));
-  if (from === BACKEND_TRIGGER || from === FRONTEND_TRIGGER) return { progress: 1, light: 1 };
-  const own = check >= 0 && check < side.length ? side[check] : latest;
-  const [start, end] = from === DEPLOY_CARD || from === CLOUD_CARD ? [DEPLOYED, RECOVERED] : [RERUN_UNTIL, HANDED_ON];
-  if (own < start) return { progress: 1, light: 1 - segmentProgress(own, 0, LIGHTS_OUT) };
-  return { progress: segmentProgress(own, start, end), light: 1 };
 }
 
 export interface ShipHandle {
@@ -296,41 +225,20 @@ const paintStage = (card: Element, progress: number) => {
   card.classList.toggle('is-passed', progress >= 1);
 };
 
-/** A check's own button: it lies over the card for the keyboard, and the card takes the pointer. */
-function BreakButton({ check, reachable }: { readonly check: number; readonly reachable: boolean }) {
-  const { name, side } = checks[check];
-  return (
-    <button
-      type="button"
-      className="brk"
-      data-secret="build"
-      aria-label={`Break ${name}, ${side}`}
-      tabIndex={reachable ? 0 : -1}
-    />
-  );
-}
-
 interface ShipProps {
-  readonly invalidate: () => void;
   /** What of it is behind the window (ShipBehind). */
   readonly behind: RefObject<HTMLDivElement | null>;
   /** Something in it is to run again, from this moment of the build. */
   readonly onAgain: (from: number) => void;
 }
 
-export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate, behind, onAgain }, ref) {
+export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ behind, onAgain }, ref) {
   const root = useRef<HTMLDivElement>(null);
   const tests = useRef<HTMLDivElement>(null);
   const dom = useRef<ReturnType<typeof cacheShip> | null>(null);
   /** Points along each link, for its dot. */
   const curves = useRef<DOMPoint[][]>([]);
   const drawn = useRef(links.map(() => 0));
-  /** When each check was broken. */
-  const broken = useRef(checks.map(() => -Infinity));
-  const still = useRef(false);
-  const shaken = useRef(false);
-  /** The checks are one stop for Tab; the arrows move between them. */
-  const [stop, setStop] = useState(0);
   useLayoutEffect(() => {
     if (!root.current || !tests.current || !behind.current) return;
     dom.current = cacheShip(root.current, tests.current, behind.current);
@@ -341,64 +249,21 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
   }, [behind]);
 
   const curveOf = (path: SVGPathElement, link: number) => (curves.current[link] ??= measureLink(path));
-  /** The card shakes its head. */
-  const shake = (card: Element) =>
-    card.animate(
-      [0, -5, 4, -3, 2, 0].map((x) => ({ translate: x + 'px 0' })),
-      { duration: 340, easing: 'ease-out' }
-    );
-  const breakCheck = (check: number, at: number) => {
-    const view = dom.current;
-    if (!view) return;
-    const card = [...view.gateCards, ...view.frontCards][check];
-    broken.current[check] = at;
-    content(view.report, checks[check].name + ' failed');
-    if (!still.current) shake(card);
-    learnHint(BREAK_HINT);
-    findSecret('build');
-    invalidate();
-  };
-  const moveStop = (event: KeyboardEvent<HTMLDivElement>) => {
-    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (!by || !(event.target instanceof HTMLElement) || !event.target.matches('.brk')) return;
-    event.preventDefault();
-    const next = clamp(stop + by, 0, checks.length - 1);
-    setStop(next);
-    all<HTMLButtonElement>(event.currentTarget, '.brk')[next]?.focus({ preventScroll: true });
-  };
-
   useImperativeHandle(
     ref,
     () => ({
       prepare: () => (dom.current?.paths ?? []).map((path, link) => () => void curveOf(path, link)),
-      paint({ t, now, dt, reducedMotion }, pile) {
+      paint({ t, dt, reducedMotion }, pile) {
         const view = dom.current;
         if (!view) return false;
-        still.current = reducedMotion;
-        // One check shakes on its own as the scroll reaches it, until the visitor has broken one.
-        if (t < K.ship0) shaken.current = false;
-        else if (!shaken.current && t >= SHAKES_T && t < K.shipOut[0]) {
-          shaken.current = true;
-          if (!reducedMotion && hintWanted(BREAK_HINT)) shake(view.gateCards[SHAKES]);
-        }
         const panel = 1 - segmentProgress(t, ...K.panelOut);
-        const since = broken.current.map((at) => now - at);
-        /** What stands after the checks waits for the one broken last. */
-        const backSince = Math.min(...since.slice(0, gates.length));
-        const frontSince = Math.min(...since.slice(gates.length));
         const shown = t >= K.shipIn[0] && panel > 0;
         // Out of sight they are written once, as a jump away skips their way out.
         if (shown || !view.away) {
           view.cards.forEach((card, i) => {
             const input = segmentProgress(t, 6.16 + i * 0.01, 6.26 + i * 0.01);
             view.reveal[i] = input;
-            const waiting =
-              i === DEPLOY_CARD
-                ? WAITING * waitingFor(backSince)
-                : i === CLOUD_CARD
-                  ? WAITING * waitingFor(frontSince)
-                  : 0;
-            opacity(card, input * panel * (1 - waiting));
+            opacity(card, input * panel);
             style(card, 'pointerEvents', input * panel > 0.6 ? 'auto' : 'none');
             style(card, 'transform', 'translateY(' + ((1 - easeOutCubic(input)) * 12).toFixed(1) + 'px)');
           });
@@ -418,53 +283,33 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
           riseName(view.name, 0);
           opacity(view.counter, 0);
           opacity(view.caption, 0);
-          // Scrolled away, a broken build is forgotten.
-          broken.current.fill(-Infinity);
-          content(view.report, '');
           return false;
         }
         const triggered = segmentProgress(t, K.ship0, K.ship0 + 0.2);
         view.triggerCards.forEach((card) => paintStage(card, triggered));
         let backend = 0;
         gates.forEach(({ start, finish }, i) => {
-          const scrolled = segmentProgress(t, start, finish);
-          const { failed, progress, stopped } = recheck(scrolled, since[i]);
-          paintStatus(view.gateStatus[i], progress, failed);
-          style(view.gateFills[i], 'transform', 'scaleX(' + stopped.toFixed(3) + ')');
+          const progress = segmentProgress(t, start, finish);
+          paintStatus(view.gateStatus[i], progress);
+          style(view.gateFills[i], 'transform', 'scaleX(' + progress.toFixed(3) + ')');
           paintStage(view.gateCards[i], progress);
-          view.gateCards[i].classList.toggle('is-broken', failed);
-          if (isSuite(i)) backend += oneShort((BACKEND_TESTS / 3) * scrolled, since[i]);
+          if (isSuite(i)) backend += (BACKEND_TESTS / 3) * progress;
         });
-        const redeployed = segmentProgress(backSince, HANDED_ON, DEPLOYED);
-        const deploy = Math.min(segmentProgress(t, 7, 7.28), redeployed);
+        const deploy = segmentProgress(t, 7, 7.28);
         paintStatus(view.deployStatus, deploy);
         paintStage(view.deployment, deploy);
         view.deploySteps.forEach((nodes, i) =>
-          paintStatus(
-            nodes,
-            Math.min(
-              segmentProgress(t, 7 + i * 0.056, 7 + (i + 1) * 0.056),
-              segmentProgress(redeployed * deploymentSteps.length, i, i + 1)
-            )
-          )
+          paintStatus(nodes, segmentProgress(t, 7 + i * 0.056, 7 + (i + 1) * 0.056))
         );
         let frontend = 0;
         frontGates.forEach(({ start, finish, count }, i) => {
-          const elapsed = since[gates.length + i];
-          const scrolled = segmentProgress(t, start, finish);
-          const { failed, progress } = recheck(scrolled, elapsed);
-          paintStatus(view.frontStatus[i], progress, failed);
-          view.frontCounters[i].set(
-            COUNTER.format(Math.round(failed ? oneShort(count * scrolled, elapsed) : count * progress))
-          );
+          const progress = segmentProgress(t, start, finish);
+          paintStatus(view.frontStatus[i], progress);
+          view.frontCounters[i].set(COUNTER.format(Math.round(count * progress)));
           paintStage(view.frontCards[i], progress);
-          view.frontCards[i].classList.toggle('is-broken', failed);
-          frontend += oneShort(count * scrolled, elapsed);
+          frontend += count * progress;
         });
-        paintStage(
-          view.cloud,
-          Math.min(segmentProgress(t, 6.95, 7.05), segmentProgress(frontSince, HANDED_ON, DEPLOYED))
-        );
+        paintStage(view.cloud, segmentProgress(t, 6.95, 7.05));
         const passed = Math.round(backend + frontend);
         // Each test that passes is one more speck in the dark round the pipeline.
         pile.specks = { count: passed, shown: 1 };
@@ -475,18 +320,14 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
         content(view.counter, COUNTER.format(passed));
         links.forEach(({ ends }, i) => {
           const [from, to] = ends;
-          const again = relink(from, since);
-          const progress = easeInOutCubic(Math.min(drawn.current[i], again.progress));
+          const progress = easeInOutCubic(drawn.current[i]);
           const shownEnd = Math.min(view.reveal[from], to === WINDOW ? 1 : view.reveal[to]);
-          const reveal = (shownEnd * again.light).toFixed(3);
-          // Where the light has gone out, the way it came is seen again.
-          const planned = progress === 1 ? 1 - again.light : 1;
-          attribute(view.bases[i], 'opacity', (shownEnd * planned).toFixed(3));
-          attribute(view.paths[i], 'opacity', reveal);
+          attribute(view.bases[i], 'opacity', progress === 1 ? 0 : shownEnd.toFixed(3));
+          attribute(view.paths[i], 'opacity', shownEnd.toFixed(3));
           attribute(view.paths[i], 'stroke-dashoffset', (1 - progress).toFixed(3));
           const dot = view.dots[i];
           const moving = progress > 0 && progress < 1;
-          attribute(dot, 'opacity', moving ? reveal : 0);
+          attribute(dot, 'opacity', moving ? shownEnd.toFixed(3) : 0);
           if (!moving) return;
           const position = progress * LINK_SAMPLES;
           const sample = Math.floor(position);
@@ -494,11 +335,7 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
           attribute(dot, 'cx', lerp(before.x, after.x, position - sample).toFixed(1));
           attribute(dot, 'cy', lerp(before.y, after.y, position - sample).toFixed(1));
         });
-        const recovering = Math.min(backSince, frontSince) < RECOVERED;
-        const report = view.report.textContent ?? '';
-        if (report.endsWith('failed') && Math.min(backSince, frontSince) >= RERUN_UNTIL)
-          content(view.report, report.replace('failed', 'passed'));
-        return drawing || recovering;
+        return drawing;
       }
     }),
     []
@@ -506,9 +343,8 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
 
   return (
     <>
-      <div className="proc-ship" ref={root} role="group" aria-label="Pipeline checks" onKeyDown={moveStop}>
-        <div className="proc-report cin-sr" role="status" />
-        <div className="proc-tests" ref={tests} aria-hidden="true">
+      <div className="proc-ship" ref={root} aria-hidden="true">
+        <div className="proc-tests" ref={tests}>
           <PartName>Ship</PartName>
           <span className="proc-tnum">0</span> <span className="proc-tlab">tests passed</span>
         </div>
@@ -517,7 +353,6 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
           <div
             className="sc trig repo-trigger"
             key={kind}
-            aria-hidden="true"
             data-cursor="Push again"
             onClick={() => onAgain(PUSHED)}
             style={{ left: 48, top: LANES[i] - REPO_HEIGHT / 2, width: 180, height: REPO_HEIGHT }}>
@@ -532,21 +367,17 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
           <div
             className="sc gate backend-gate"
             key={name}
-            style={{ left: 290, top: y, width: 240, height: GATE_HEIGHT }}
-            data-hint={BREAK_HINT}
-            onClick={(event) => breakCheck(i, event.timeStamp)}>
+            style={{ left: 290, top: y, width: 240, height: GATE_HEIGHT }}>
             <Status />
-            <b aria-hidden="true" data-behind={pipelineCommands[i]}>
+            <b data-behind={pipelineCommands[i]}>
               <i>{name}</i>
             </b>
             <i className="trk" />
             <i className="fil" />
-            <BreakButton check={i} reachable={stop === i} />
           </div>
         ))}
         <div
           className="sc dep"
-          aria-hidden="true"
           data-cursor="Deploy again"
           onClick={() => onAgain(DEPLOYS)}
           style={{ left: 592, top: LANES[0] - DEPLOY_HEIGHT / 2, width: 250, height: DEPLOY_HEIGHT }}>
@@ -563,24 +394,18 @@ export const Ship = forwardRef<ShipHandle, ShipProps>(function Ship({ invalidate
             </div>
           ))}
         </div>
-        {frontGates.map(({ name, y }, i) => (
+        {frontGates.map(({ name, y }) => (
           <div
             className="sc gate frontend-gate"
             key={name}
-            style={{ left: 290, top: y, width: 240, height: GATE_HEIGHT }}
-            data-hint={BREAK_HINT}
-            onClick={(event) => breakCheck(gates.length + i, event.timeStamp)}>
+            style={{ left: 290, top: y, width: 240, height: GATE_HEIGHT }}>
             <Status />
-            <b aria-hidden="true">{name}</b>
-            <i className="num" aria-hidden="true">
-              0
-            </i>
-            <BreakButton check={gates.length + i} reachable={stop === gates.length + i} />
+            <b>{name}</b>
+            <i className="num">0</i>
           </div>
         ))}
         <div
           className="sc trig cloud-deploy"
-          aria-hidden="true"
           data-cursor="Deploy again"
           onClick={() => onAgain(DEPLOYS)}
           style={{ left: 592, top: LANES[1] - REPO_HEIGHT / 2, width: 250, height: REPO_HEIGHT }}>

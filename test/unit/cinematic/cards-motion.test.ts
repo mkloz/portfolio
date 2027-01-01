@@ -4,8 +4,6 @@ import { ROWS } from '@/pages/cinematic/home/hero/cards-landing';
 import {
   arrivedAt,
   CARDS,
-  GATHER_SECONDS,
-  gatherAt,
   layOut,
   type Moment,
   placeCard,
@@ -15,11 +13,11 @@ import {
 } from '@/pages/cinematic/home/hero/cards-motion';
 import { CENTRE, nearness, type Place, smearOf, touchPoint } from '@/pages/cinematic/home/pictures/place';
 
-const REST: Moment = { time: 40, pointer: { x: 0, y: 0 }, gather: gatherAt(0) };
+const REST: Moment = { time: 40, pointer: { x: 0, y: 0 } };
 
 const placed = (bleed: number, moment: Partial<Moment> = {}, arrived = 1) => {
-  const { homes, ring } = layOut(CARDS, bleed);
-  return CARDS.map((card, i) => placeCard(card, homes[i], ring, { ...REST, ...moment }, UNTOUCHED, arrived));
+  const { homes } = layOut(CARDS, bleed);
+  return CARDS.map((card, i) => placeCard(card, homes[i], { ...REST, ...moment }, UNTOUCHED, arrived));
 };
 
 /** A card's corners as they are seen on the stage. */
@@ -85,14 +83,6 @@ describe('the pictures round the name', () => {
       expect(place.width).toBeLessThan(rest[i].width / 2);
       expect(Math.abs(place.x - CENTRE.x)).toBeLessThan(Math.abs(rest[i].x - CENTRE.x));
     });
-  });
-
-  it('gather and drift back in one gesture', () => {
-    expect(GATHER_SECONDS).toBeLessThan(2);
-    expect(gatherAt(0.8).amount).toBe(1);
-    expect(gatherAt(-1).amount).toBe(0);
-    expect(gatherAt(GATHER_SECONDS).amount).toBe(0);
-    expect(gatherAt(GATHER_SECONDS - 0.02).amount).toBeLessThan(0.01);
   });
 });
 

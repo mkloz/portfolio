@@ -15,12 +15,8 @@ import { currentVersion } from './switches';
 /** What to do there. */
 export const WORDS: Partial<Record<SecretId, string>> = {
   drop: 'Knock it off',
-  cut: 'Cut through it',
   strum: 'Sweep across',
   face: 'Press me',
-  name: 'Type MYKHAILO',
-  table: 'Throw it',
-  build: 'Press it',
   stop: 'Kick it',
   combo: 'Three quick cuts',
   names: 'Press it',
@@ -40,7 +36,7 @@ const STAYS_MS = 9000;
 const RING_MS = 1300;
 const LEAVES_MS = 460;
 /** What takes several goes keeps its words until it is done. */
-const TAKES_GOES: readonly SecretId[] = ['combo', 'drop', 'cut', 'strum'];
+const TAKES_GOES: readonly SecretId[] = ['combo', 'drop', 'strum'];
 /** For this long the thing is all there is light on, with this much room round it. */
 const LIT_MS = 1700;
 const LIT_ROOM = 14;
@@ -64,7 +60,8 @@ export function findThing(id: SecretId): HTMLElement | null {
     const { x, y, inside } = middleOf(thing);
     if (!inside || thing.closest('[inert]')) continue;
     if (thing.checkVisibility && !thing.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-    const top = document.elementFromPoint(x, y);
+    // What lets the pointer through is never what it meets there.
+    const top = getComputedStyle(thing).pointerEvents === 'none' ? thing : document.elementFromPoint(x, y);
     if (!top || !(thing.contains(top) || top.contains(thing))) continue;
     const away = Math.hypot(x - midX, y - midY);
     if (away < least) [nearest, least] = [thing, away];

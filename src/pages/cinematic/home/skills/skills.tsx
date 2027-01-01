@@ -39,6 +39,18 @@ import {
   releasePortraitCache,
   updatePortraitReveal
 } from './portrait-art';
+import {
+  type Blast,
+  BLAST_MS,
+  blastFrom,
+  DAWNS,
+  holeAt,
+  isGone,
+  paintBlast,
+  swellAt,
+  type Word,
+  wordsOf
+} from './portrait-blast';
 import { createPortraitLetters, type PortraitLetters, portraitPhoto } from './portrait-letters';
 import { type CanvasFit, CLEAR, paintRibbons } from './ribbon-art';
 import {
@@ -92,11 +104,9 @@ const STRUM_MS = 900;
 const RINGS = 760;
 /** A struck ribbon lights up and goes out again, this quickly, per second. */
 const STRUCK_FADES = 2.2;
-/** Left alone for so long, in ms, and again so much later, a hand goes over the ribbons, here on the stage, until the
- * visitor has strummed them: from one to the next in this time, at this speed. */
+/** Left alone for so long, in ms, a hand goes over the ribbons once, here on the stage, if the visitor has not strummed
+ * them yet: from one to the next in this time, at this speed. */
 const SHOWS_AFTER = 2600;
-const SHOWS_AGAIN = 9000;
-const SHOWS_MOST = 3;
 const SHOWS_X = 900;
 const SHOWS_NEXT = 95;
 const SHOWS_SPEED = 420;
@@ -119,10 +129,15 @@ export interface SkillsHandle {
   outline(): GlassBox | null;
   /** A ribbon is under the pointer, and a click opens its list. */
   hovering(): boolean;
+  /** Blows the letters off the portrait, from where the pointer is; false while they still are. Until they are back the
+   * pointer has no glass on what was pressed, which would bend his face. */
+  blow(pressed: HTMLElement): boolean;
   /** The footer's toggle brings the letters back over the photo and keeps them. */
   setPortraitLocked(locked: boolean): void;
   /** The first keyboard stop of the section. */
   focusTarget(): HTMLElement | null;
+  /** Have the browser make the shaders ready, which it does by itself. */
+  open(): void;
   /** From now on have the letters' atlas, the landed portrait and its outline ready before they are due: they are made
    * while the page is idle, and again when the photo or the face comes or the window changes. */
   prepare(): void;
@@ -147,13 +162,18 @@ function createScene() {
     fingers: ribbons.map(() => ({ below: Number.NaN, caught: null as number | null, open: 0, struck: -Infinity })),
     lastPointer: { x: Number.NaN, y: Number.NaN },
     /** Since when nobody has touched the ribbons, how often a hand went over them, and which it has yet to strike. */
-    alone: { since: 0, shows: 0, next: [] as number[], at: 0 },
+    alone: { since: 0, shown: false, next: [] as number[], at: 0 },
     reveal,
     atlas: null as GlyphAtlas | null,
     atlasFont: '',
     cache: null as PortraitCache | null,
     cacheKey: '',
     gather: null as GatherCache | null,
+    /** The portrait went off. */
+    blast: null as Blast | null,
+    presses: 0,
+    pressed: null as HTMLElement | null,
+    words: null as { readonly of: PortraitLetters; readonly list: readonly Word[] } | null,
     gatherKey: '',
     image: null as HTMLImageElement | null,
     silhouette: null as HTMLCanvasElement | null,
@@ -201,8 +221,9 @@ function figureOrder(silhouette: HTMLCanvasElement, scale: number): Parameters<t
   ];
 }
 /** The footer's portrait, once it is the photo and the pointer is on it or just beside it. */
-function figureUnder({ silhouette, t, pointer, window: { scale, x, y } }: Scene): GlassBox | null {
-  if (!silhouette || !pointer || t < K.toPhoto[1]) return null;
+function figureUnder({ silhouette, t, pointer, blast, window: { scale, x, y } }: Scene): GlassBox | null {
+  // It would bend the words that fly past its edge.
+  if (!silhouette || !pointer || blast || t < K.toPhoto[1]) return null;
   const line = traceOutline(...figureOrder(silhouette, scale));
   if (!line) return null;
   const at = [x + portraitPhoto.x * scale, y + portraitPhoto.y * scale] as const;
@@ -272,19 +293,27 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
     return atlas;
   }
 
+  function wordsIn(portrait: PortraitLetters) {
+    if (scene.words?.of !== portrait) scene.words = { of: portrait, list: wordsOf(portrait) };
+    return scene.words.list;
+  }
+
+  function openInk() {
+    if (scene.ink || !paper.current) return;
+    scene.ink = createInk(CLEAR, () => {
+      scene.ink?.dispose();
+      scene.ink = scene.inked = null;
+      scene.still = '';
+      if (scene.renews++ < RENEWS) invalidate();
+      else setMissing(true);
+    });
+    if (scene.ink) paper.current.append(scene.ink.canvas);
+    else setMissing(true);
+  }
+
   /** What prints the ribbons, once its shaders are ready. */
   function ensureInk(atlas: GlyphAtlas) {
-    if (!scene.ink && paper.current) {
-      scene.ink = createInk(CLEAR, () => {
-        scene.ink?.dispose();
-        scene.ink = scene.inked = null;
-        scene.still = '';
-        if (scene.renews++ < RENEWS) invalidate();
-        else setMissing(true);
-      });
-      if (scene.ink) paper.current.append(scene.ink.canvas);
-      else setMissing(true);
-    }
+    openInk();
     const { ink } = scene;
     try {
       if (!ink?.ready()) return null;
@@ -517,13 +546,9 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       if (!active || reducedMotion || menu.hover >= 0 || menu.open >= 0) {
         alone.since = now;
         alone.next = [];
-      } else if (
-        alone.shows < SHOWS_MOST &&
-        now - alone.since > (alone.shows ? SHOWS_AGAIN : SHOWS_AFTER) &&
-        !foundSecrets().includes('strum')
-      ) {
+      } else if (!alone.shown && now - alone.since > SHOWS_AFTER && !foundSecrets().includes('strum')) {
         alone.since = now;
-        alone.shows++;
+        alone.shown = true;
         alone.next = ribbons
           .map((_, i) => i)
           .sort((a, b) => ribbonYAtX(ribbons[a], SHOWS_X) - ribbonYAtX(ribbons[b], SHOWS_X));
@@ -603,15 +628,30 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
       // as it turns into the photo and as the letters come back under the pointer: a frame drawn for something else,
       // such as the pointer's ring, leaves it alone. While the letters gather after the ribbons have broken, they move
       // only with the scroll.
-      const still =
-        cache && t >= GATHER_COMPLETE
+      if (scene.blast && (t < K.toPhoto[1] || now - scene.blast.at >= BLAST_MS)) {
+        scene.blast = null;
+        if (scene.pressed) {
+          scene.pressed.dataset.glass = 'drop';
+          delete scene.pressed.dataset.burst;
+        }
+        lookAgain();
+      }
+      const { blast } = scene;
+      const since = blast ? now - blast.at : 0;
+      /** He is off the page whole: what shows of him is in the air. */
+      const bare = blast && isGone(blast, since) ? `bare|${scene.cacheKey}` : '';
+      if (blast && since >= DAWNS && scene.pressed) delete scene.pressed.dataset.burst;
+      const drawn = !!bare && scene.still === bare;
+      const still = blast
+        ? ''
+        : cache && t >= GATHER_COMPLETE
           ? `${scene.cacheKey}|${photoFormed(t)}|${reveal.amount}|${reveal.x}|${reveal.y}|${!!scene.image}`
           : t >= K.brk[1]
             ? `gather|${t}|${scene.cacheKey}`
             : '';
       // The ribbons and the letters in the air are printed on one canvas, and what of the portrait has landed is on
       // the other, under it.
-      const flying = t < GATHER_COMPLETE || !cache;
+      const flying = t < GATHER_COMPLETE || !cache || !!blast;
       const landed = t > FIRST_LANDS && !!cache;
       if (paper.current) style(paper.current, 'visibility', flying ? 'visible' : 'hidden');
       style(view, 'visibility', landed ? 'visible' : 'hidden');
@@ -621,22 +661,33 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
         if (ink) {
           ink.begin(scene.size[0], scene.size[1], fit);
           paintRibbons(ink, atlas, fit, scene.size[0], ribbons, menu, t);
-          if (portrait) paintFlight(ink, atlas, portrait, ribbons, t, !!cache);
+          if (portrait && blast) {
+            paintBlast(ink, atlas, portrait, wordsIn(portrait), blast, since);
+          } else if (portrait) paintFlight(ink, atlas, portrait, ribbons, t, !!cache);
           ink.end();
         }
-        if (landed && portrait) {
+        if (landed && portrait && !drawn) {
           context.globalAlpha = 1;
           context.clearRect(0, 0, view.width, view.height);
-          paintPortrait(context, fit, portrait, t, cache, reveal, t < GATHER_COMPLETE ? ensureGather() : null);
+          if (!bare) {
+            const hole = blast && holeAt(blast, since);
+            if (blast) {
+              const dpr = view.width / parseFloat(view.style.width);
+              const [x, y] = [(blast.x * fit.scale + fit.x) / dpr, (blast.y * fit.scale + fit.y) / dpr];
+              style(view, 'transformOrigin', `${x.toFixed(1)}px ${y.toFixed(1)}px`);
+            }
+            style(view, 'scale', blast && !hole?.only ? swellAt(since).toFixed(4) : '');
+            paintPortrait(context, fit, portrait, t, cache, reveal, t < GATHER_COMPLETE ? ensureGather() : null, hole);
+          }
         }
       }
-      scene.still = still;
+      scene.still = bare || still;
 
       const turning = menuHasMotion(menu, now);
       // A list opens under a pointer that rests, and closes from under it.
       if (turning) lookAgain();
       const settling = turning || unsettled || lighting;
-      if (settling || revealMoving) return 'active';
+      if (settling || revealMoving || blast) return 'active';
       // Left alone, the ribbons only drift and their words only creep along them, a fraction of a pixel a frame. Once
       // they have broken, nothing left drifts that anyone could see: the letters in flight start from the ribbons'
       // paths, which the drift moves by less than a pixel.
@@ -670,7 +721,20 @@ export const Skills = forwardRef<SkillsHandle, SkillsProps>(function Skills({ on
 
     hovering: () => scene.menu.hover >= 0,
 
+    open: openInk,
     prepare: () => makeReady(),
+
+    blow(pressed) {
+      const { portrait, pointer } = scene;
+      if (scene.blast || !pointer || !portrait) return false;
+      scene.pressed = pressed;
+      pressed.dataset.glass = 'drawn';
+      pressed.dataset.burst = '';
+      lookAgain();
+      scene.blast = blastFrom(pointer, performance.now(), wordsIn(portrait), scene.presses++);
+      invalidate();
+      return true;
+    },
 
     setPortraitLocked(locked) {
       scene.reveal.locked = locked;

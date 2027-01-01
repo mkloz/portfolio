@@ -22,14 +22,11 @@ import { LOST_PAGE, NAME_PAGE } from '@/lib/secrets';
 
 import { type Chapter, chapterTime } from '../chapters';
 import { all, attribute, layOutAhead, style } from '../frame-dom';
-import type { Layer } from '../process/tours';
 import { READING_IDS } from '../reading-order';
 import { FooterClock } from './footer-clock';
 
 /** Where the paragraph has been read to its full stop. */
 const STOP_T = 12.46;
-/** Where "Skills." stands white. */
-const WORD_T = 13.24;
 
 /** Beside "Let's talk", for whoever has a keyboard under the other hand. */
 const HIRE_HINT = 'Or type HIRE';
@@ -50,17 +47,15 @@ export interface FooterHandle {
 interface FooterProps {
   /** `section` is set when the link was pressed from the keyboard, so focus can follow into it. */
   readonly onSeek: (time: number, section: FooterSection | null) => void;
-  /** A layer of the build is to play as far as the thing hidden in it. */
-  readonly onPlay: (layer: Layer) => void;
   /** Keyboard and touch keep the letters behind the photo shown; a mouse simply hovers. */
   readonly onPortraitLock: (locked: boolean) => void;
   /** Pressed with a mouse, the portrait goes to pieces. */
-  readonly onPortraitBurst: () => void;
+  readonly onPortraitBurst: (pressed: HTMLElement) => void;
   readonly onLeave: () => void;
 }
 
 export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
-  { onSeek, onPlay, onPortraitLock, onPortraitBurst, onLeave },
+  { onSeek, onPortraitLock, onPortraitBurst, onLeave },
   ref
 ) {
   const root = useRef<HTMLElement>(null);
@@ -207,7 +202,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
         onClick={(event) => {
           if (event.detail !== 0 && pointerType.current === 'mouse') {
             learnHint('face');
-            onPortraitBurst();
+            onPortraitBurst(event.currentTarget);
             return;
           }
           lock(!locked);
@@ -239,11 +234,7 @@ export const Footer = forwardRef<FooterHandle, FooterProps>(function Footer(
           onLeave={onLeave}
           places={{
             drop: () => onSeek(chapterTime.top, null),
-            name: () => onSeek(chapterTime.top, null),
-            table: () => onPlay(0),
-            build: () => onPlay(3),
             stop: () => onSeek(STOP_T, null),
-            cut: () => onSeek(WORD_T, null),
             strum: () => onSeek(chapterTime.skills, null),
             face: () => onSeek(chapterTime.contact, null),
             names: NAME_PAGE,

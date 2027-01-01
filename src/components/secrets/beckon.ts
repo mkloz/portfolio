@@ -26,7 +26,7 @@ const LEAVES_MS = 460;
 /** As far as it may drift and still lie still, in pixels. */
 const STILL = 6;
 /** Those that show themselves. */
-const OWN_WAY: readonly SecretId[] = ['drop', 'name', 'cut', 'strum'];
+const OWN_WAY: readonly SecretId[] = ['drop', 'strum'];
 const GAP = 16;
 const EDGE = 12;
 
@@ -120,7 +120,8 @@ export function watchThings() {
       const called = calls.get(id) ?? 0;
       if (OWN_WAY.includes(id) || !WORDS[id] || found.includes(id) || called >= MOST) continue;
       const thing = findThing(id);
-      if (!thing) {
+      // Pointed at, it has been noticed.
+      if (!thing || thing.matches(':hover')) {
         rests.delete(id);
         continue;
       }

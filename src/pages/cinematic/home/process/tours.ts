@@ -49,7 +49,7 @@ const READ = 2.16;
 const UNREAD = 0.86;
 /** Nothing stands on their board yet. */
 const ALONE = K.mods[0];
-/** The checks run, and any of them can be broken. */
+/** The checks run. */
 const CHECKED = 6.86;
 /** For so long a thing that was sought stands still. */
 const SOUGHT = 14;

@@ -24,6 +24,10 @@ export const DROP = 40;
 const DROP_LEAST = 4;
 /** A glass higher than this lies over a whole figure. */
 const LARGE = 300;
+/** The tint of a glass on an easter egg: how strong round a word, and round something as large as a letter of the name or
+ * more, and the diagonals between, in pixels. */
+const TINT = [1, 0.5] as const;
+const TINT_FADES = [180, 360] as const;
 /** How quickly the glass follows the pointer, and how it goes to a thing and takes its shape: slower, and a little past
  * it, as a drop does. */
 const FOLLOW = [24, 0.74] as const;
@@ -82,10 +86,11 @@ export function createPointerGlass(ring: HTMLElement | null, pointer: Point & { 
    * turns. */
   const rim = document.createElement('i');
   ring?.append(rim);
-  const lineRim = createLineRim(ring);
+  const lineRim = createLineRim(ring, true);
   /** It holds a shape now, and is not a drop. */
   let holding = false;
   let drawn = '';
+  let tint = '';
   /** What the glass was last drawn from. */
   const parts = [...Object.values(at), ...Object.values(size), ...Object.values(surface), turn, ...skew];
   const last = new Float64Array(parts.length);
@@ -238,6 +243,9 @@ export function createPointerGlass(ring: HTMLElement | null, pointer: Point & { 
     const { x, y, width, height, radius, angle, corners } = shape;
     rim.hidden = !!shape.points;
     lineRim?.show(!!shape.points);
+    const faint = segmentProgress(Math.hypot(size.width.value, size.height.value), ...TINT_FADES);
+    const strength = lerp(...TINT, faint).toFixed(2);
+    if (strength !== tint) ring.style.setProperty('--tint', (tint = strength));
     if (shape.points) {
       cutAlong(ring, shape.points, glass, lineRim, LARGE);
       ring.style.borderRadius = '0';

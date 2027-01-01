@@ -16,8 +16,8 @@ export type LineRim = NonNullable<ReturnType<typeof createLineRim>>;
 
 let made = 0;
 
-/** The rim of a glass that is no rectangle, along its line. */
-export function createLineRim(element: HTMLElement | null) {
+/** The rim of a glass that is no rectangle, along its line; `tinted` if it may lie on an easter egg (cursor.css). */
+export function createLineRim(element: HTMLElement | null, tinted = false) {
   if (!element) return null;
   const svg = svgNode('svg', { class: 'glass-line', 'aria-hidden': 'true' });
   const id = `glass-sides-${++made}`;
@@ -37,6 +37,7 @@ export function createLineRim(element: HTMLElement | null) {
     ),
     svgNode('path', { fill: 'none', stroke: `url(#${id})`, 'stroke-width': SIDES[0] }, svg)
   ];
+  if (tinted) paths.push(svgNode('path', { class: 'glass-tint' }, svg));
   // It stays in the page: a node that comes or goes makes the browser work out the styles of the whole page again.
   svg.style.display = 'none';
   element.append(svg);

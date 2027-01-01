@@ -1,16 +1,18 @@
 import './matching.css';
 
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 
 import { ParticipantPicker } from '@/components/common/participant-picker';
 import type { GlassBox } from '@/components/glass/glass-box';
 import type { Hint } from '@/components/motion/cursor-words';
+import { lookAgain } from '@/components/motion/look-again';
 import { RollText } from '@/components/motion/roll-text';
 import { matchingCopy } from '@/data/cinematic/home-copy';
 import { matchingFormula } from '@/data/cinematic/home-process';
 import { clamp, easeInOutCubic, lerp, segmentProgress } from '@/lib/cinematic/easing';
 import { MATCH_INITIAL_SEED, simulateMatch, simulation } from '@/lib/cinematic/matching/beam-search';
+import { matchAt, type MatchRun } from '@/lib/cinematic/matching/match-run';
 import { inPieces, type Task } from '@/lib/cinematic/pieces';
 import { clientToStage, intoGrown } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE } from '@/lib/cinematic/timeline';
@@ -26,8 +28,7 @@ import { drawMatchGrid, GRID_FRAME, type GridPaint, hitPair, pairBox, type PairH
 import { stageBox } from './stage-box';
 
 /** Run again scores everyone afresh. Matching as someone else keeps the scores and only looks for the group. */
-const WHOLE_RUN = { from: 0, duration: 1700 } as const;
-const SEARCH_ONLY = { from: 0.46, duration: 1200 } as const;
+const SEARCH_FROM = 0.46;
 /** Room for the glass round a pair, in window pixels. */
 const PAIR_ROOM = 5;
 /** Where the words beside the grid begin (matching.css). */
@@ -87,8 +88,13 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
     anchor: 0,
     publishedSeed: null as number | null,
     simulation: null as ReturnType<typeof simulateMatch> | null,
-    /** A run in time, started by the visitor: when it began, and which part of the matching it plays. */
-    run: null as { readonly at: number; readonly from: number; readonly duration: number } | null,
+    /** What the visitor has started, which stands until the film has it again, and whether it is still running and
+     * only looks for a group. */
+    run: null as MatchRun | null,
+    running: false,
+    choosing: false,
+    /** How far the scroll has the matching. */
+    scrolled: 0,
     layout: null as GridPaint | null,
     hover: null as PairHit | null,
     /** The arrow keys lit it: the pointer's glass is elsewhere. */
@@ -139,50 +145,51 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
     event.preventDefault();
   };
 
+  const start = (from: number, duration: number, choosing: boolean) => {
+    const current = state.current;
+    current.publishedSeed = null;
+    current.hover = null;
+    current.run = { at: performance.now(), from, duration, scrolled: current.scrolled };
+    current.running = current.dirty = true;
+    current.choosing = choosing;
+    lookAgain();
+    invalidate();
+  };
   /** Searches again, for the group of another person. */
   const matchAs = (person: number) => {
     const current = state.current;
     current.anchor = person;
     current.simulation = simulateMatch(current.seed, person);
-    current.publishedSeed = null;
-    current.hover = null;
-    current.run = { at: performance.now(), ...SEARCH_ONLY };
-    current.dirty = true;
     setAnchor(person);
-    invalidate();
+    // Pressed before all the pairs are scored, it goes on from there.
+    start(Math.min(SEARCH_FROM, Math.max(0, current.progress)), 1200, true);
   };
   /** Scores everyone afresh. */
   const runAgain = () => {
     const current = state.current;
-    if (current.run) return;
-    current.publishedSeed = null;
+    if (current.running) return;
     if (dom.current) {
       content(dom.current.resultText, '');
       content(dom.current.announcement, '');
     }
-    current.hover = null;
-    current.run = { at: performance.now(), ...WHOLE_RUN };
     current.seed += 1;
     current.simulation = simulateMatch(current.seed, current.anchor);
-    current.dirty = true;
-    invalidate();
+    start(0, 1700, false);
   };
-  const pressPair = () => {
-    const { hover, byKeys } = state.current;
-    if (!hover || byKeys) return;
-    const person = otherOf(hover, state.current.anchor);
-    if (person === state.current.anchor) runAgain();
+  const pressPair = (event: MouseEvent<HTMLDivElement>) => {
+    // What it found has come to a pointer that has not moved since.
+    pointAt(pairAt(event));
+    const { hover, anchor } = state.current;
+    if (!hover) return;
+    const person = otherOf(hover, anchor);
+    if (person === anchor) runAgain();
     else matchAs(person);
   };
-  const enterPair = (event: PointerEvent<HTMLDivElement>) => {
-    const current = state.current;
-    if (!current.geometry || !current.layout) return;
-    const point = intoGrown(
-      clientToStage(current.geometry, { x: event.clientX, y: event.clientY }),
-      current.geometry.grow
-    );
-    const hover = hitPair({ x: point.x - WINDOW_LEFT, y: point.y - WINDOW_TOP }, current.layout);
-    pointAt(hover);
+  const pairAt = ({ clientX, clientY }: Pick<PointerEvent, 'clientX' | 'clientY'>) => {
+    const { geometry, layout } = state.current;
+    if (!geometry || !layout) return null;
+    const point = intoGrown(clientToStage(geometry, { x: clientX, y: clientY }), geometry.grow);
+    return hitPair({ x: point.x - WINDOW_LEFT, y: point.y - WINDOW_TOP }, layout);
   };
 
   useImperativeHandle(
@@ -240,6 +247,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           // Out of sight the grid gives its pixels back; it is drawn anew on the way in.
           if (view.canvas.width) view.canvas.width = 0;
           current.run = null;
+          current.running = false;
           content(view.resultText, '');
           content(view.announcement, '');
           current.publishedSeed = null;
@@ -255,6 +263,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         if (turning) {
           // Its search is over, whatever it was, and nothing in it is pointed at any more.
           current.run = current.hover = current.shownPair = null;
+          current.running = false;
           current.light = 0;
           current.simulation ??= simulateMatch(current.seed, current.anchor);
           if (view.context && current.button && (current.dirty || turn !== current.turn)) {
@@ -278,13 +287,10 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           style(view.result, 'transform', 'none');
           style(view.result, 'clipPath', 'none');
         }
-        let progress = segmentProgress(frame.t, ...HOME_TIMELINE.match);
-        const { run } = current;
-        if (run) {
-          const played = frame.reducedMotion ? 1 : clamp((frame.now - run.at) / run.duration);
-          if (played === 1) current.run = null;
-          progress = Math.min(progress, lerp(run.from, 1, played));
-        }
+        current.scrolled = segmentProgress(frame.t, ...HOME_TIMELINE.match);
+        const { progress, running, over } = matchAt(current.run, current.scrolled, frame.now, frame.reducedMotion);
+        if (over) current.run = null;
+        current.running = running;
         const goal = current.hover ? 1 : 0;
         const lighting = current.light !== goal;
         if (lighting) {
@@ -313,7 +319,6 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
           current.dirty = false;
         }
         const finalProgress = current.layout?.finalProgress ?? 0;
-        const running = current.run !== null;
         const active = visible > 0.5 && finalProgress > 0.5 && !running;
         const simulation = current.simulation;
         const completed = visible > 0.5 && progress >= 1 && !running && simulation !== null;
@@ -341,7 +346,7 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
         opacity(view.result, finalProgress);
         // The controls stay where they are through a run: the button is held down until the run lets it go, and the
         // picker waits, except while it is the picker's own choice that is being run.
-        const choosing = run?.from === SEARCH_ONLY.from;
+        const { choosing } = current;
         opacity(view.picker, running ? (choosing ? 1 : 0.5) : finalProgress);
         setInert(view.picker, !active && !(choosing && visible > 0.5));
         opacity(view.replay, running ? 1 : finalProgress);
@@ -355,7 +360,11 @@ export const Matching = forwardRef<MatchingHandle, { invalidate: () => void }>(f
   );
 
   return (
-    <div className="proc-match" ref={root} onPointerMove={enterPair} onPointerLeave={() => pointAt(null)}>
+    <div
+      className="proc-match"
+      ref={root}
+      onPointerMove={(event) => pointAt(pairAt(event))}
+      onPointerLeave={() => pointAt(null)}>
       <canvas aria-hidden="true" className="proc-mcanvas" />
       <div
         className="proc-mgrid"

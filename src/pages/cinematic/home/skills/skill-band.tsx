@@ -127,7 +127,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
       heights.current.usage = usage.offsetHeight;
       invalidate();
     };
-    measure();
+    // It tells of the first size too, once the page has been laid out for it to be drawn.
     const observer = new ResizeObserver(measure);
     observer.observe(line);
     observer.observe(usage);
@@ -147,7 +147,7 @@ export const SkillBand = forwardRef<SkillBandHandle, SkillBandProps>(function Sk
       state.start = performance.now();
     }
     usage.inert = !detail?.expanded;
-    heights.current.usage = usage.offsetHeight;
+    if (detail) heights.current.usage = usage.offsetHeight;
     if (focusUsage.current) {
       focusUsage.current = false;
       usageLink.current?.focus({ preventScroll: true });

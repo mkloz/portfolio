@@ -267,20 +267,20 @@ test('each line in the list of finds is a link to the thing, here, elsewhere in 
   // The clock is one of the places it rains from.
   await footer.getByRole('button', { name: /^Manchester \d\d:\d\d/ }).click();
   await expect(footer.getByText('Manchester, as advertised')).toHaveAttribute('aria-hidden', 'false');
-  await expect(footer.getByRole('button', { name: '1 of 16 found' })).toBeVisible();
+  await expect(footer.getByRole('button', { name: '1 of 12 found' })).toBeVisible();
   await expect(words).toHaveCount(0);
 
   // A found one still leads there.
-  await footer.getByRole('button', { name: '1 of 16 found' }).click();
+  await footer.getByRole('button', { name: '1 of 12 found' }).click();
   await expect(finds.getByRole('link', { name: 'Press Manchester.' })).toHaveAttribute('href', '/#find-rain');
   await expect(finds.getByRole('listitem').filter({ hasText: 'Press Manchester.' })).toHaveAttribute(
     'data-found',
     'true'
   );
-  await finds.getByRole('link', { name: 'Throw a table out of the data.' }).click();
-  await expect(words).toHaveText('Throw it', { timeout: SETTLE_MS });
+  await finds.getByRole('link', { name: 'Sweep the mouse across all the ribbons.' }).click();
+  await expect(words).toHaveText('Sweep across', { timeout: SETTLE_MS });
   await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
-  await expect(page.locator('.proc-pData')).toHaveClass(/is-live/);
+  await expect(page.locator('.cin-skills-paper')).toBeVisible();
 
   await list();
   await expect(finds.getByRole('link', { name: 'Open a page that is not there.' })).toHaveAttribute(
@@ -289,7 +289,8 @@ test('each line in the list of finds is a link to the thing, here, elsewhere in 
   );
   await finds.getByRole('link', { name: "Press a project's name on its page." }).click();
   await sharedProject(page, 'findafew');
-  await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
+  // The one before may still be on its way out.
+  await expect(words.last()).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
 
   // Back leads to where the film was, and the simple version's loader never shows.
   await page.getByRole('link', { name: 'Back', exact: true }).click();
@@ -323,7 +324,7 @@ test('the last name comes off the wall, goes back up, and the find goes into the
   }
   await expect.poll(() => foundOnes(page)).toContain('drop');
   await expect(corner).toBeVisible({ timeout: 12_000 });
-  await expect(corner).toHaveAccessibleName('1 / 16 hidden things found');
+  await expect(corner).toHaveAccessibleName('1 / 12 hidden things found');
   // Left alone, they are all in the name again.
   await expect(loose).toHaveCount(0, { timeout: 2 * SETTLE_MS });
   await corner.click();
@@ -334,31 +335,9 @@ test('the last name comes off the wall, goes back up, and the find goes into the
   expect(errors).toEqual([]);
 });
 
-test('"Skills" is cut by a stroke, the ribbons are strummed, and the portrait goes to pieces and back', async ({
-  page
-}) => {
+test('the ribbons are strummed, and the skills are knocked off the portrait', async ({ page }) => {
   await page.goto('/');
   await settle(page);
-  await standAt(page, K.word[1] + 0.005);
-  const word = page.locator('.cin-skills-word');
-  await expect(word).toHaveCSS('opacity', '1');
-  const box = (await word.boundingBox())!;
-  const middle = box.y + box.height / 2;
-  await expect
-    .poll(
-      async () => {
-        await page.mouse.move(box.x - 60, middle + 30);
-        await page.mouse.down();
-        await page.mouse.move(box.x + box.width + 60, middle - 30, { steps: 24 });
-        await page.mouse.up();
-        return foundOnes(page);
-      },
-      { timeout: SETTLE_MS }
-    )
-    .toContain('cut');
-  // Closed again, it is the word itself.
-  await expect(word.locator('b')).toHaveCount(0, { timeout: 2 * SETTLE_MS });
-
   await standAt(page, 14.6);
   await expect
     .poll(
@@ -396,9 +375,9 @@ test('HIRE, typed anywhere, leads to the contacts', async ({ page }) => {
 });
 
 test('the address of a find opens the film at it, and becomes an ordinary one again', async ({ page }) => {
-  await page.goto('/#find-build');
+  await page.goto('/#find-strum');
   const words = page.locator('.lead-words');
-  await expect(words).toHaveText('Press it', { timeout: 2 * SETTLE_MS });
+  await expect(words).toHaveText('Sweep across', { timeout: 2 * SETTLE_MS });
   await expect(words).toHaveAttribute('data-on', 'true', { timeout: SETTLE_MS });
   await expect(page).toHaveURL(/\/$/);
 });
@@ -758,6 +737,46 @@ test('a screen reader meets the sections in the order of the film', async ({ pag
     'contentinfo',
     'navigation Portfolio chapters'
   ]);
+});
+
+test('what the visitor starts in the matching plays to its end, though the page has not been scrolled that far', async ({
+  page
+}) => {
+  await page.goto('/');
+  await settle(page);
+  // All the pairs are scored, and the search has only begun.
+  await standAt(page, K.match[0] + (K.match[1] - K.match[0]) * 0.47);
+  await expect(page.locator('.pair-count .cin-sr')).toHaveText('1,275', { timeout: SETTLE_MS });
+  const grid = page.locator('.proc-mgrid');
+  const text = page.locator('.proc-match-text');
+  const box = await grid.boundingBox();
+  if (!box) throw new Error('The grid is not there.');
+  await page.mouse.move(box.x + box.width * 0.72, box.y + box.height * 0.44, { steps: 3 });
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(text).toContainText('Matched group:', { timeout: SETTLE_MS });
+  const first = await text.textContent();
+  const again = page.getByRole('button', { name: 'Run again' });
+  await expect(again).toHaveAttribute('aria-disabled', 'false');
+  await again.click();
+  await expect(text).toBeEmpty();
+  await expect(text).toContainText('Matched group:', { timeout: SETTLE_MS });
+  expect(await text.textContent()).not.toBe(first);
+});
+
+test('the glass has a tint on every easter egg, found or not, and none on a link', async ({ page }) => {
+  await page.goto('/');
+  await settle(page);
+  const glass = page.locator('.cin-cursor-ring');
+  const place = page.locator('.cin-hero-meta [data-secret="rain"]');
+  await place.hover();
+  await expect(glass).toHaveClass(/is-egg/);
+  await page.getByRole('navigation', { name: 'Primary navigation' }).getByText('GitHub').first().hover();
+  await expect(glass).not.toHaveClass(/is-egg/);
+  await place.click();
+  await page.mouse.move(700, 500);
+  await place.hover();
+  await expect(glass).toHaveClass(/is-egg/);
 });
 
 test('a different player can be matched and a centred reel image opens its case study', async ({ page }) => {

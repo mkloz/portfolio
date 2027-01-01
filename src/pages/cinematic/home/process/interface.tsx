@@ -123,6 +123,9 @@ interface InterfacePaint {
 }
 
 export interface InterfaceHandle {
+  /** The faces came that it is set in: how its words lie has to be read again. */
+  forget(): void;
+  /** Reads it ahead of time, while the scene is laid out. */
   measure(): void;
   paint(frame: HomeFrame, inputs: InterfacePaint): void;
 }
@@ -140,7 +143,6 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
   useLayoutEffect(() => {
     if (!root.current) return;
     dom.current = cacheInterface(root.current);
-    layout.current = measureTextRelationships(dom.current);
     return () => {
       layout.current = null;
       dom.current = null;
@@ -150,15 +152,17 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
   useImperativeHandle(
     ref,
     () => ({
-      measure() {
-        if (dom.current) layout.current = measureTextRelationships(dom.current);
+      forget() {
+        layout.current = null;
         settled.current = false;
+      },
+      measure() {
+        if (dom.current) layout.current ??= measureTextRelationships(dom.current);
       },
       paint({ t, reducedMotion }, { stack, opens }) {
         const plane = root.current;
         const view = dom.current;
-        const measured = layout.current;
-        if (!plane || !view || !measured) return;
+        if (!plane || !view) return;
         opacity(plane, stack.interfaceOpacity);
         canSelect.current = opens;
         if (opens && !plane.dataset.cursor) plane.dataset.cursor = 'Open';
@@ -168,6 +172,7 @@ export const Interface = forwardRef<InterfaceHandle, { onSelect?: () => void }>(
         const alive = inHand(t);
         for (const { container } of view.buttons) setInert(container, !alive);
         if (stack.interfaceOpacity <= 0.002) return;
+        const measured = (layout.current ??= measureTextRelationships(view));
         style(plane, 'transform', 'translateZ(' + stack.interfaceDepth.toFixed(1) + 'px)');
         style(plane, 'borderRadius', lerp(14, 2, stack.tilted).toFixed(1) + 'px');
         // Live turns the colour on: it starts at the dot and crosses the app as a front.

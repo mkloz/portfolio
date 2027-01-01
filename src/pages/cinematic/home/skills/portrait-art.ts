@@ -4,6 +4,7 @@ import type { FrameTiming, Point } from '@/lib/cinematic/types';
 
 import { ATLAS_FONT_SIZE, ATLAS_HEIGHT, type GlyphAtlas, RIBBON_FONT_SIZE } from './glyph-atlas';
 import type { Ink } from './ink-gl';
+import type { Hole } from './portrait-blast';
 import { PORTRAIT_LANDING, PORTRAIT_LINE, type PortraitLetters, portraitPhoto } from './portrait-letters';
 import type { CanvasFit } from './ribbon-art';
 import { pathSample, type Ribbon, samplePath } from './ribbon-paths';
@@ -301,12 +302,13 @@ function mask(
   x: number,
   y: number,
   radius: number,
-  scale: number
+  scale: number,
+  feather = REVEAL_FEATHER
 ) {
   const gradient = context.createRadialGradient(
     x,
     y,
-    Math.max(0, radius - REVEAL_FEATHER) * scale,
+    Math.max(0, radius - feather) * scale,
     x,
     y,
     Math.max(1, radius) * scale
@@ -369,8 +371,8 @@ function paintLandedPortrait(
   context.drawImage(photo, 0, 0);
   const forming = formed < 1;
   const share = forming ? formed : reveal.amount;
-  if (share > 0 && maskLetters(cache, fit, forming ? FACE : reveal, share, forming))
-    context.drawImage(letterMask, 0, 0);
+  if (share <= 0 || !maskLetters(cache, fit, forming ? FACE : reveal, share, forming)) return;
+  context.drawImage(letterMask, 0, 0);
 }
 
 /**
@@ -394,11 +396,17 @@ export function paintPortrait(
   t: number,
   cache: PortraitCache | null,
   reveal: PortraitReveal,
-  gathered: GatherCache | null
+  gathered: GatherCache | null,
+  hole: Hole | null = null
 ) {
   if (!cache || t <= FIRST_LANDS) return;
-  if (t >= GATHER_COMPLETE) paintLandedPortrait(context, cache, fit, reveal, photoFormed(t));
-  else if (gathered && gatherTo(gathered, cache.letters, portrait, t, fit) > 0)
+  if (t >= GATHER_COMPLETE) {
+    paintLandedPortrait(context, cache, fit, reveal, photoFormed(t));
+    if (hole) {
+      const [x, y] = [hole.x * fit.scale + fit.x - cache.left, hole.y * fit.scale + fit.y - cache.top];
+      mask(context, hole.only ? 'destination-in' : 'destination-out', x, y, hole.radius, fit.scale, hole.soft);
+    }
+  } else if (gathered && gatherTo(gathered, cache.letters, portrait, t, fit) > 0)
     context.drawImage(gathered.canvas, 0, 0);
 }
 

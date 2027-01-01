@@ -15,11 +15,10 @@ import { projectRows, projectSlugs } from '@/data/cinematic/home-reel';
 import { getProjectSummaryBySlug } from '@/data/project-summaries';
 import { SkipIntroContext } from '@/experience/experience-context';
 import type { CinematicProps } from '@/experience/experience-gate';
-import { clamp, easeInOutCubic, easeOutCubic, lerp } from '@/lib/cinematic/easing';
 import type { FrameDemand } from '@/lib/cinematic/scheduler';
 import { partsAt, restAt, timeAt, unitsAt } from '@/lib/cinematic/score';
 import { HOME_SCROLL_END, HOME_SCROLL_UNIT, HOME_TIMELINE, homeScrollUnits } from '@/lib/cinematic/timeline';
-import type { FrameTiming, HomeFrame, Point } from '@/lib/cinematic/types';
+import type { FrameTiming, HomeFrame, Point, StageGeometry } from '@/lib/cinematic/types';
 import { lastProjectIndex } from '@/lib/last-project';
 import { savesData } from '@/lib/media';
 import { preloadPortfolioRoute } from '@/lib/route-preload';
@@ -63,16 +62,6 @@ const HERO_INTRO_MS = 1600;
 const INVERT_HERO = HOME_TIMELINE.nameUp[1];
 const INVERT_DROP_TO_RIBBONS = [HOME_TIMELINE.dropGather[0], HOME_TIMELINE.brk[1]] as const;
 
-/** Pressed, the portrait at the end goes back to when its letters were in the air, and comes together again: how long it
- * takes each way, in ms. */
-const PIECES_T = HOME_TIMELINE.gather[0] + 0.33;
-const [BURSTS_MS, GATHERS_MS] = [520, 1500];
-/** How far it is on its way there, so long after the press; 0 once it is whole again. */
-const burstAt = (since: number) =>
-  since < BURSTS_MS
-    ? Math.max(easeOutCubic(since / BURSTS_MS), 0.001)
-    : 1 - easeInOutCubic(clamp((since - BURSTS_MS) / GATHERS_MS));
-
 /** A project's picture as the loader takes it. */
 const rowImage = (row: number): CinematicImageAsset => ({
   src: pictureFile(projectRows[row].picture, true),
@@ -82,6 +71,8 @@ const rowImage = (row: number): CinematicImageAsset => ({
   loading: 'lazy'
 });
 
+/** So long is there no glass once the portrait goes off. */
+const GLASS_GONE_MS = 360;
 /** How far the viewer leans with the pointer, in the stage's units: what is far off moves by it. */
 const LEANS = [150, 110] as const;
 
@@ -119,8 +110,6 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
   /** Moves what draws the pointer into a dialog, which is over all the rest, and back out of it. */
   const standPointer = useRef<((host: HTMLElement | null) => void) | null>(null);
   const geometry = useRef(initialGeometry);
-  /** When the portrait at the end was pressed, while it is in pieces. */
-  const burst = useRef<number | null>(null);
   const pointer = useRef<HomePointer>(createHomePointer());
   const { schedulerRef, wakeRef, reduced, invalidate, getScheduler } = useFilmLoop(reducedMotion);
   const {
@@ -212,6 +201,17 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.experience = 'cinematic';
+    // All that is set comes before anything is read: each read after it makes the browser lay out the whole film again.
+    const lay = (to: StageGeometry) => {
+      if (stage.current) {
+        stage.current.style.transform = to.transform;
+        stage.current.toggleAttribute('data-wide', to.bleed > 0);
+        stage.current.style.setProperty('--room', to.bleed.toFixed(1));
+        stage.current.style.setProperty('--grow', to.grow.toFixed(4));
+      }
+      skills.current?.measure(to);
+    };
+    lay(geometry.current);
     const hash = window.location.hash;
     const opensAt = hash === '#projects' && initialRow > 0 ? reelTimeAt(initialRow) : OPENS_AT[hash];
     const destination = opensAt ? unitsAt(opensAt) * HOME_SCROLL_UNIT : hash === '#hero' ? 0 : undefined;
@@ -225,17 +225,10 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       if (pointer.current.on && lastClient.current) {
         placeHomePointer(pointer.current, geometry.current, lastClient.current);
       }
-      if (stage.current) {
-        const { transform, bleed, grow } = geometry.current;
-        stage.current.style.transform = transform;
-        stage.current.toggleAttribute('data-wide', bleed > 0);
-        stage.current.style.setProperty('--room', bleed.toFixed(1));
-        stage.current.style.setProperty('--grow', grow.toFixed(4));
-      }
+      lay(geometry.current);
       hero.current?.measure();
       process.current?.measure(geometry.current, faces);
       bridge.current?.measure();
-      skills.current?.measure(geometry.current);
       invalidate();
     };
     measure();
@@ -304,9 +297,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
         from: bridge.current?.leaving(),
         word: bridge.current?.word() ?? null
       });
-      const pieces = burstAt(burst.current === null ? Infinity : now - burst.current);
-      if (!pieces || parts.skills < HOME_TIMELINE.toPhoto[1]) burst.current = null;
-      const skillsDemand = skills.current?.paint(at(lerp(parts.skills, PIECES_T, burst.current === null ? 0 : pieces)));
+      const skillsDemand = skills.current?.paint(at(parts.skills));
       footerRef.current?.paint(at(parts.skills));
       chaptersRef.current?.paint(frame, process.current?.playing() ?? null);
       const spaceDemand = space.current?.paint(frame, reelPaint?.ahead ?? 0);
@@ -333,13 +324,7 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
       // From the middle of a project's part of the scroll the way to the next one is always the same. Last, as the browser
       // lays the page out to scroll it.
       if (reelPaint?.centre != null) slipTo(reelTimeAt(reelPaint.centre));
-      return earliest(
-        busy || burst.current !== null ? 'active' : undefined,
-        cardsDemand,
-        processDemand,
-        skillsDemand,
-        spaceDemand
-      );
+      return earliest(busy ? 'active' : undefined, cardsDemand, processDemand, skillsDemand, spaceDemand);
     };
     drawNow.current = () => {
       draw({ now: performance.now(), dt: 0, reducedMotion: reduced.current });
@@ -416,8 +401,10 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
     if (early) bridge.current?.prepare(geometry.current);
     return whenIdle(
       [
-        ...(process.current?.prepare() ?? []),
+        // First what the network and the graphics card then work on by themselves.
         ...(early ? [() => space.current?.fetch()] : []),
+        () => skills.current?.open(),
+        ...(process.current?.prepare() ?? []),
         () => skills.current?.prepare(),
         ...(footerRef.current?.prepare() ?? [])
       ],
@@ -472,23 +459,18 @@ export function CinematicHome({ reducedMotion, returnPosition, onOpenProject, on
             ref={hero}
             onJump={goTo}
             covered={(x, y, target) => cards.current?.opens(x, y, target) ?? false}
-            onSpelled={() => cards.current?.gather()}
             onStand={(host) => standPointer.current?.(host)}
             invalidate={invalidate}
           />
           <Footer
             ref={footerRef}
             onSeek={(t, section) => (section ? jumpTo(t, sectionFocus[section]) : jumpScroll(t))}
-            onPlay={(layer) => {
-              jumpScroll(LAYERS_T);
-              process.current?.play(layer, true);
-            }}
             onPortraitLock={(locked) => skills.current?.setPortraitLocked(locked)}
-            onPortraitBurst={() => {
-              if (reduced.current || burst.current !== null) return;
-              burst.current = performance.now();
+            onPortraitBurst={(pressed) => {
+              if (reduced.current || !skills.current?.blow(pressed)) return;
+              // The glass is in the shape of him, and would stand there without him while it draws in.
+              ring.current?.animate({ opacity: [0, 0] }, GLASS_GONE_MS);
               findSecret('face');
-              invalidate();
             }}
             onLeave={onLeave}
           />

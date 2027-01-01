@@ -5,16 +5,13 @@ import { pull, rested, spring } from '@/lib/cinematic/spring';
 import { STAGE_WIDTH } from '@/lib/cinematic/stage';
 import { HOME_TIMELINE as K } from '@/lib/cinematic/timeline';
 import type { HomeFrame, Point } from '@/lib/cinematic/types';
-import { findSecret, foundSecrets } from '@/lib/secrets';
 
 import { opacity, style } from '../frame-dom';
-import type { WordCuts } from './word-cuts';
 import { landedOn, runAt, runLasts, type WordPlaces } from './word-run';
 
 // "Skills.", in the middle of the screen. The group that the matching found turns into it (process/group-word.ts).
-// While it stands white its letters rise to the pointer and can be cut in two (word-cuts.ts), and its full stop can be
-// sent running over them. Then it goes dark and stands behind the ribbons until they fall. Lengths are in stage
-// units.
+// While it stands white its letters rise to the pointer, and a press on any of them, or on its full stop, sends that
+// running over them. Then it goes dark and stands behind the ribbons until they fall. Lengths are in stage units.
 
 export const WORD = 'Skills';
 const FACE = "'Cinematic Anton'";
@@ -40,12 +37,6 @@ const DRAWN = 0.2;
 const FASTEST = 2600;
 /** Room for the glass round a letter. */
 const ROOM = 8;
-/** Left alone for so long, in seconds, and again so much later, a stroke goes through it by itself until the visitor has
- * made one. */
-const SHOWS_AFTER = 1.5;
-const SHOWS_AGAIN = 6;
-const SHOWS_MOST = 3;
-
 /** The word as type: where each letter begins, the size and the line it stands on, and its full stop. */
 export interface WordType {
   readonly letters: readonly { readonly char: string; readonly x: number }[];
@@ -75,14 +66,14 @@ export function createSkillsWord(root: HTMLElement) {
   let places: WordPlaces = { letters: letters.map(() => 720), stop: 720, floor: 620, capital: HEIGHT };
   /** It stands white and answers. */
   let ready = false;
-  let cuts: WordCuts | null = null;
-  let asked = false;
-  /** Seconds it has stood there without a press, and how often it has shown what can be done. */
-  let stands = 0;
-  let shows = 0;
   /** Seconds since the full stop set off, or null while it is in its place. */
   let runs: number | null = null;
   let outline: GlassBox | null = null;
+
+  const size = HEIGHT / CAPITAL;
+  const floor = 450 + HEIGHT / 2;
+  root.style.fontSize = `${size.toFixed(1)}px`;
+  root.style.top = `${(floor - size * BASELINE).toFixed(1)}px`;
 
   const under = ({ x, y }: Point) =>
     ready && y > places.floor - places.capital - 2 * ROOM && y < places.floor + ROOM
@@ -110,9 +101,8 @@ export function createSkillsWord(root: HTMLElement) {
 
   /** The glass round the letter under the pointer. */
   const glassOn = ({ pointer, geometry: { scale, clientRect } }: HomeFrame) => {
-    const index = under(pointer.stage);
-    const letter = letters[index];
-    if (!letter || cuts?.cut(index)) return null;
+    const letter = letters[under(pointer.stage)];
+    if (!letter) return null;
     const line = outlineLetter(letter.char, FACE, letter.width * scale, HEIGHT * scale, ROOM);
     if (!line) return null;
     const top = places.floor - HEIGHT + letter.down.value;
@@ -122,13 +112,8 @@ export function createSkillsWord(root: HTMLElement) {
   return {
     /** Lays the word out, with its full stop, in the middle. */
     measure() {
-      const size = HEIGHT / CAPITAL;
-      root.style.fontSize = `${size.toFixed(1)}px`;
       const width = root.offsetWidth + (STOP_ROOM + STOP) * HEIGHT;
       const left = Number((720 - width / 2).toFixed(1));
-      const floor = 450 + HEIGHT / 2;
-      root.style.left = `${left}px`;
-      root.style.top = `${(floor - size * BASELINE).toFixed(1)}px`;
       // To a fraction of a pixel, which `offsetLeft` does not have: what becomes the word is swapped for it unseen.
       const from = root.getBoundingClientRect().left;
       const drawn = (root.parentElement?.getBoundingClientRect().width ?? STAGE_WIDTH) / STAGE_WIDTH || 1;
@@ -137,6 +122,8 @@ export function createSkillsWord(root: HTMLElement) {
         letter.left = left + (box.left - from) / drawn;
         letter.width = box.width / drawn;
       }
+      // Last, as what is read after this would have the browser lay the page out again.
+      root.style.left = `${left}px`;
       const stop = STOP * HEIGHT;
       places = {
         letters: letters.map((letter) => letter.left + letter.width / 2),
@@ -155,43 +142,15 @@ export function createSkillsWord(root: HTMLElement) {
     outline: () => outline,
     /** Whether its full stop can be pressed. */
     answers: () => ready && runs === null,
-    /** The pointer goes down here, on the stage: whether a cut can begin. It may begin beside the word. */
-    press(at: Point) {
-      if (!ready || !cuts || at.y < places.floor - 2 * places.capital || at.y > places.floor + places.capital)
-        return false;
-      stands = 0;
-      cuts.down(at);
-      return true;
-    },
-    draw(at: Point) {
-      cuts?.move(at);
-    },
-    letGo() {
-      cuts?.up();
-    },
-    /** What the cuts are made with comes after the film, which starts without it. */
-    prepare() {
-      if (asked) return;
-      asked = true;
-      void import('./word-cuts').then(
-        ({ createWordCuts }) => {
-          cuts ??= createWordCuts(
-            root,
-            () => ({
-              letters,
-              floor: places.floor,
-              capital: places.capital,
-              inset: (type?.size ?? 0) * BASELINE - places.capital
-            }),
-            () => findSecret('cut')
-          );
-        },
-        () => undefined
-      );
-    },
     /** Sends the full stop over the letters. */
     run() {
       if (ready) runs ??= 0;
+    },
+    /** The pointer goes down here, on the stage; true if that is on a letter. */
+    press(at: Point) {
+      if (under(at) < 0) return false;
+      runs ??= 0;
+      return true;
     },
 
     /** Paints the letters and says how the full stop is to be drawn; null while there is no word. */
@@ -203,23 +162,8 @@ export function createSkillsWord(root: HTMLElement) {
       const light = lerp(1, BEHIND, back);
       opacity(root, shown && leaves(letters.length - 1) < 1 ? light : 0);
       ready = shown && back < 0.4 && !reducedMotion;
-      if (!ready) {
-        runs = null;
-        stands = 0;
-        cuts?.clear();
-      }
-      let moving = shown && play(dt, pointer.on ? pointer.stage : null);
-      if (ready && cuts) {
-        stands += Math.min(dt, 0.1);
-        if (shows < SHOWS_MOST && !foundSecrets().includes('cut')) {
-          if (stands > (shows ? SHOWS_AGAIN : SHOWS_AFTER)) {
-            stands = 0;
-            shows++;
-            cuts.show();
-          } else moving = true;
-        }
-        if (cuts.step(dt, (i) => letters[i].down.value)) moving = true;
-      }
+      if (!ready) runs = null;
+      const moving = shown && play(dt, pointer.on ? pointer.stage : null);
       outline = ready && pointer.on ? glassOn(frame) : null;
       if (!shown) return null;
 
@@ -230,7 +174,6 @@ export function createSkillsWord(root: HTMLElement) {
         // A little past its own height, so that nothing of it is left over the floor.
         const y = down.value + leaves(i) * 1.04 * capital;
         style(element, 'transform', y ? `translateY(${y.toFixed(2)}px)` : 'none');
-        style(element, 'visibility', cuts?.cut(i) ? 'hidden' : 'inherit');
       });
 
       const size = STOP * capital;

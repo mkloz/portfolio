@@ -40,6 +40,12 @@ export function createProgram(gl: WebGL2RenderingContext, vertex: string, fragme
           .filter(Boolean);
         throw new Error(log ?? gl.getProgramInfoLog(program) ?? 'A shader did not link.');
       }
+      // Asked for on the first drawing, each of them could hold up a frame in the middle of a movement.
+      const count: number = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < count; i++) {
+        const name = gl.getActiveUniform(program, i)?.name;
+        if (name) places.set(name, gl.getUniformLocation(program, name));
+      }
       return linked;
     },
     at(name) {

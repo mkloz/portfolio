@@ -142,7 +142,7 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
       measure(geometry, faces) {
         const density = Math.max(1, geometry.scale * geometry.grow * geometry.viewport.dpr);
         matching.current?.measure(density);
-        if (faces) appWindow.current?.measure();
+        if (faces) appWindow.current?.forget();
       },
       paint(film, pile, { parts: scored, stack: standing, from, word }) {
         const panel = scene.current;
@@ -253,6 +253,13 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
         for (const image of all<HTMLImageElement>(panel, 'img')) image.loading = 'eager';
         return [
           ...layOutAhead(panel, all(panel, '.plane, .proc-match')),
+          () => {
+            // Hidden, it would be laid out anew for each thing that is read.
+            const { contentVisibility } = panel.style;
+            style(panel, 'contentVisibility', 'visible');
+            appWindow.current?.measure();
+            style(panel, 'contentVisibility', contentVisibility);
+          },
           () => matching.current?.prepare(),
           ...(ship.current?.prepare() ?? [])
         ];
@@ -289,7 +296,6 @@ export const Process = forwardRef<ProcessHandle, ProcessProps>(function Process(
       </Backend>
       <Ship
         ref={ship}
-        invalidate={invalidate}
         behind={behind}
         onAgain={(from) => {
           tour.again(from);

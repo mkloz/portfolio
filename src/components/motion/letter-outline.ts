@@ -44,36 +44,6 @@ export const outlineLetter = (letter: string, face: string, width: number, heigh
     }
   );
 
-/** Some capitals of a word, each so far along, that stand on a line `height` under where they begin. */
-export function outlineRun(
-  letters: readonly (readonly [string, number])[],
-  face: string,
-  height: number,
-  room: number
-) {
-  const size = height / CAPITAL;
-  measuring ??= document.createElement('canvas').getContext('2d');
-  if (!measuring) return null;
-  measuring.font = `400 ${size}px ${face}`;
-  let [end, apart] = [0, 0];
-  for (const [letter, at] of letters) {
-    apart = Math.max(apart, at - end);
-    end = at + measuring.measureText(letter).width;
-  }
-  return traceOutline(
-    `run ${letters.map(([letter, at]) => letter + at.toFixed(0)).join('')} ${height.toFixed(1)} ${room}`,
-    [end, height],
-    room,
-    // Two words are one drop too.
-    Math.max(size * FILL, apart * 0.65 - room),
-    (context) => {
-      context.font = `400 ${size}px ${face}`;
-      for (const [letter, at] of letters) context.fillText(letter, at, height);
-    },
-    { cells: 90_000 }
-  );
-}
-
 /** Everything that is written in an element, and round marks beside it. The letters of a roll are drawn from an
  * attribute (roll-text.tsx), and may be on the move, so their places in their line count. */
 function readPieces(element: HTMLElement, middle: number | null, scale: number, type: number, upper: boolean) {

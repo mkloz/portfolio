@@ -3,6 +3,7 @@ import './cursor.css';
 import { type GlassBox, type GlassShape, sheetShape } from '@/components/glass/glass-box';
 import { cornersOf } from '@/components/glass/quad';
 import { dampingFactor } from '@/lib/cinematic/easing';
+import { isEgg } from '@/lib/secrets';
 
 import { createPointerGlass, DROP } from './cursor-glass';
 import { createLeans, LEAN_SIZE } from './cursor-lean';
@@ -109,6 +110,11 @@ export function createCursor(dot: HTMLElement | null, ring: HTMLElement | null, 
   let free = DROP;
   /** The pointer is on something that may be white. */
   let answered = false;
+  /** It is on an easter egg, whose glass has a tint. */
+  let egg = false;
+  const mark = (next: boolean) => {
+    if (egg !== next) ring?.classList.toggle('is-egg', (egg = next));
+  };
   /** Neither the dot nor the glass is wanted here. */
   let quiet = false;
   /** The pointer's own speed, smoothed, and whether it is too quick for the glass to hold a picture. */
@@ -188,8 +194,11 @@ export function createCursor(dot: HTMLElement | null, ring: HTMLElement | null, 
         : small && small.width <= BESIDE_SIZE[0] && small.height <= BESIDE_SIZE[1]
           ? { x: small.right + BESIDE_GAP, y: small.top + small.height / 2 }
           : null;
+    // The ribbons of the skills are one too, and are drawn: there the scene only says true.
+    mark(isEgg(element) || reply === true);
     words.say(next);
-    words.stand(beside);
+    // On something drawn that has a shape, what is drawn there is read.
+    words.stand(beside, !!reply && !!scene.outline?.());
     // A link says only what is its own.
     const hinted = next ? null : (element?.closest<HTMLElement>('[data-hint]') ?? null);
     words.hint(
@@ -205,6 +214,7 @@ export function createCursor(dot: HTMLElement | null, ring: HTMLElement | null, 
     scene.pointAt?.(null, pointer.x, pointer.y);
     labelled = shaped = on = null;
     settling = carried = false;
+    mark(false);
     free = DROP;
     quiet = answered = false;
     words.say('');

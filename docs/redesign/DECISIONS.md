@@ -4,6 +4,57 @@ Newest first. Each entry records what was decided, why, and what it replaces. Ev
 
 ---
 
+## 1 Jan 2027 (afternoon): The portrait goes off like a firework
+
+Asked for: "I dont like the profile click animation. make it break into parts(skills) and drop down or explode into different sides like fireworks." Both are in it. It replaces the ring of skills round him, in which he himself stayed whole.
+
+| Decision | Why | Source |
+| --- | --- | --- |
+| Pressed, he draws in for a moment and goes off: the photo is gone from the pointer outwards, and the words he is set in shoot away. 60 whole names are the rays, spread evenly round the pointer on two lengths; the others burn out at once. | "Break into parts (skills)", "explode into different sides like fireworks". The rays first set off from where each word stood, and were thick on one side and thin on the other. | User request, review |
+| 12 skills open large, clear of each other, the columns and "Let's talk", and no ray is seen over those. Each press opens others. | 18 of them lay over the contacts. | Review |
+| They drop one after another, bounce, and lie on each other at the bottom. Then each is pulled up again and breaks into the words of a few of his lines, from the shoulders to the hair; the photo comes back last. 3.3 s in all. | At first they left the page, it stood empty, and the words came up in a heap: "fix it" after a review. What fell is now what he is made of again. | User request, review |
+| MK behind him goes dark for it, and lights up again once the photo covers it. The pointer's glass is gone for the first third of a second. | White words on white letters were lost; the glass kept his outline with nobody in it. | Review of the film |
+
+## 1 Jan 2027 (later): Nothing waits for the graphics card in the middle of a scroll
+
+Asked for: "optimise the page to the best of your abilities". Measured on the user's laptop (Iris Xe, 1920 by 945 at 125%), where each frame has 6.9 ms at 144 Hz. Most frames of the film take it 1 to 4 ms of script and 0.3 to 6 ms of drawing, so what was left were single frames in which the page waited. The look is the same.
+
+| Decision | Why | Source |
+| --- | --- | --- |
+| The pictures' canvases are made at the size of the window, or what came over the letters so far, and never smaller again. | A canvas that changes size costs about 3 ms; it did so up to ten times as the row opens, and again all through the projects. | Measured |
+| The pictures round the app go to the graphics card one in a frame, into room that is made under the loader; their smaller copies are made once, at the end. | The first of them took 13 ms, and all of them came at once, mid-scroll. | Measured |
+| The room for the solid blocks is made while the paragraph before them stands still. The skills' shaders are the first thing done once the hero has played in. A program looks up its uniforms as soon as it is linked. | 5 ms, 8 ms, and a wait on the first drawing of each. | Measured |
+| At the start everything is set before anything is read (`lay` in `home.tsx`). A part does not measure itself as it mounts, and the app's words are read while the page is idle. | The film was laid out five times over, now once: the longest task at the start went from 133 to 90 ms, and the time the page is held up from 200 to 105 ms (median of five, cloud machine). | Measured |
+| Left alone: the dust, the grain and the sway at rest, and the length of the loader. | They are the look. At rest it is some 30 small frames a second, and after 45 s without a movement the drift stops. | Judgement |
+
+## 1 Jan 2027: Fewer easter eggs, and a portrait that is blown off
+
+Asked for: "I dont like that we have this many easter eggs on the main page"; from the proposal, "Remove break build, throw table, type mykhailo, cutting skills. Also the portrait breaking appart looks bad - rework it in the loop - review, fix, review...".
+
+| Decision | Why | Source |
+| --- | --- | --- |
+| Gone, with all that only they needed: breaking a check of the build, throwing a table, typing the name (its glass and the cards that came round it too), cutting "Skills" (`word-cuts.ts`). 12 are left in the film. | Too many. | User request |
+| A table still gives to the hand and swings back, but less and less the further it is drawn, and cannot be thrown. A press on any letter of "Skills" sends its full stop over the word. The checks show their commands and are not pressed. | What the glass goes round answers a press. | My design |
+| The ribbons show the strum once, not three times. | While it plays, that section costs about half as much again a frame. | Measured |
+| Pressed, the portrait no longer plays its scene backwards. A wave from the pointer blows the names of the skills off him, the photo stays whole under them, and some sixteen of the skills go round him on a leaning ring: small and dim over his head, large over his chest (`portrait-blast.ts`). Then the letters close over him from the outside in. | It went to specks, which were lost over the white "MK", and he was gone. | User request, my design |
+| Single letters in the air, and then all 50 skills, were tried and dropped. | The first was clutter, the second a tag cloud. | Review of the film |
+| The glass on an easter egg has a little warm light in it, one colour, and on all of them, found or not, the ribbons too (`.is-egg`, `--egg`). The red and the blue side are gone. | "Choose other colors… maybe just one… barely different from the normal one", "not across all of the eggs": a found one had lost it. | User request |
+| The pointer's glass lets go of him while they fly. | It bent the words at his edge. | Review of the film |
+
+## 30 Dec 2026 (evening): An easter egg is no link, and a match that is started is finished
+
+Asked for: whether the bubble of an easter egg should look different "to show that it is not another link"; first in "rainbow", then "color layering colors. and it should be barery visible not this much overwealming". And on a screenshot of the matching: "fix this. rerun or match as. dont work".
+
+| Decision | Why | Source |
+| --- | --- | --- |
+| On something still to be found the pointer's glass has a faint red side and a faint blue one, the colours the layering had (`.is-egg` in `cursor.css`, `glass-split` in `line-rim.ts`). Links stay clear, and so does an egg once it is found. | A link and an egg had the same glass. | User request |
+| Round something as large as a letter of the name the two sides are a quarter as strong as round a word. | "Too noticeable and colourfull on big items." | User request |
+| Only the edge of the glass has them. Nothing that is read comes apart. | The layering on text was "unreadable", and stays out. | Earlier user request |
+| Nothing calls with a ring while the pointer is on it. | It has been noticed. | My review |
+| A match the visitor starts plays to its end wherever the page stands, and what it found stays until they scroll back from there (`match-run.ts`). | A run was held to how far the scroll had the matching: in the first half of the section a press showed the controls for a second, and then all of it went. | User report |
+| A press on the grid looks at where it lands, not at where the pointer was last seen to be. | After a run, with the mouse held still, the next press did nothing. | My review |
+| The word for a press on a pair stands under the pointer. | It covered the score. | The user's screenshot |
+
 ## 30 Dec 2026: Easter eggs that are found
 
 Asked for: "most of the easter eggs on the main page are hardly discoverable [...] as well as easter eggs counter list in the bottom. lets make those eggs more discoverable, and once one of them is discovered it goes in the bottom right corner to show that there is more in the list. also cross the discovered eggs in the list. [...] letters highlights like in the name or skills which do a basic jump on the click - improve it into something more advanced. also I think we can add more cool easter eggs."

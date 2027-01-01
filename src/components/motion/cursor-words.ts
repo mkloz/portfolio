@@ -10,6 +10,8 @@ const LABEL_MS = 340;
 /** How long the pointer rests before a hint, and the room a hint needs on the right before it changes sides. */
 const HINT_REST_MS = 320;
 const HINT_ROOM = 190;
+/** From the pointer to the middle of a word that stands under it. */
+const UNDER = 36;
 
 export interface Hint {
   /** What the visitor learns by doing it: `learnHint(key)` puts the hint away for good. */
@@ -34,6 +36,7 @@ export function createWords(layer: HTMLElement | null, pointer: Point & { readon
   for (const node of [line, hintNode]) node.append('');
   let word = '';
   let beside: Point | null = null;
+  let under = 0;
   let hint: Hint | null = null;
   let hinting = false;
   let hintTimer = 0;
@@ -92,11 +95,13 @@ export function createWords(layer: HTMLElement | null, pointer: Point & { readon
       } else if (next) content(line, next);
       label.classList.toggle('is-on', !!next);
     },
-    /** The word opens out of the dot, or stands beside a small thing, from this point. */
-    stand(next: Point | null) {
+    /** The word opens out of the dot, or stands beside a small thing, from this point; or under the pointer, clear of
+     * what is read there. */
+    stand(next: Point | null, clear = false) {
       // The last word closes where it stands.
       if (!word) return;
       beside = next;
+      under = clear ? UNDER : 0;
       label.classList.toggle('is-beside', !!beside);
     },
     hint: aimHint,
@@ -108,7 +113,7 @@ export function createWords(layer: HTMLElement | null, pointer: Point & { readon
     press: () => hintNode.classList.remove('is-on'),
     step() {
       const { x, y } = beside ?? pointer;
-      if (word) label.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+      if (word) label.style.translate = `${x.toFixed(1)}px ${(y + under).toFixed(1)}px`;
     }
   };
 }

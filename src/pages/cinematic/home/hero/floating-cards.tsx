@@ -19,8 +19,6 @@ import {
   answerTo,
   arrivedAt,
   CARDS,
-  GATHER_SECONDS,
-  gatherAt,
   introStart,
   type Layout,
   layOut,
@@ -74,8 +72,6 @@ export interface FloatingCardsHandle {
   opens(x: number, y: number, target: Element | null): boolean;
   /** Whether a card lies over the letters at this point of the stage. */
   covers(point: Point): boolean;
-  /** The name was spelled: the cards gather round it for a moment. */
-  gather(): void;
 }
 
 interface FloatingCardsProps {
@@ -170,7 +166,6 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
     answers: false,
     hold: null as Hold | null,
     opening: null as { index: number; at: number } | null,
-    gatherFrom: -Infinity,
     /** Where each card stood in the loader's row, and when it set off from there. */
     row: null as { readonly at: number; readonly places: readonly Place[] } | null,
     /** The card under the pointer in the last frame. */
@@ -238,7 +233,7 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
       const row = ROWS[index];
       const flown = flightOf(scene.flight, row);
       const { now, dt, pointer, reducedMotion, geometry } = frame;
-      const { hold, opening, time, gatherFrom, speed, row: loaded } = state.current;
+      const { hold, opening, time, speed, row: loaded } = state.current;
       const card = state.current.cards[index];
       // The list has gone by.
       if (flown === 1 && !scene.list) {
@@ -284,11 +279,9 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
           placeCard(
             CARDS[index],
             layout.homes[index],
-            layout.ring,
             {
               time,
-              pointer: reducedMotion ? UNTOUCHED : pointer.smoothed,
-              gather: gatherAt((now - gatherFrom) / 1000)
+              pointer: reducedMotion ? UNTOUCHED : pointer.smoothed
             },
             { x: card.x, y: card.y, turn: card.turn, flat: smoothstep(clamp(card.flat.value)), ...touch },
             arrived
@@ -346,11 +339,6 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
         if (places.some((place) => !place)) return false;
         state.current.row = { at: now, places: places.filter((place) => place !== null) };
         return true;
-      },
-      gather() {
-        const now = performance.now();
-        if (now - state.current.gatherFrom > GATHER_SECONDS * 1000) state.current.gatherFrom = now;
-        invalidate();
       },
       paint(frame, intro, scene) {
         const { now, dt, t, geometry, pointer, reducedMotion } = frame;
@@ -414,7 +402,6 @@ export const FloatingCards = forwardRef<FloatingCardsHandle, FloatingCardsProps>
         // They drift: one can come under a resting pointer, or leave it.
         if (current.pointed !== (pointed ?? -1)) lookAgain();
         current.pointed = pointed ?? -1;
-        moving = now - current.gatherFrom < GATHER_SECONDS * 1000 || moving;
         CARDS.forEach((_, i) => {
           moving = moveCard(i, frame, layout, intro, pointed, scene) || moving;
         });
